@@ -2,11 +2,11 @@
 # final room (two tubes inside D double back: see links.txt)
 O-H-O         O
 |   |         |
-H   O-H-O     H
+H   H-H-O     H
 |   |   |     |
-O-O-O   O-H-O-O
+O-H-O   O-H-O-O
   |     g
-H-O O-H-O
+H-O H-H-O
 |   |
 O   H       O-H-O
     |       |

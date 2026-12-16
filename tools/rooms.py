@@ -112,55 +112,32 @@ def plus(sides):
     return ["".join(r) for r in g]
 
 
-TUBE_R = (11, 17)           # a hall's tube: across, its walls' rows;
-TUBE_C = (12, 19)           # ... up and down, its walls' columns
+TUBE_R = (9, 19)            # a hall's tube: across, its walls' rows (its floor
+TUBE_C = (10, 21)           # ... the middle third, about); down, its walls' columns
 
 
 def tube(sides):
-    """a hall: rock all round, a tube from one exit's side to the other's"""
-    g = [["R"] * COLS for _ in range(ROWS)]
-    a, b = sorted(sides)
-    across = {"E", "W"}
-    def run_across(x0, x1):
-        for x in range(x0, x1 + 1):
-            g[TUBE_R[0]][x] = g[TUBE_R[1]][x] = "#"
-            for y in range(TUBE_R[0] + 1, TUBE_R[1]):
-                g[y][x] = " "
-    def run_down(y0, y1):
+    """a hall: rock all round, a tube from the middle out to each exit's
+    side: two sides a straight or an L, three a T, four a cross"""
+    floor = [[False] * COLS for _ in range(ROWS)]
+    r0, r1, c0, c1 = TUBE_R[0] + 1, TUBE_R[1] - 1, TUBE_C[0] + 1, TUBE_C[1] - 1
+    def box(x0, y0, x1, y1):
         for y in range(y0, y1 + 1):
-            g[y][TUBE_C[0]] = g[y][TUBE_C[1]] = "#"
-            for x in range(TUBE_C[0] + 1, TUBE_C[1]):
+            for x in range(x0, x1 + 1):
+                floor[y][x] = True
+    box(c0, r0, c1, r1)                             # the middle
+    if "W" in sides: box(0, r0, c1, r1)
+    if "E" in sides: box(c0, r0, COLS - 1, r1)
+    if "N" in sides: box(c0, 0, c1, r1)
+    if "S" in sides: box(c0, r0, c1, ROWS - 1)
+    g = [["R"] * COLS for _ in range(ROWS)]
+    for y in range(ROWS):
+        for x in range(COLS):
+            if floor[y][x]:
                 g[y][x] = " "
-    if {a, b} == across:
-        run_across(0, COLS - 1)
-    elif {a, b} == {"N", "S"}:
-        run_down(0, ROWS - 1)
-    else:                   # a bend: the across part to its side, the down part to its
-        h = "E" if "E" in (a, b) else "W"
-        v = "N" if "N" in (a, b) else "S"
-        if h == "E":
-            run_across(TUBE_C[0], COLS - 1)
-        else:
-            run_across(0, TUBE_C[1])
-        if v == "N":
-            run_down(0, TUBE_R[1])
-        else:
-            run_down(TUBE_R[0], ROWS - 1)
-        # the bend's inside: floor where the two parts meet; its outer corner walled
-        for y in range(TUBE_R[0] + 1, TUBE_R[1]):
-            for x in range(TUBE_C[0] + 1, TUBE_C[1]):
-                g[y][x] = " "
-        cy = TUBE_R[0] if v == "S" else TUBE_R[1]
-        cx = TUBE_C[0] if h == "E" else TUBE_C[1]
-        for x in range(TUBE_C[0], TUBE_C[1] + 1):
-            g[cy][x] = "#"
-        for y in range(TUBE_R[0], TUBE_R[1] + 1):
-            g[y][cx] = "#"
-        iy = TUBE_R[1] if v == "S" else TUBE_R[0]   # (the inside corner: open)
-        ix = TUBE_C[1] if h == "E" else TUBE_C[0]
-        for y in range(min(iy, ROWS - 1), ROWS) if v == "S" else range(0, iy + 1):
-            pass
-        g[iy][ix] = "#"
+            elif any(0 <= y + dy < ROWS and 0 <= x + dx < COLS and floor[y + dy][x + dx]
+                     for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                g[y][x] = "#"                       # (the tube's walls, round its floor)
     return ["".join(r) for r in g]
 
 

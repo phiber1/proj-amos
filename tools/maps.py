@@ -9,7 +9,8 @@ drawn, and its random key placements proved solvable.
 An area (maps/a.map .. d.map): a grid, rooms at even columns of even
 lines, links between them:
 
-    O   an open room        H   a hall (exactly two exits)
+    O   an open room        H   a hall (2 exits: straight or an L; 3: a T;
+                                4: a cross); never an object in it
     S   the start (open)    F   the final showdown (open)
     -   a link across       |   a link down
     a-i a keyhole on that link (its color: one of nine)
@@ -161,8 +162,8 @@ def check_rules(w):
     errs = []
     for n in sorted(w.at):
         k, d = w.kind(n), len(w.exits[n])
-        if k == "H" and d != 2:
-            errs.append(f"hall {n:03d}: {d} exits, not 2")
+        if k == "H" and not 2 <= d <= 4:
+            errs.append(f"hall {n:03d}: {d} exits, not 2-4")
         if k in "OSF" and not 1 <= d <= 4:
             errs.append(f"room {n:03d}: {d} exits")
     lk = w.locks()
@@ -186,11 +187,25 @@ def check_rules(w):
                 elif COLORS[k][0] == COLORS[j][0]:
                     errs.append(f"area {a}: keyholes {k} ({COLORS[k]}) and {j} ({COLORS[j]}): the same loop color")
     start, final = w.find("S"), w.find("F")
+    for k in KEYS:          # (a keyhole: an object, so in an open room)
+        r = keyhole_room(w, k)
+        if r is not None and w.kind(r) == "H":
+            errs.append(f"keyhole {k}: in hall {r:03d} (halls hold no objects)")
     if len(w.reach(start, set(KEYS))) != 128:
         errs.append("not every room reachable with every key")
     if final in w.reach(start, set()):
         errs.append("the final room reachable with no keys")
     return errs
+
+
+def keyhole_room(w, key):
+    """the room a keyhole stands in: of the two its door joins, the one
+    nearer the start (players come to it from there)"""
+    rooms = w.locks().get(key)
+    if not rooms:
+        return None
+    dist = w.reach(w.find("S"), set(KEYS) - {key})
+    return min(rooms, key=lambda n: dist.get(n, 10 ** 6))
 
 
 def place(w, rng):
