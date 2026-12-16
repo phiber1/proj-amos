@@ -1,0 +1,10 @@
+# Area D (deepest): a spiral; g locks the inner turn, h the final room
+O-H-H-O-H-H-O
+|           |
+H O-H-O-H-O H
+|     h   | |
+O     F   H O
+|         | |
+H O-H-O-H-O H
+|     g     |
+O-H-H-O-H-H-O

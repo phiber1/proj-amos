@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""maps.py: AMOS's world (maps/*.map, maps/links.txt): read, checked,
+drawn, and its random key placements proved solvable.
+
+    maps.py check [N]      the rules, then N random games placed and solved
+    maps.py png OUT.png    the four areas drawn as a player's map
+    maps.py place SEED     one game's key placement, step by step
+
+An area (maps/a.map .. d.map): a grid, rooms at even columns of even
+lines, links between them:
+
+    O   an open room        H   a hall (exactly two exits)
+    S   the start (open)    F   the final showdown (open)
+    -   a link across       |   a link down
+    a-i a keyhole on that link (its color: one of nine)
+
+maps/links.txt: the links between areas (non-Euclidean: any side of a
+room to any side of another's), one a line:
+
+    A 6,2 E  B 0,1 W        area x,y side ... (cell coordinates)
+    A 3,4 S  C 2,0 N  c     ... and a keyhole on it
+
+Rooms are numbered in reading order, area A 000-031, B 032-063, C
+064-095, D 096-127.
+
+Public domain (Unlicense)."""
+import os
+import random
+import sys
+from collections import deque
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MAPS = os.path.join(HERE, "..", "maps")
+AREAS = "ABCD"
+NAMES = {"A": "Black", "B": "Blue", "C": "Green", "D": "Red"}   # (working names)
+KEYS = "abcdefghi"
+SIDES = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
+OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
+
+
+def fail(msg):
+    sys.exit("maps: " + msg)
+
+
+class World:
+    def __init__(self):
+        self.rooms = {}         # (area, x, y): kind
+        self.num = {}           # (area, x, y): room number
+        self.at = {}            # number: (area, x, y)
+        self.exits = {}         # number: {side: (other number, key or None)}
+        for ai, a in enumerate(AREAS):
+            self.read_area(a, ai)
+        self.read_links()
+
+    def read_area(self, a, ai):
+        path = os.path.join(MAPS, a.lower() + ".map")
+        lines = [l.rstrip("\n") for l in open(path) if not l.startswith("#")]
+        while lines and not lines[-1].strip():
+            lines.pop()
+        g = lambda r, c: lines[r][c] if 0 <= r < len(lines) and 0 <= c < len(lines[r]) else " "
+        cells = []
+        for r in range(0, len(lines), 2):
+            for c in range(0, len(lines[r]), 2):
+                ch = g(r, c)
+                if ch in "OHSF":
+                    cells.append((c // 2, r // 2, ch))
+                elif ch not in " .":
+                    fail(f"{path}: '{ch}' at line {r + 1}, column {c + 1}: not a room")
+            for c in range(1, len(lines[r]), 2):
+                if g(r, c) not in " .-" + KEYS:
+                    fail(f"{path}: '{g(r, c)}' at line {r + 1}, column {c + 1}: not a link across")
+        if len(cells) != 32:
+            fail(f"area {a}: {len(cells)} rooms, not 32")
+        cells.sort(key=lambda t: (t[1], t[0]))
+        for i, (x, y, ch) in enumerate(cells):
+            n = ai * 32 + i
+            self.rooms[(a, x, y)] = ch
+            self.num[(a, x, y)] = n
+            self.at[n] = (a, x, y)
+            self.exits[n] = {}
+        for (x, y, ch) in cells:
+            n = self.num[(a, x, y)]
+            for side, (dx, dy) in (("E", (1, 0)), ("S", (0, 1))):
+                lk = g(2 * y + dy, 2 * x + dx)
+                if lk in " .":
+                    continue
+                if lk not in "-|" + KEYS:
+                    fail(f"{path}: link '{lk}' by room {n:03d}")
+                other = (a, x + dx, y + dy)
+                if other not in self.num:
+                    fail(f"{path}: room {n:03d}'s {side} link leads to no room")
+                self.join(n, side, self.num[other], OPP[side], lk if lk in KEYS else None)
+
+    def join(self, n, side, m, mside, key):
+        for r, s in ((n, side), (m, mside)):
+            if s in self.exits[r]:
+                fail(f"room {r:03d}: two exits on its {s} side")
+        self.exits[n][side] = (m, key)
+        self.exits[m][mside] = (n, key)
+
+    def read_links(self):
+        path = os.path.join(MAPS, "links.txt")
+        for ln, line in enumerate(open(path), 1):
+            line = line.split("#")[0].split()
+            if not line:
+                continue
+            if len(line) not in (6, 7):
+                fail(f"{path}:{ln}: area x,y side area x,y side [key]")
+            ends = []
+            for a, xy, side in (line[0:3], line[3:6]):
+                x, y = map(int, xy.split(","))
+                if (a, x, y) not in self.num or side not in SIDES:
+                    fail(f"{path}:{ln}: no room {a} {xy} (or side {side})")
+                ends.append((self.num[(a, x, y)], side))
+            key = line[6] if len(line) == 7 else None
+            if key is not None and key not in KEYS:
+                fail(f"{path}:{ln}: key '{key}'")
+            self.join(ends[0][0], ends[0][1], ends[1][0], ends[1][1], key)
+
+    def kind(self, n):
+        return self.rooms[self.at[n]]
+
+    def find(self, ch):
+        r = [n for n in self.at if self.kind(n) == ch]
+        if len(r) != 1:
+            fail(f"{len(r)} rooms '{ch}', not one")
+        return r[0]
+
+    def locks(self):
+        """each key: the two rooms its keyhole lies between"""
+        out = {}
+        for n, ex in self.exits.items():
+            for side, (m, key) in ex.items():
+                if key:
+                    out.setdefault(key, set()).update((n, m))
+        return out
+
+    def reach(self, start, opened):
+        dist = {start: 0}
+        q = deque([start])
+        while q:
+            n = q.popleft()
+            for m, key in self.exits[n].values():
+                if m not in dist and (key is None or key in opened):
+                    dist[m] = dist[n] + 1
+                    q.append(m)
+        return dist
+
+
+def check_rules(w):
+    errs = []
+    for n in sorted(w.at):
+        k, d = w.kind(n), len(w.exits[n])
+        if k == "H" and d != 2:
+            errs.append(f"hall {n:03d}: {d} exits, not 2")
+        if k in "OSF" and not 1 <= d <= 4:
+            errs.append(f"room {n:03d}: {d} exits")
+    lk = w.locks()
+    for key in KEYS:
+        if key not in lk:
+            errs.append(f"key {key}: no keyhole")
+    cnt = {}
+    for n, ex in w.exits.items():
+        for side, (m, key) in ex.items():
+            if key:
+                cnt[key] = cnt.get(key, 0) + 1
+    for key, c in cnt.items():
+        if c != 2:
+            errs.append(f"key {key}: {c // 2} keyholes, not one")
+    start, final = w.find("S"), w.find("F")
+    if len(w.reach(start, set(KEYS))) != 128:
+        errs.append("not every room reachable with every key")
+    if final in w.reach(start, set()):
+        errs.append("the final room reachable with no keys")
+    return errs
+
+
+def place(w, rng):
+    """one game's keys, placed as a player could find them: each in a
+    room reachable with the keys placed before it (deeper rooms likelier)"""
+    start = w.find("S")
+    lk = w.locks()
+    opened, placed, used = set(), {}, {start, w.find("F")}
+    order = []
+    while len(placed) < len(KEYS):
+        dist = w.reach(start, opened)
+        cand = [k for k in KEYS if k not in placed and lk[k] & set(dist)]
+        if not cand:
+            fail("stuck: no keyhole in reach for " + "".join(k for k in KEYS if k not in placed))
+        k = rng.choice(cand)
+        rooms = [n for n in dist if n not in used and w.kind(n) == "O"]
+        far = max(dist[n] for n in rooms)
+        n = rng.choices(rooms, [1 + 3 * dist[n] / far for n in rooms])[0]
+        placed[k] = n
+        used.add(n)
+        opened.add(k)
+        order.append(k)
+    return placed, order
+
+
+def solve(w, placed):
+    """a player: every key in reach taken, its keyhole opened, again;
+    True if the final room is reached"""
+    start, final = w.find("S"), w.find("F")
+    have = set()
+    while True:
+        dist = w.reach(start, have)
+        new = {k for k, n in placed.items() if n in dist} - have
+        if not new:
+            return final in dist
+        have |= new
+
+
+def main():
+    w = World()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if cmd == "check":
+        errs = check_rules(w)
+        for e in errs:
+            print("FAIL", e)
+        if errs:
+            sys.exit(1)
+        N = int(sys.argv[2]) if len(sys.argv) > 2 else 5000
+        lk = w.locks()
+        cross = 0
+        for seed in range(N):
+            placed, _ = place(w, random.Random(seed))
+            if not solve(w, placed):
+                print("FAIL seed", seed)
+                sys.exit(1)
+            cross += sum(1 for k, n in placed.items() if w.at[n][0] not in {w.at[r][0] for r in lk[k]})
+        kinds = {k: sum(1 for n in w.at if w.kind(n) == k) for k in "OHSF"}
+        print(f"ok: 128 rooms ({kinds['O'] + 2} open, {kinds['H']} halls), 9 keyholes; "
+              f"{N} random games all solvable; {cross / N:.1f} keys a game in another area than their keyhole")
+    elif cmd == "place":
+        placed, order = place(w, random.Random(int(sys.argv[2])))
+        for k in order:
+            n = placed[k]
+            print(f"key {k}: room {n:03d} (area {w.at[n][0]})")
+    elif cmd == "png":
+        draw(w, sys.argv[2])
+
+
+def draw(w, out):
+    from PIL import Image, ImageDraw
+    CW, CH, M = 64, 44, 30
+    col = {"A": (130, 130, 130), "B": (60, 90, 210), "C": (40, 150, 60), "D": (190, 50, 50)}
+    keycol = dict(zip(KEYS, [(255, 140, 0), (255, 220, 0), (170, 60, 240), (0, 210, 210), (150, 90, 40),
+                             (255, 110, 180), (150, 255, 100), (255, 255, 255), (110, 170, 255)]))
+    sizes = {}
+    for a in AREAS:
+        sizes[a] = (max(x for (b, x, y) in w.rooms if b == a) + 1, max(y for (b, x, y) in w.rooms if b == a) + 1)
+    width = max(s[0] for s in sizes.values()) * CW + 2 * M + 60
+    tops, h = {}, M
+    for a in AREAS:
+        tops[a] = h + 22
+        h += 22 + sizes[a][1] * CH + M
+    img = Image.new("RGB", (width, h), (24, 24, 28))
+    d = ImageDraw.Draw(img)
+    pos = lambda n: (M + w.at[n][1] * CW + CW // 2, tops[w.at[n][0]] + w.at[n][2] * CH + CH // 2)
+    for a in AREAS:
+        i = AREAS.index(a) * 32
+        d.text((M, tops[a] - 20), f"Area {a} ({NAMES[a]}): rooms {i:03d}-{i + 31:03d}", fill=col[a])
+    for n, ex in w.exits.items():
+        for side, (m, key) in ex.items():
+            x0, y0 = pos(n)
+            near = w.at[n][0] == w.at[m][0] and abs(w.at[n][1] - w.at[m][1]) + abs(w.at[n][2] - w.at[m][2]) == 1
+            if near:
+                if n < m:
+                    x1, y1 = pos(m)
+                    d.line([(x0, y0), (x1, y1)], fill=(200, 200, 200), width=3)
+                    if key:
+                        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+                        d.rectangle([cx - 7, cy - 7, cx + 7, cy + 7], fill=keycol[key], outline=(0, 0, 0))
+                        d.text((cx - 3, cy - 6), key, fill=(0, 0, 0))
+            else:
+                dx, dy = SIDES[side]
+                x1, y1 = x0 + dx * CW // 2, y0 + dy * CH // 2
+                d.line([(x0, y0), (x1, y1)], fill=col[w.at[m][0]], width=3)
+                tx = x1 + 3 if dx >= 0 else x1 - 24
+                ty = y1 - 14 if dy < 0 else (y1 + 1 if dy > 0 else y1 + 2)
+                d.text((tx, ty), f"{m:03d}", fill=col[w.at[m][0]])
+                if key:
+                    d.rectangle([x1 - 6, y1 - 6, x1 + 6, y1 + 6], fill=keycol[key], outline=(0, 0, 0))
+                    d.text((x1 - 3, y1 - 6), key, fill=(0, 0, 0))
+    for n in w.at:
+        x, y = pos(n)
+        k, a = w.kind(n), w.at[n][0]
+        if k == "H":
+            d.rectangle([x - 10, y - 7, x + 10, y + 7], fill=(44, 44, 50), outline=col[a])
+            d.text((x - 8, y - 6), f"{n:03d}"[1:], fill=(170, 170, 170))
+        else:
+            fill = {"S": (235, 235, 235), "F": (255, 200, 0)}.get(k, col[a])
+            d.rectangle([x - 18, y - 11, x + 18, y + 11], fill=fill, outline=(0, 0, 0))
+            d.text((x - 10, y - 6), f"{n:03d}", fill=(0, 0, 0) if k in "SF" else (255, 255, 255))
+    img.save(out)
+
+
+if __name__ == "__main__":
+    main()
