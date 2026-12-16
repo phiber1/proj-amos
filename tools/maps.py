@@ -34,6 +34,11 @@ MAPS = os.path.join(HERE, "..", "maps")
 AREAS = "ABCD"
 NAMES = {"A": "Black", "B": "Blue", "C": "Green", "D": "Red"}   # (working names)
 KEYS = "abcdefghi"
+# each key's colors: its loop, then its stem (O orange, B blue, W white); its
+# keyhole's plate the same, top half and bottom.  Keyholes in one area must
+# differ in their pair of colors (no mirrors: OW and WO) and in their loops
+COLORS = {"a": "OB", "b": "OO", "c": "BB", "d": "BW", "e": "WW",
+          "f": "OW", "g": "BO", "h": "WB", "i": "WO"}
 SIDES = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
 OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
 
@@ -48,6 +53,7 @@ class World:
         self.num = {}           # (area, x, y): room number
         self.at = {}            # number: (area, x, y)
         self.exits = {}         # number: {side: (other number, key or None)}
+        self.keyarea = {}       # key: the area its keyhole is in
         for ai, a in enumerate(AREAS):
             self.read_area(a, ai)
         self.read_links()
@@ -90,6 +96,8 @@ class World:
                 if other not in self.num:
                     fail(f"{path}: room {n:03d}'s {side} link leads to no room")
                 self.join(n, side, self.num[other], OPP[side], lk if lk in KEYS else None)
+                if lk in KEYS:
+                    self.keyarea[lk] = a
 
     def join(self, n, side, m, mside, key):
         for r, s in ((n, side), (m, mside)):
@@ -116,6 +124,8 @@ class World:
             if key is not None and key not in KEYS:
                 fail(f"{path}:{ln}: key '{key}'")
             self.join(ends[0][0], ends[0][1], ends[1][0], ends[1][1], key)
+            if key:             # (a link's keyhole: in its first room's area)
+                self.keyarea[key] = self.at[ends[0][0]][0]
 
     def kind(self, n):
         return self.rooms[self.at[n]]
@@ -167,6 +177,14 @@ def check_rules(w):
     for key, c in cnt.items():
         if c != 2:
             errs.append(f"key {key}: {c // 2} keyholes, not one")
+    for a in AREAS:
+        here = sorted(k for k in KEYS if w.keyarea.get(k) == a)
+        for i, k in enumerate(here):
+            for j in here[i + 1:]:
+                if set(COLORS[k]) == set(COLORS[j]):
+                    errs.append(f"area {a}: keyholes {k} ({COLORS[k]}) and {j} ({COLORS[j]}): the same colors")
+                elif COLORS[k][0] == COLORS[j][0]:
+                    errs.append(f"area {a}: keyholes {k} ({COLORS[k]}) and {j} ({COLORS[j]}): the same loop color")
     start, final = w.find("S"), w.find("F")
     if len(w.reach(start, set(KEYS))) != 128:
         errs.append("not every room reachable with every key")
@@ -245,8 +263,13 @@ def draw(w, out):
     from PIL import Image, ImageDraw
     CW, CH, M = 64, 44, 30
     col = {"A": (130, 130, 130), "B": (60, 90, 210), "C": (40, 150, 60), "D": (190, 50, 50)}
-    keycol = dict(zip(KEYS, [(255, 140, 0), (255, 220, 0), (170, 60, 240), (0, 210, 210), (150, 90, 40),
-                             (255, 110, 180), (150, 255, 100), (255, 255, 255), (110, 170, 255)]))
+    rgb = {"O": (235, 130, 50), "B": (50, 110, 235), "W": (240, 240, 240)}
+
+    def keyhole(cx, cy, key, r=7):
+        top, bot = COLORS[key]
+        d.rectangle([cx - r, cy - r, cx + r, cy], fill=rgb[top], outline=(0, 0, 0))
+        d.rectangle([cx - r, cy, cx + r, cy + r], fill=rgb[bot], outline=(0, 0, 0))
+        d.text((cx - 3, cy - 6), key, fill=(0, 0, 0))
     sizes = {}
     for a in AREAS:
         sizes[a] = (max(x for (b, x, y) in w.rooms if b == a) + 1, max(y for (b, x, y) in w.rooms if b == a) + 1)
@@ -270,9 +293,7 @@ def draw(w, out):
                     x1, y1 = pos(m)
                     d.line([(x0, y0), (x1, y1)], fill=(200, 200, 200), width=3)
                     if key:
-                        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-                        d.rectangle([cx - 7, cy - 7, cx + 7, cy + 7], fill=keycol[key], outline=(0, 0, 0))
-                        d.text((cx - 3, cy - 6), key, fill=(0, 0, 0))
+                        keyhole((x0 + x1) // 2, (y0 + y1) // 2, key)
             else:
                 dx, dy = SIDES[side]
                 x1, y1 = x0 + dx * CW // 2, y0 + dy * CH // 2
@@ -281,8 +302,7 @@ def draw(w, out):
                 ty = y1 - 14 if dy < 0 else (y1 + 1 if dy > 0 else y1 + 2)
                 d.text((tx, ty), f"{m:03d}", fill=col[w.at[m][0]])
                 if key:
-                    d.rectangle([x1 - 6, y1 - 6, x1 + 6, y1 + 6], fill=keycol[key], outline=(0, 0, 0))
-                    d.text((x1 - 3, y1 - 6), key, fill=(0, 0, 0))
+                    keyhole(x1, y1, key, 6)
     for n in w.at:
         x, y = pos(n)
         k, a = w.kind(n), w.at[n][0]
