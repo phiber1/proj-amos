@@ -1,7 +1,10 @@
 # links between areas (non-Euclidean): area x,y side  area x,y side  [keyhole]
 A 8,1 E  B 0,0 W        # the main route: A to B, open
 B 8,0 E  C 4,0 N        # B to C, open (only this way)
-A 1,5 S  C 1,4 S        # a loopback hall: C back to A, open
+A 1,5 S  C 1,4 S        # a loopback tube: C back to A, open
 A 2,5 S  C 8,3 E  i     # A's locked wing into C's
 B 0,4 S  D 0,0 W  e     # B's deepest band into D
-C 6,5 S  D 6,0 E  f     # C's locked side into D
+C 6,5 S  D 7,2 E  f     # C's locked side into D
+# lava tubes inside an area, doubling back on themselves
+D 7,0 N  D 0,4 S        # D's upper tangle, round to its far side
+D 8,4 E  D 2,3 W        # D's lower tangle, back on itself

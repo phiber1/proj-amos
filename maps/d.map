@@ -1,10 +1,15 @@
-# Area D (deepest): a spiral; g locks the inner turn, h the final room
-O-H-H-O-H-H-O
-|           |
-H O-H-O-H-O H
-|     h   | |
-O     F   H O
-|         | |
-H O-H-O-H-O H
-|     g     |
-O-H-H-O-H-H-O
+# Area D (deepest): tangled lava tubes; g locks the lower tangle, h the
+# final room (two tubes inside D double back: see links.txt)
+O-H-O         O
+|   |         |
+H   O-H-O     H
+|   |   |     |
+O-O-O   O-H-O-O
+  |     g
+H-O O-H-O
+|   |
+O   H       O-H-O
+    |       |
+    O-H-O-H-O
+            h
+            F
