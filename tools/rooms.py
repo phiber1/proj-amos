@@ -113,7 +113,7 @@ def plus(sides):
 
 
 TUBE_R = (9, 19)            # a hall's tube: across, its walls' rows (its floor
-TUBE_C = (10, 21)           # ... the middle third, about); down, its walls' columns
+TUBE_C = (12, 20)           # ... the middle third, about); down, its walls' columns (as wide on a TV as the across part is high)
 
 
 def tube(sides):
