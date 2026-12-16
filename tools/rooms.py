@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""rooms.py: AMOS's room interiors (rooms/NNN.txt): drawn as the game's
+screen, checked against the map.
+
+    rooms.py new NNN        write rooms/NNN.txt: the room's template (an
+                            open room's plus, a hall's tube), from the map
+    rooms.py check          every room file: its exits the map's, Amos able
+                            to get from each exit to each other, an open
+                            room's object spots
+    rooms.py png OUT N...   rooms drawn (crisp, and as a CRT shows them)
+
+A room: 29 lines of 32 characters over the play area (128 pixels by 174
+lines: a character 4 pixels by 6 lines):
+
+    #   a wall (drawn thin: 2 pixels by 3 lines, joined to the walls
+        beside it, right angles only)
+    R   rock (the area's grain)
+    *   floor where an object may be put
+        (a space) floor
+
+The status sits on the rock in the corners (score, lives, keys) and in a
+bar under the play area (the room, the area); the template keeps those
+corners rock.
+
+Public domain (Unlicense)."""
+import os
+import subprocess
+import sys
+from collections import deque
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+ROOMS = os.path.join(ROOT, "rooms")
+sys.path.insert(0, HERE)
+import maps                                         # noqa: E402
+
+COLS, ROWS = 32, 29
+CX, CY = 4, 6               # a cell: pixels across, lines down
+PLAY = ROWS * CY            # 174 lines of play; the bar under them
+K, B, O, W = 0, 1, 2, 3
+AMOS_W, AMOS_H = 8, 12      # Amos's box (pixels, lines)
+MARGIN_X, MARGIN_Y = 1, 2   # room to spare round him (the walls kill)
+CORNER_C, CORNER_R = 8, 8   # a standard open room's rock corners (cells)
+
+
+def grain(x, y):
+    v = (x * 374761393 + y * 668265263) & 0xFFFFFFFF
+    v = (v ^ (v >> 13)) * 1274126177 & 0xFFFFFFFF
+    return v ^ (v >> 16)
+
+
+# each area: its rock, its walls (paired for contrast; see the mockups)
+STYLE = {
+    "A": (lambda x, y: B if grain(x, y) % 5 == 0 else K, lambda x, y: O if (x + y // 2) % 2 == 0 else K),
+    "B": (lambda x, y: O if grain(x, y) % 5 == 0 else K, lambda x, y: B if (x + y // 2) % 2 == 0 else K),
+    "C": (lambda x, y: W if grain(x, y) % 6 == 0 else K, lambda x, y: O if (x + y // 2) % 2 == 0 else K),
+    "D": (lambda x, y: (O if grain(x, y) % 2 else B) if grain(x, y) % 9 < 2 else K,
+          lambda x, y: B if (x + y // 2) % 2 == 0 else W),
+}
+
+
+def path(n):
+    return os.path.join(ROOMS, f"{n:03d}.txt")
+
+
+def read(n):
+    lines = [l.rstrip("\n") for l in open(path(n)) if not l.startswith(";")]
+    if len(lines) != ROWS:
+        sys.exit(f"rooms: {n:03d}: {len(lines)} lines, not {ROWS}")
+    g = []
+    for i, l in enumerate(lines):
+        if len(l) > COLS:
+            sys.exit(f"rooms: {n:03d}: line {i + 1}: {len(l)} characters, more than {COLS}")
+        l = l.ljust(COLS)
+        bad = set(l) - set("#R* ")
+        if bad:
+            sys.exit(f"rooms: {n:03d}: line {i + 1}: {''.join(sorted(bad))}")
+        g.append(l)
+    return g
+
+
+# ---------------------------------------------------------------- templates
+def plus(sides):
+    """the standard open room: rock corners, walls round the plus, its arms
+    open to the screen's edge on its exits' sides"""
+    g = [[" "] * COLS for _ in range(ROWS)]
+    r0, r1 = CORNER_R, ROWS - 1 - CORNER_R          # the across arm's walls' rows
+    c0, c1 = CORNER_C, COLS - 1 - CORNER_C          # the up-down arm's walls' columns
+    for y in range(ROWS):
+        for x in range(COLS):
+            if (x < c0 or x > c1) and (y < r0 or y > r1):
+                g[y][x] = "R"
+    for x in range(COLS):                           # the across arm's walls
+        if x <= c0 or x >= c1:
+            g[r0][x] = g[r1][x] = "#"
+    for y in range(ROWS):                           # the up-down arm's walls
+        if y <= r0 or y >= r1:
+            g[y][c0] = g[y][c1] = "#"
+    if "N" not in sides:
+        for x in range(c0, c1 + 1):
+            g[0][x] = "#"
+    if "S" not in sides:
+        for x in range(c0, c1 + 1):
+            g[ROWS - 1][x] = "#"
+    if "W" not in sides:
+        for y in range(r0, r1 + 1):
+            g[y][0] = "#"
+    if "E" not in sides:
+        for y in range(r0, r1 + 1):
+            g[y][COLS - 1] = "#"
+    g[ROWS // 2][COLS // 2] = "*"
+    return ["".join(r) for r in g]
+
+
+TUBE_R = (11, 17)           # a hall's tube: across, its walls' rows;
+TUBE_C = (12, 19)           # ... up and down, its walls' columns
+
+
+def tube(sides):
+    """a hall: rock all round, a tube from one exit's side to the other's"""
+    g = [["R"] * COLS for _ in range(ROWS)]
+    a, b = sorted(sides)
+    across = {"E", "W"}
+    def run_across(x0, x1):
+        for x in range(x0, x1 + 1):
+            g[TUBE_R[0]][x] = g[TUBE_R[1]][x] = "#"
+            for y in range(TUBE_R[0] + 1, TUBE_R[1]):
+                g[y][x] = " "
+    def run_down(y0, y1):
+        for y in range(y0, y1 + 1):
+            g[y][TUBE_C[0]] = g[y][TUBE_C[1]] = "#"
+            for x in range(TUBE_C[0] + 1, TUBE_C[1]):
+                g[y][x] = " "
+    if {a, b} == across:
+        run_across(0, COLS - 1)
+    elif {a, b} == {"N", "S"}:
+        run_down(0, ROWS - 1)
+    else:                   # a bend: the across part to its side, the down part to its
+        h = "E" if "E" in (a, b) else "W"
+        v = "N" if "N" in (a, b) else "S"
+        if h == "E":
+            run_across(TUBE_C[0], COLS - 1)
+        else:
+            run_across(0, TUBE_C[1])
+        if v == "N":
+            run_down(0, TUBE_R[1])
+        else:
+            run_down(TUBE_R[0], ROWS - 1)
+        # the bend's inside: floor where the two parts meet; its outer corner walled
+        for y in range(TUBE_R[0] + 1, TUBE_R[1]):
+            for x in range(TUBE_C[0] + 1, TUBE_C[1]):
+                g[y][x] = " "
+        cy = TUBE_R[0] if v == "S" else TUBE_R[1]
+        cx = TUBE_C[0] if h == "E" else TUBE_C[1]
+        for x in range(TUBE_C[0], TUBE_C[1] + 1):
+            g[cy][x] = "#"
+        for y in range(TUBE_R[0], TUBE_R[1] + 1):
+            g[y][cx] = "#"
+        iy = TUBE_R[1] if v == "S" else TUBE_R[0]   # (the inside corner: open)
+        ix = TUBE_C[1] if h == "E" else TUBE_C[0]
+        for y in range(min(iy, ROWS - 1), ROWS) if v == "S" else range(0, iy + 1):
+            pass
+        g[iy][ix] = "#"
+    return ["".join(r) for r in g]
+
+
+def template(w, n):
+    sides = set(w.exits[n])
+    return tube(sides) if w.kind(n) == "H" else plus(sides)
+
+
+# ---------------------------------------------------------------- drawing
+def raster(g, area):
+    """the play area's pixels (128 by PLAY): floor 0, a wall's or rock's color"""
+    rock, wall = STYLE[area]
+    p = [[K] * 128 for _ in range(PLAY)]
+    solid = [[False] * 128 for _ in range(PLAY)]    # (a wall's own pixels: deadly)
+    at = lambda x, y: g[y][x] if 0 <= x < COLS and 0 <= y < ROWS else None
+    for cy in range(ROWS):
+        for cx in range(COLS):
+            ch = g[cy][cx]
+            x0, y0 = cx * CX, cy * CY
+            if ch == "R":
+                for y in range(y0, y0 + CY):
+                    for x in range(x0, x0 + CX):
+                        p[y][x] = rock(x, y)
+                        solid[y][x] = True
+            elif ch == "#":
+                # rock on a side: the cell's half that way rock too
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if at(cx + dx, cy + dy) in ("R", None):     # (beyond the screen: rock)
+                        xs = range(x0 + 2, x0 + 4) if dx > 0 else range(x0, x0 + 2) if dx < 0 else range(x0, x0 + 4)
+                        ys = range(y0 + 3, y0 + 6) if dy > 0 else range(y0, y0 + 3) if dy < 0 else range(y0, y0 + 6)
+                        for y in ys:
+                            for x in xs:
+                                p[y][x] = rock(x, y)
+                                solid[y][x] = True
+                xs, ys = [x0 + 1, x0 + 3], [y0 + 2, y0 + 5]     # the wall's middle
+                if at(cx - 1, cy) == "#": xs[0] = x0
+                if at(cx + 1, cy) == "#": xs[1] = x0 + 4
+                for y in range(ys[0], ys[1]):
+                    for x in range(xs[0], xs[1]):
+                        p[y][x] = wall(x, y); solid[y][x] = True
+                xs, ys = [x0 + 1, x0 + 3], [y0 + 2, y0 + 5]
+                if at(cx, cy - 1) == "#": ys[0] = y0
+                if at(cx, cy + 1) == "#": ys[1] = y0 + 6
+                for y in range(ys[0], ys[1]):
+                    for x in range(xs[0], xs[1]):
+                        p[y][x] = wall(x, y); solid[y][x] = True
+    return p, solid
+
+
+def screen(g, area, n):
+    """the whole screen: the play area, the status on it and under it"""
+    p, _ = raster(g, area)
+    p = p + [[K] * 128 for _ in range(192 - PLAY)]
+    font = {}
+    src = open(os.path.expanduser("~/mc10-game-engine/tools/mkfont.py")).read()
+    exec(src[:src.index("def row")], font)
+    def text(col, y, s, c=O):
+        for i, ch in enumerate(s):
+            for r, row in enumerate(font["G"].get(ch, "... ... ... ... ...").split()):
+                for k, b in enumerate(row):
+                    if b == "#":
+                        p[y + r][(col + i) * 4 + k] = c
+    def box(x0, y0, x1, y1):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                p[y][x] = K
+    if all(g[y][x] == "R" for y in range(3) for x in range(7)):
+        box(1, 2, 27, 21); text(1, 4, "001500"); text(1, 12, "024200")
+    text(0, PLAY + 6, f"ROOM {n:03d}")
+    text(25, PLAY + 6, "AREA " + area)
+    return p
+
+
+def to_bytes(p):
+    b = bytearray()
+    for row in p:
+        for i in range(32):
+            v = 0
+            for k in range(4):
+                v = v << 2 | row[i * 4 + k]
+            b.append(v)
+    return bytes(b)
+
+
+# ---------------------------------------------------------------- checks
+def edge_open(solid, side):
+    """the floor's pixels along a screen edge (an exit there)"""
+    if side == "N": return [x for x in range(128) if not solid[0][x]]
+    if side == "S": return [x for x in range(128) if not solid[PLAY - 1][x]]
+    if side == "W": return [y for y in range(PLAY) if not solid[y][0]]
+    return [y for y in range(PLAY) if not solid[y][127]]
+
+
+def check_room(w, n):
+    errs = []
+    g = read(n)
+    area = w.at[n][0]
+    _, solid = raster(g, area)
+    sides = set(w.exits[n])
+    for s in "NSEW":
+        op = edge_open(solid, s)
+        if s in sides and not op:
+            errs.append(f"{n:03d}: no opening on its {s} side (the map has an exit there)")
+        if s not in sides and op:
+            errs.append(f"{n:03d}: an opening on its {s} side (the map has none)")
+    # Amos (his box and a margin) from each exit to each other: positions on a 1x1 grid
+    bw, bh = AMOS_W + 2 * MARGIN_X, AMOS_H + 2 * MARGIN_Y
+    ok = [[True] * 128 for _ in range(PLAY)]
+    for y in range(PLAY):           # (prefix sums: a box clear of walls and rock)
+        pass
+    S = [[0] * 129 for _ in range(PLAY + 1)]
+    for y in range(PLAY):
+        for x in range(128):
+            S[y + 1][x + 1] = S[y][x + 1] + S[y + 1][x] - S[y][x] + solid[y][x]
+    def clear(x, y):
+        if x < 0 or y < 0 or x + bw > 128 or y + bh > PLAY:
+            return False
+        return S[y + bh][x + bw] - S[y][x + bw] - S[y + bh][x] + S[y][x] == 0
+    def starts(s):
+        if s == "N": return [(x, 0) for x in range(128 - bw + 1) if clear(x, 0)]
+        if s == "S": return [(x, PLAY - bh) for x in range(128 - bw + 1) if clear(x, PLAY - bh)]
+        if s == "W": return [(0, y) for y in range(PLAY - bh + 1) if clear(0, y)]
+        return [(128 - bw, y) for y in range(PLAY - bh + 1) if clear(128 - bw, y)]
+    ss = sorted(sides)
+    if ss:
+        st = starts(ss[0])
+        if not st:
+            errs.append(f"{n:03d}: Amos doesn't fit through its {ss[0]} exit")
+        else:
+            seen = set(st)
+            q = deque(st)
+            while q:
+                x, y = q.popleft()
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if (nx, ny) not in seen and clear(nx, ny):
+                        seen.add((nx, ny))
+                        q.append((nx, ny))
+            for s in ss[1:]:
+                if not any(p in seen for p in starts(s)):
+                    errs.append(f"{n:03d}: Amos can't get from its {ss[0]} exit to its {s} exit")
+            spots = [(cx, cy) for cy in range(ROWS) for cx in range(COLS) if g[cy][cx] == "*"]
+            if w.kind(n) in "OSF" and not spots:
+                errs.append(f"{n:03d}: no object spot (*)")
+            for cx, cy in spots:
+                x, y = cx * CX + CX // 2 - bw // 2, cy * CY + CY // 2 - bh // 2
+                if not any((x + dx, y + dy) in seen for dx in range(-4, 5) for dy in range(-6, 7)):
+                    errs.append(f"{n:03d}: object spot at column {cx + 1}, line {cy + 1} out of Amos's reach")
+    return errs
+
+
+def main():
+    w = maps.World()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if cmd == "new":
+        n = int(sys.argv[2])
+        os.makedirs(ROOMS, exist_ok=True)
+        if os.path.exists(path(n)) and "--force" not in sys.argv:
+            sys.exit(f"rooms: {path(n)} is there already")
+        kind = {"O": "open room", "H": "hall", "S": "the start", "F": "the final room"}[w.kind(n)]
+        open(path(n), "w").write(f"; room {n:03d}: {kind}, area {w.at[n][0]}, exits {''.join(sorted(w.exits[n]))}\n"
+                                 + "\n".join(template(w, n)) + "\n")
+        print(path(n))
+    elif cmd == "check":
+        have = sorted(int(f[:3]) for f in os.listdir(ROOMS) if f.endswith(".txt"))
+        errs = []
+        for n in have:
+            errs += check_room(w, n)
+        for e in errs:
+            print("FAIL", e)
+        print(f"{len(have)} rooms drawn of 128; {len(errs)} problems")
+        sys.exit(1 if errs else 0)
+    elif cmd == "png":
+        from PIL import Image
+        out, ns = sys.argv[2], [int(a) for a in sys.argv[3:]]
+        view = os.path.expanduser("~/mc10-game-engine/tools/rg6view.py")
+        lut = os.path.expanduser("~/proj-vmc10/private-notes/vmcx_artifact_lut5.json")
+        tmp = os.path.join(ROOT, "build", "rooms")
+        os.makedirs(tmp, exist_ok=True)
+        ims = []
+        for n in ns:
+            f = os.path.join(tmp, f"{n:03d}")
+            open(f + ".bin", "wb").write(to_bytes(screen(read(n), w.at[n][0], n)))
+            args = ["python3", view, f + ".bin", f + ".png"]
+            if os.path.exists(lut):
+                args += ["--both", "--lut", lut, "--glow", "0.3"]
+            subprocess.run(args, check=True)
+            ims.append(Image.open(f + ".png"))
+        wd, ht = ims[0].size
+        sheet = Image.new("RGB", (wd, ht * len(ims) + 8 * (len(ims) - 1)), (90, 90, 90))
+        for i, im in enumerate(ims):
+            sheet.paste(im, (0, i * (ht + 8)))
+        sheet.save(out)
+        print(out)
+
+
+if __name__ == "__main__":
+    main()

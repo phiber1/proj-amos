@@ -1,0 +1,30 @@
+; room 016: open room, area A, exits ENSW
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#  #           #RRRRRRRR
+RRRRRRRR#  #           #RRRRRRRR
+#########  #           #########
+           #
+           #
+           #             *
+     #####
+               *
+
+
+              ####    #####
+      *             #
+                    #
+                    #
+#########           #  #########
+RRRRRRRR#           #  #RRRRRRRR
+RRRRRRRR#           #  #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR

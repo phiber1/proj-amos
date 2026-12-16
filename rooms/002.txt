@@ -1,0 +1,30 @@
+; room 002: the start, area A, exits ESW
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#   ####   #   #RRRRRRRR
+RRRRRRRR#   #      #   #RRRRRRRR
+RRRRRRRR#   #  *   #   #RRRRRRRR
+RRRRRRRR#   #      #   #RRRRRRRR
+#########   #      #   #########
+
+
+
+
+
+     *
+
+
+
+
+
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#  ###    ###  #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
