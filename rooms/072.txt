@@ -1,4 +1,4 @@
-; room 072: open room, area C, exits W, barriers: horiz H9:13-18 H19:13-18
+; room 072: open room, area C, exits W, barriers: horiz H19:13-18 H19:18-24
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -8,23 +8,23 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-########     ######     ########
+########                ########
+                               #
+                     *         #
                                #
                                #
                                #
                                #
                                #
                                #
-                  *            #
                                #
-                               #
-########     ######     ########
+########     ###################
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#  *             #RRRRRRR
+RRRRRRR#        *       #RRRRRRR
+RRRRRRR#           *    #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#         *      #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR##################RRRRRRR

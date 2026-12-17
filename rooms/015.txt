@@ -1,24 +1,24 @@
-; room 015: open room, area A, exits EW, barriers: two H19:18-24 V18:0-9
+; room 015: open room, area A, exits EW, barriers: two H19:7-13 V13:0-9
 RRRRRRR##################RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-########          #     ########
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #   *      #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+########     #          ########
 
 
-                          *
+
+   *
+                   *
 
 
-                          *
 
 
-            *
-########          ##############
+##############          ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

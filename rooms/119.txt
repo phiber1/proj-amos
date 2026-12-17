@@ -1,4 +1,4 @@
-; room 119: open room, area D, exits EW, barriers: two H9:7-13 H19:13-18 V13:9-19 V18:9-19
+; room 119: open room, area D, exits EW, barriers: two H9:7-13 H9:13-18 V18:19-28
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -8,23 +8,23 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-##############    #     ########
-             #    #
-             #    #
-     *       #    #
-             #    #
-             #    #
-             #    #
-             #    #
-             #    #
-          *  #    #
-########     ######     ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#          *     #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+###################     ########
+
+
+
+                           *
+             *
+
+
+
+
+########          #     ########
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#  *       #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
 RRRRRRR##################RRRRRRR

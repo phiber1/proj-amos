@@ -324,9 +324,10 @@ def check_room(w, n):
 # to a 3x3 grid over the plus's upright part (its walls' columns 7 and 24,
 # rows 0 and 28): lines at columns 13 and 18, rows 9 and 19 (the arms' walls).
 # A barrier is made of whole grid segments (5 to 10 cells: none shorter than
-# a segment).  9 rooms get upright bars (two or more), 4 level bars, the rest
+# a segment).  9 rooms get a lone upright, 4 a lone level bar (a free one in
+# the middle never alone: a centered pair instead), the rest
 # two-axis designs; every grid box stays reachable (sub-rooms, no sealed ones),
-# separate barriers 6 cells apart (they're electrified), at most 5 segments
+# separate barriers 6 cells apart (they're electrified; the middle pair 5), at most 5 segments
 GX, GY = (7, 13, 18, 24), (0, 9, 19, 28)
 SEGS = [("H", j, i) for j in (1, 2) for i in range(3)] + [("V", i, j) for i in (1, 2) for j in range(3)]
 
@@ -395,6 +396,11 @@ def flip_y(e):
 TURNS = [lambda e: e, flip_x, flip_y, lambda e: flip_x(flip_y(e))]
 
 
+MID_V = frozenset({("V", 1, 1), ("V", 2, 1)})         # the free middle uprights, the pair
+MID_H = frozenset({("H", 1, 1), ("H", 2, 1)})         # the free middle bars, the pair
+MIDDLE = [{e} for e in MID_V | MID_H]                   # (one of them alone: not used)
+
+
 def designs():
     """every grid design, grouped by shape (its mirror images together):
     {kind: [[design, its mirror images...], ...]}"""
@@ -410,8 +416,10 @@ def designs():
         axes = {e[0] for e in key}
         if len(axes) == 2:
             out["two"].append(sorted(g, key=sorted))
-        elif len(pieces(key)) >= 2 and all(len({e[1] for e in p}) == 1 for p in pieces(key)):
+        elif len(pieces(key)) == 1 and len({e[1] for e in key}) == 1 and set(key) not in MIDDLE:
             out["vert" if axes == {"V"} else "horiz"].append(sorted(g, key=sorted))
+    for k, pair in (("vert", MID_V), ("horiz", MID_H)):     # (a free bar: never alone; two,
+        out[k].append([pair])                               # ... centered, 5 apart allowed)
     return out
 
 
@@ -438,7 +446,7 @@ def design(w, n, kind, es, rng):
 
 def design_all(w):
     """every room: halls, challenges, the lair from their templates; the
-    open rooms' barriers: 9 upright bars, 4 level bars (two or more; spread through
+    open rooms' barriers: 9 lone upright, 4 lone level (spread through
     the areas), the rest two-axis, every shape used before any is again"""
     import random
     rng = random.Random(1983)

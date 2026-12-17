@@ -1,28 +1,28 @@
-; room 096: open room, area D, exits EW, barriers: two H9:13-18 V13:9-19 V18:9-19
+; room 096: open room, area D, exits EW, barriers: two H19:13-18 V13:9-19 V18:9-19
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#             *  #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#      *         #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-########     ######     ########
-             #    #
-             #    #
-             #    #   *
-             #    #
-             #    #
-             #    #
-             #    #
-             #    #
-             #    #
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
 ########     #    #     ########
+             #    #
+             #    #
+             #    #
+             #    #
+  *          #    #         *
+             #    #
+             #    #
+             #    #
+             #    #
+########     ######     ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#     *          #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

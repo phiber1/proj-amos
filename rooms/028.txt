@@ -1,23 +1,23 @@
-; room 028: open room, area A, exits E, barriers: vert V13:0-9 V13:19-28
+; room 028: open room, area A, exits E, barriers: vert V13:9-19 V13:19-28
 RRRRRRR##################RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#  *  #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-########     #    *     ########
-#
-#
-#
-#
-#
-#
-#                   *
-#
-#
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#            *   #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#           *    #RRRRRRR
+########     #          ########
+#            #
+#            #
+#            #  *
+#            #
+#            #
+#            #
+#            #
+#            #
+#            #
 ########     #          ########
 RRRRRRR#     #          #RRRRRRR
 RRRRRRR#     #          #RRRRRRR

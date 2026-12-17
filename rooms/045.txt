@@ -1,28 +1,28 @@
-; room 045: open room, area B, exits EW, barriers: two H19:18-24 V13:0-9
+; room 045: open room, area B, exits EW, barriers: two H19:7-13 V18:0-9
 RRRRRRR##################RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-########     #          ########
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#      *   #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+########          #     ########
+          *
 
 
-                        *
-
-
-                           *
+          *
 
 
 
-########          ##############
+
+
+##############          ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#           *    #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
