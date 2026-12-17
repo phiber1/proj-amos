@@ -7,6 +7,9 @@ emulator (its tests/headless); make check runs it.
            rooms tool's pictures), and the bar under it
   walk     Amos walked east out of the start: the room the map says
   wall     Amos walked into a wall: dead, and back where he came in
+  shoot    fire held and a direction pressed: a shot; east out the
+           start's exit, north into a wall: gone both, the screen as it
+           was (the wall whole); taps fast: never more than two in flight
 """
 import os, re, subprocess, sys
 
@@ -84,6 +87,20 @@ o = mems(run(['frames:30', 'mpjoy:0,01', 'frames:60', f'mem:{at("deaths")},1', f
               'mpjoy:0,00', 'frames:80', f'mem:{at("ax")},2', f'mem:{at("ex")},2']))
 check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
       f'{o[0][0]} deaths, dying {o[1][0]}; back at {tuple(o[2])} (came in at {tuple(o[3])})')
+
+# shoot: from the start's way in
+SH = f'mem:{at("shots")},8'
+o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:3', 'mpjoy:0,18', 'frames:2', SH, 'frames:40', SH,
+              'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:2', SH, 'frames:30', SH,
+              'mpjoy:0,00', 'frames:2', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2',
+              'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:1', 'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:1',
+              'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:1', SH]))
+on = lambda m: sum(m[i] for i in (0, 4))
+clean = unfig(o[4], *o[5]) == unfig(model(start), *o[5])
+check('shoot', on(o[0]) == 1 and o[0][3] == 2 and on(o[1]) == 0 and on(o[2]) == 1 and on(o[3]) == 0
+      and clean and on(o[6]) == 2,
+      f'east: {on(o[0])} in flight, then {on(o[1])}; north: {on(o[2])}, then {on(o[3])}; '
+      f'screen {"as it was" if clean else "NOT as it was"}; quick taps: {on(o[6])} in flight')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)

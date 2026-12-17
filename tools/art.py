@@ -5,6 +5,10 @@ compiled sprites: ten frames of those would take 8K).
     art.py SPR OUT          OUT: amos_pre, every frame of SPR (sprites
                             named amos_*, 8 x 12, artifact) at each of
                             the 4 pixel shifts; amask, the box's pixels
+    art.py shots SPR OUT    OUT: shot_pre, the shots' shapes (shot_n,
+                            shot_ne ... shot_nw: at most 6 x 6), each at
+                            the 4 shifts, 6 rows of 3 bytes (XORed on and
+                            off); shot_half, each shape's half width, height
 
 Amos is drawn as a solid box: his 8 x 12 pixels and a black pixel round
 them (10 x 14), so a move of a pixel, or a new frame, leaves nothing
@@ -49,7 +53,41 @@ def shifted(rows, s):
     return out
 
 
+SHOTS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+
+
+def shots(spr, out):
+    f = frames(spr)
+    L = ["; shots_art.inc: made by tools/art.py from " + spr + " (don't edit)",
+         "SHOT_ROWS       equ     6",
+         "SHOT_SIZE       equ     4*6*3"]
+    halves = [[], []]
+    data = []
+    for d in SHOTS:
+        rows = [r for r in f["shot_" + d]]
+        w, h = max(len(r) for r in rows), len(rows)
+        if w > 6 or h > 6:
+            sys.exit(f"art: shot_{d}: bigger than 6 x 6")
+        halves[0].append(w // 2)
+        halves[1].append(h // 2)
+        for s_ in range(4):
+            for r in range(6):
+                art = rows[r] if r < h else ""
+                v = 0
+                for i, c in enumerate(art):
+                    v |= VAL.get(c, 0) << (22 - 2 * (s_ + i))
+                data += [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+    L.append("shot_half:      fcb     " + ",".join(map(str, halves[0])) + "         ; (half a shape's width,")
+    L.append("                fcb     " + ",".join(map(str, halves[1])) + "         ; ... height)")
+    L.append("shot_pre:")
+    for i in range(0, len(data), 18):
+        L.append("                fcb     " + ",".join(f"${v:02X}" for v in data[i:i + 18]))
+    open(out, "w").write("\n".join(L) + "\n")
+
+
 def main():
+    if sys.argv[1] == "shots":
+        return shots(sys.argv[2], sys.argv[3])
     spr, out = sys.argv[1], sys.argv[2]
     f = frames(spr)
     L = ["; amos_art.inc: made by tools/art.py from " + spr + " (don't edit)",

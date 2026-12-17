@@ -1,0 +1,67 @@
+# AMOS's shots (artifact: O orange, B blue, W white; . clear), at most 6 x 6,
+# pre-shifted by tools/art.py (shots).  Drawn
+# with XOR (twice: gone, what was under it back), so they pass over
+# anything.  Amos's muon-shims: big and pointed, one shape a direction
+# (n, ne, e, se, s, sw, w, nw); the point is the shot's front.
+
+sprite shot_n artifact
+.WW.
+WWWW
+.WW.
+.WW.
+.WW.
+.WW.
+end
+
+sprite shot_s artifact
+.WW.
+.WW.
+.WW.
+.WW.
+WWWW
+.WW.
+end
+
+sprite shot_e artifact
+....W.
+WWWWWW
+....W.
+end
+
+sprite shot_w artifact
+.W....
+WWWWWW
+.W....
+end
+
+sprite shot_ne artifact
+..WWW
+...WW
+..W.W
+.W...
+W....
+end
+
+sprite shot_nw artifact
+WWW..
+WW...
+W.W..
+...W.
+....W
+end
+
+sprite shot_se artifact
+W....
+.W...
+..W.W
+...WW
+..WWW
+end
+
+sprite shot_sw artifact
+....W
+...W.
+W.W..
+WW...
+WWW..
+end

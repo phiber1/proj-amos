@@ -39,6 +39,8 @@ build/%_spr.inc: sprites/%.spr build/spritec
 # Amos: pre-shifted for the game's own drawing (tools/art.py)
 build/amos_art.inc: sprites/amos.spr tools/art.py | build
 	python3 tools/art.py $< $@
+build/shots_art.inc: sprites/shots.spr tools/art.py | build
+	python3 tools/art.py shots $< $@
 
 # the world: rooms, segments, the masks a cell is drawn with, rock
 build/world.inc: tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt) | build
@@ -51,7 +53,7 @@ FLAGS := build/flags-$(DEBUG)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
-build/amos.s: src/amos.asm build/world.inc build/amos_art.inc $(ENGSRC) $(FLAGS) | build
+build/amos.s: src/amos.asm build/world.inc build/amos_art.inc build/shots_art.inc $(ENGSRC) $(FLAGS) | build
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/amos.p: build/amos.s
 	cd build && asl -q -L -U amos.s

@@ -39,6 +39,15 @@ START_X         equ     16              ; the game's start: Amos's place across
 DEAD_T          equ     60              ; frames dead before he's back
 SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
 SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
+NSHOT           equ     2               ; Amos's shots in flight at most
+SHOT_STEPS      equ     4               ; a shot's moves a frame (each a pixel
+                                        ; ... across and/or 2 lines down: 4
+                                        ; ... pixels, 8 lines a frame)
+SHREC           equ     4               ; a shot: on, its point's x, y, direction
+SH_ON           equ     0
+SH_X            equ     1
+SH_Y            equ     2
+SH_DIR          equ     3
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -73,6 +82,7 @@ wcur            rmb     6               ; ... the row's lines' wall colors)
 cells           rmb     CB_SIZE         ; the room's cells (see build)
 walls           rmb     2*NWALLS        ; (building: the walls, listed)
 #include "amos_art.inc"
+#include "shots_art.inc"
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -88,6 +98,13 @@ start:          sei
                 clr     respawn
                 clr     goto
                 clr     steps
+                clr     prevjoy
+                ldx     #shots          ; no shots
+                ldab    #NSHOT*SHREC
+-               clr     0,x
+                inx
+                decb
+                bne     -
                 clr     axf
                 clr     ayf
                 ldaa    #SPD_NORM
@@ -130,8 +147,9 @@ loop:           jsr     frame_wait
                 beq     +
                 jsr     dying
                 bra     lp_draw
-+               jsr     walk
-lp_draw:        jsr     amos_draw       ; (the sprite manager: none yet)
++               jsr     control
+lp_draw:        jsr     shots_move
+                jsr     amos_draw       ; (the sprite manager: none yet)
 lp_end:         bra     loop
 
 ; ---------------------------------------------------------------- Amos
@@ -269,6 +287,300 @@ dying:
                 staa    respawn
 +               rts
 
+; control: fire held: Amos planted (facing us), a shot on each new press
+; of fire or of a direction while the other is down; fire up: he walks
+control:
+                ldaa    joy
+                tab
+                eorb    prevjoy         ; (the new presses)
+                andb    joy
+                staa    prevjoy
+                bita    #J_FIRE
+                bne     +
+                jmp     walk
++               ldaa    #AF_S
+                staa    frame
+                ldaa    joy
+                anda    #J_UP|J_DOWN|J_LEFT|J_RIGHT
+                beq     +               ; (fire alone: nothing)
+                andb    #J_FIRE|J_UP|J_DOWN|J_LEFT|J_RIGHT
+                beq     +
+                jmp     shoot
++               rts
+
+; shoot: a shot the joystick's way (A: its direction bits), if one's free
+; and its start (just past Amos's outline) is clear
+shoot:
+                ldx     #dir_of
+                tab
+                abx
+                ldab    0,x
+                cmpb    #$FF
+                beq     sh_none         ; (left and right at once, say)
+                stab    sdir            ; (its direction, 0-7: N, NE, E ...)
+                ldx     #shots
+                ldaa    #NSHOT
+-               tst     SH_ON,x
+                beq     +
+                inx
+                inx
+                inx
+                inx
+                deca
+                bne     -
+sh_none:        rts                     ; (all in flight)
++               stx     shp
+                ldx     #dir_dx         ; its point: Amos's middle, out his way
+                ldab    sdir
+                abx
+                ldaa    ax
+                adda    #AW/2
+                ldab    0,x
+                beq     ++
+                bmi     +
+                adda    #9
+                bra     ++
++               suba    #9
++               staa    t2              ; (x)
+                ldx     #dir_dy
+                ldab    sdir
+                abx
+                ldaa    ay
+                adda    #AH/2
+                ldab    0,x
+                beq     ++
+                bmi     +
+                adda    #12
+                bra     ++
++               suba    #12
++               tab                     ; (y)
+                ldaa    t2
+                jsr     on_screen       ; out of the play area, or in a wall: none
+                bcs     sh_none
+                ldx     shp
+                staa    SH_X,x
+                stab    SH_Y,x
+                ldaa    sdir
+                staa    SH_DIR,x
+                ldaa    #1
+                staa    SH_ON,x
+                jsr     shot_xor_at     ; (drawn)
+                ldx     #fx_zap
+                ldaa    #1
+                jmp     snd_play
+
+; on_screen: A = x, B = y (a shot's point): carry set if it's off the play
+; area (or too near its edge for the shot's shape) or on a wall or rock
+on_screen:
+                cmpa    #4
+                bcs     os_no
+                cmpa    #128-4
+                bcc     os_no
+                cmpb    #4
+                bcs     os_no
+                cmpb    #PLAY-4
+                bcc     os_no
+                psha
+                pshb
+                jsr     point
+                pulb
+                pula
+                rts
+os_no:          sec
+                rts
+
+; point: A = x, B = y: carry set if that pixel is a wall's or rock's
+point:
+                staa    t2
+                pshb                    ; the cell row: y * 171 / 1024
+                ldaa    #171
+                mul
+                lsra
+                lsra
+                staa    tmp             ; (row)
+                ldab    #6
+                mul
+                stab    cl
+                pulb
+                subb    cl
+                stab    cl              ; (the line in it)
+                ldab    tmp
+                incb
+                ldaa    #CROW
+                mul
+                addd    #cells+1
+                std     cp
+                ldab    t2
+                lsrb
+                lsrb
+                ldx     cp
+                abx
+                ldab    0,x
+                jsr     solid           ; (the cell's solid pixels on that line)
+                ldab    t2
+                andb    #3
+                ldx     #pix_bits
+                abx
+                anda    0,x
+                beq     +
+                sec
+                rts
++               clc
+                rts
+pix_bits:       fcb     $C0,$30,$0C,$03
+
+; shots_move: each shot in flight: erased, moved (step by step, gone at a
+; wall or the play area's edge), drawn
+shots_move:
+                ldx     #shots
+                stx     shp
+sv_next:        ldx     shp
+                tst     SH_ON,x
+                beq     sv_skip
+                ldaa    SH_X,x          ; (where it was)
+                staa    sv_ox
+                ldaa    SH_Y,x
+                staa    sv_oy
+                ldx     shp
+                ldab    SH_DIR,x
+                ldx     #dir_dx
+                abx
+                ldaa    0,x
+                staa    sdx
+                ldaa    8,x             ; (dir_dy)
+                staa    sdy
+                ldaa    #SHOT_STEPS
+                staa    sstep
+sv_step:        ldx     shp
+                ldaa    SH_X,x
+                adda    sdx
+                staa    SH_X,x
+                ldab    SH_Y,x
+                addb    sdy
+                stab    SH_Y,x
+                jsr     on_screen
+                bcc     +
+                ldx     shp             ; gone
+                clr     SH_ON,x
+                bra     sv_old
++               dec     sstep
+                bne     sv_step
+                jsr     shot_xor_at     ; drawn where it is, then erased
+sv_old:         ldaa    sv_ox           ; ... where it was (never missing
+                staa    sx_x            ; ... in between: the beam always
+                ldaa    sv_oy           ; ... sees it somewhere)
+                staa    sx_y
+                jsr     shot_xor
+sv_skip:        ldx     shp
+                inx
+                inx
+                inx
+                inx
+                stx     shp
+                cpx     #shots+NSHOT*SHREC
+                bne     sv_next
+                rts
+
+; shots_clear: every shot in flight erased and gone (leaving a room)
+shots_clear:
+                ldx     #shots
+                stx     shp
+-               ldx     shp
+                tst     SH_ON,x
+                beq     +
+                jsr     shot_xor_at
+                ldx     shp
+                clr     SH_ON,x
++               ldx     shp
+                inx
+                inx
+                inx
+                inx
+                stx     shp
+                cpx     #shots+NSHOT*SHREC
+                bne     -
+                rts
+
+; shot_xor: the shot at shp, XORed on (drawn) or off (erased) at (sx_x,
+; sx_y): its shape for its direction (pre-shifted: tools/art.py),
+; centered there; shot_xor_at: at its point
+shot_xor_at:
+                ldx     shp
+                ldaa    SH_X,x
+                staa    sx_x
+                ldaa    SH_Y,x
+                staa    sx_y
+shot_xor:
+                ldx     shp
+                ldab    SH_DIR,x
+                ldx     #shot_half
+                abx
+                ldaa    0,x             ; (half its width, height)
+                ldab    8,x
+                stab    t2
+                nega
+                adda    sx_x            ; its box's left pixel,
+                ldab    sx_y
+                subb    t2              ; ... top line
+                pshb
+                psha
+                anda    #3              ; its data: (direction*4 + shift) rows
+                staa    tmp
+                ldx     shp
+                ldaa    SH_DIR,x
+                asla
+                asla
+                adda    tmp
+                ldab    #SHOT_ROWS*3
+                mul
+                addd    #shot_pre
+                std     wptr
+                pula                    ; its screen byte
+                pulb
+                lsra
+                lsra
+                staa    tmp
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    tmp
+                abx
+                stx     dst
+                ldab    #SHOT_ROWS
+                stab    cnt
+sx_row:         ldx     wptr
+                ldd     0,x
+                std     arow
+                ldaa    2,x
+                staa    arow+2
+                inx
+                inx
+                inx
+                stx     wptr
+                ldx     dst
+                ldaa    0,x
+                eora    arow
+                staa    0,x
+                ldaa    1,x
+                eora    arow+1
+                staa    1,x
+                ldaa    2,x
+                eora    arow+2
+                staa    2,x
+                ldab    #32
+                abx
+                stx     dst
+                dec     cnt
+                bne     sx_row
+                rts
+
+; a direction's bits (J_UP 1, J_DOWN 2, J_LEFT 4, J_RIGHT 8) -> 0-7
+; (N, NE, E, SE, S, SW, W, NW); $FF: none
+dir_of:         fcb     $FF,0,4,$FF,6,7,5,$FF,2,1,3,$FF,$FF,$FF,$FF,$FF
+dir_dx:         fcb     0,1,1,1,0,-1,-1,-1      ; (a step across,
+dir_dy:         fcb     -2,-2,0,2,2,2,0,-2      ; ... down: lines)
+
 ; amos_draw: Amos (frame `frame`) at (ax, ay): his box and the black
 ; pixel round it, 14 rows of 4 bytes from the frame's pre-shifted copy
 ; (tools/art.py), the pixels outside the box kept
@@ -388,6 +700,7 @@ lv_go:          jmp     enter
 
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
+                jsr     shots_clear
                 ldaa    #AF_X           ; (his blank where he is: the new room
                 staa    frame           ; ... draws over it where it differs,
                 jsr     amos_draw       ; ... the rest stays floor)
@@ -1259,6 +1572,10 @@ s_room:         fcc     "ROOM "
 s_area:         fcc     "AREA "
                 fcb     0
 
+fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip
+                fdb     300,-40
+                fcb     0
+
 fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
                 fdb     200,20
                 fcb     0
@@ -1307,5 +1624,16 @@ pr_x            rmb     2               ; ... scratch)
 cl_x            rmb     2
 drawn_area      rmb     1               ; the area drawn ($FF: none)
 numbuf          rmb     4               ; (the room's number, as text)
+prevjoy         rmb     1               ; the joystick last frame
+shots           rmb     NSHOT*SHREC     ; Amos's shots
+shp             rmb     2               ; (a shot,
+sdx             rmb     1               ; ... its step across,
+sdy             rmb     1               ; ... down,
+sstep           rmb     1               ; ... steps left this frame,
+sdir            rmb     1               ; ... a new one's direction,
+sv_ox           rmb     1               ; ... where one was,
+sv_oy           rmb     1
+sx_x            rmb     1               ; ... where one's drawn)
+sx_y            rmb     1
 wbuf            rmb     5               ; (drawing a wall: its lines)
                 BSS_CHECK
