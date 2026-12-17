@@ -40,6 +40,8 @@ DEAD_T          equ     60              ; frames dead before he's back
 SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
 SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
 NSHOT           equ     2               ; Amos's shots in flight at most
+AIM_T           equ     4               ; frames a shot waits for its way (a
+                                        ; ... diagonal's second key)
 SHOT_STEPS      equ     4               ; a shot's moves a frame (each a pixel
                                         ; ... across and/or 2 lines down: 4
                                         ; ... pixels, 8 lines a frame)
@@ -99,6 +101,7 @@ start:          sei
                 clr     goto
                 clr     steps
                 clr     prevjoy
+                clr     aiming
                 ldx     #shots          ; no shots
                 ldab    #NSHOT*SHREC
 -               clr     0,x
@@ -288,7 +291,10 @@ dying:
 +               rts
 
 ; control: fire held: Amos planted (facing us), a shot on each new press
-; of fire or of a direction while the other is down; fire up: he walks
+; of fire or of a direction while the other is down; fire up: he walks.
+; A shot waits AIM_T frames after the press that starts it (more presses
+; meanwhile join it), then goes the way the stick points: a diagonal's
+; two keys, never quite pressed together, make one diagonal shot
 control:
                 ldaa    joy
                 tab
@@ -297,16 +303,26 @@ control:
                 staa    prevjoy
                 bita    #J_FIRE
                 bne     +
+                clr     aiming
                 jmp     walk
 +               ldaa    #AF_S
                 staa    frame
+                tst     aiming          ; a shot waiting: its time up?
+                beq     +
+                dec     aiming
+                bne     ct_done
                 ldaa    joy
                 anda    #J_UP|J_DOWN|J_LEFT|J_RIGHT
-                beq     +               ; (fire alone: nothing)
-                andb    #J_FIRE|J_UP|J_DOWN|J_LEFT|J_RIGHT
-                beq     +
+                beq     ct_done         ; (let go meanwhile: none)
                 jmp     shoot
-+               rts
++               andb    #J_FIRE|J_UP|J_DOWN|J_LEFT|J_RIGHT
+                beq     ct_done
+                ldaa    joy
+                anda    #J_UP|J_DOWN|J_LEFT|J_RIGHT
+                beq     ct_done         ; (fire alone: nothing)
+                ldaa    #AIM_T          ; a shot: its way in a moment
+                staa    aiming
+ct_done:        rts
 
 ; shoot: a shot the joystick's way (A: its direction bits), if one's free
 ; and its start (just past Amos's outline) is clear
@@ -1625,6 +1641,7 @@ cl_x            rmb     2
 drawn_area      rmb     1               ; the area drawn ($FF: none)
 numbuf          rmb     4               ; (the room's number, as text)
 prevjoy         rmb     1               ; the joystick last frame
+aiming          rmb     1               ; frames till a shot goes (0: none)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
 shp             rmb     2               ; (a shot,
 sdx             rmb     1               ; ... its step across,

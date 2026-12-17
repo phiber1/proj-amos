@@ -10,6 +10,7 @@ emulator (its tests/headless); make check runs it.
   shoot    fire held and a direction pressed: a shot; east out the
            start's exit, north into a wall: gone both, the screen as it
            was (the wall whole); taps fast: never more than two in flight
+  diagonal a diagonal's two keys pressed a frame apart: one shot, diagonal
 """
 import os, re, subprocess, sys
 
@@ -90,17 +91,24 @@ check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
 
 # shoot: from the start's way in
 SH = f'mem:{at("shots")},8'
-o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:3', 'mpjoy:0,18', 'frames:2', SH, 'frames:40', SH,
-              'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:2', SH, 'frames:30', SH,
+o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:3', 'mpjoy:0,18', 'frames:6', SH, 'frames:40', SH,
+              'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:6', SH, 'frames:30', SH,
               'mpjoy:0,00', 'frames:2', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2',
-              'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:1', 'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:1',
-              'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:1', SH]))
+              'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:5', 'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5',
+              'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5', SH]))
 on = lambda m: sum(m[i] for i in (0, 4))
 clean = unfig(o[4], *o[5]) == unfig(model(start), *o[5])
 check('shoot', on(o[0]) == 1 and o[0][3] == 2 and on(o[1]) == 0 and on(o[2]) == 1 and on(o[3]) == 0
       and clean and on(o[6]) == 2,
       f'east: {on(o[0])} in flight, then {on(o[1])}; north: {on(o[2])}, then {on(o[3])}; '
       f'screen {"as it was" if clean else "NOT as it was"}; quick taps: {on(o[6])} in flight')
+
+# diagonal: up, then right a frame later (fire held), in an open room's middle
+o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:40',
+              'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:1', 'mpjoy:0,19', 'frames:6', SH]))
+on = [o[0][i*4:i*4+4] for i in range(2) if o[0][i*4]]
+check('diagonal', len(on) == 1 and on[0][3] == 1,
+      f'{len(on)} shot(s), going {["N","NE","E","SE","S","SW","W","NW"][on[0][3]] if on else "-"}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)
