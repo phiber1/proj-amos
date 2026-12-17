@@ -1,30 +1,30 @@
-; room 115: open room, area D, exits ENW, barriers: LT
-RRRRRRRR#####       ####RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-#########          #   #########
-#                  #           #
-                   #
-                   #
-                   #######
-                   #
-                   #        *
-                   #
-                   #
-            *
-                *
-#                              #
-#########              #########
-RRRRRRRR#   #########  #RRRRRRRR
-RRRRRRRR#   #          #RRRRRRRR
-RRRRRRRR#   #          #RRRRRRRR
-RRRRRRRR#   #          #RRRRRRRR
-RRRRRRRR#   #          #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR################RRRRRRRR
+; room 115: hall, area D, exits SW
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+#####################RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+#############       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR

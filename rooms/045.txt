@@ -1,4 +1,4 @@
-; room 045: challenge room, area B, exits E
+; room 045: open room, area B, exits EW, barriers: LT
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -9,21 +9,21 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
 #                              #
-#                               
-#                               
-#                               
-#                               
-#               *               
-#                               
-#                               
-#                               
-#                               
-#                              #
-#########              #########
+
+
+                             *
+                     #
+        ########     #   *
+               #     #
+               #     #
+               #     ######
+               #     #
+#                    #         #
+#########            # #########
+RRRRRRRR#            # #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#  *           #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

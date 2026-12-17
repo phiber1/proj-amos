@@ -1,30 +1,30 @@
-; room 066: hall, area C, exits EW
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-################################
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-################################
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+; room 066: open room, area C, exits EW, barriers: T
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#      *       #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########    #         #########
+#            #                 #
+             #
+             #              *
+             ########
+             #
+             #
+             #
+             #
+   *            ###########
+                     #
+#                    #         #
+#########            # #########
+RRRRRRRR#            # #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR################RRRRRRRR

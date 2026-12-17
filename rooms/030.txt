@@ -1,24 +1,24 @@
-; room 030: hall, area A, exits EW
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-################################
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-################################
+; room 030: hall, area A, exits EN
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       ############
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR####################
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR

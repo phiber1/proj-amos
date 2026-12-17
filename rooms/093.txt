@@ -1,23 +1,23 @@
-; room 093: open room, area C, exits ENW, barriers: T
-RRRRRRRR#####       ####RRRRRRRR
+; room 093: challenge room, area C, exits EW
+RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#       *      #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#    *         #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-#########         #    #########
-#                 #            #
-          #       #
-          # #######
-          #       #
-          ####### #
-          #       #          *
-          #
-          #
-
-
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#                              #
+                                
+                                
+                                
+                                
+                *               
+                                
+                                
+                                
+                                
 #                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR

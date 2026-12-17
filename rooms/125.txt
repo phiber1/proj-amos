@@ -1,24 +1,24 @@
-; room 125: hall, area D, exits EW
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-################################
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-################################
+; room 125: hall, area D, exits EN
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       ############
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR#                   
+RRRRRRRRRRRR####################
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR

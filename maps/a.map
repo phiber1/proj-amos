@@ -1,13 +1,13 @@
-# Area A (start): a ring round the start, spurs; a locks the south-east wing,
-# at whose far end the area's challenge waits
-    O
-    |
-O-S-O-H-O-H-H-H-O
-  |     |   |
-  H     O   H
-  |     |   |
-  H-O-H-O-H-O
-  |     a
-  H     O-H-H-H-O
-  |     |   |
-  O O-H-O   O-H-C
+# Area A (start): two streets of chambers, tubes between; a locks the way down
+# to the lower street, where the area's challenge waits
+O-H-S-H-O-H-O
+  |       |
+  H       H
+  |       |
+O-H-O-H-O-H-O-H-OaH
+                  |
+                  H
+                  |
+    O-H-O-H-O-H-O-H
+      |   |
+    O-H   H-C

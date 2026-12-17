@@ -1,5 +1,5 @@
-; room 123: open room, area D, exits ENW, barriers: LT
-RRRRRRRR#####       ####RRRRRRRR
+; room 123: open room, area D, exits EW, barriers: T
+RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -7,23 +7,23 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-#########              #########
-#                              #
+#########   #  *    #  #########
+#           #       #          #
+            #       #
+            #       #
+     ########       ########
+            #       #
+            #       #
+            #       #       *
+            #       #
 
-           #
-     * *   #
-           #         #
-           #         #
-           #         #
-   #########         #
-               #######
-                     #
-#                    #         #
-#########            # #########
-RRRRRRRR#            # #RRRRRRRR
+
+#                              #
+#########   *          #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#       *      #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

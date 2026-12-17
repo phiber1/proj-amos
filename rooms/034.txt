@@ -1,4 +1,4 @@
-; room 034: open room, area B, exits EW, barriers: T
+; room 034: open room, area B, exits EW, barriers: LT
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -7,22 +7,22 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-#########           #  #########
-#            *      #          #
-         #          #
-         #      #########
-         #
-      #######
-
-
-
-   *
-                    *
-#                              #
 #########              #########
+#                              #
+
+
+
+
+          #####  #
+          #      #
+          #      #
+     *    #      #     *
+          #      #
+#                #             #
+#########     #######  #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#    *         #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

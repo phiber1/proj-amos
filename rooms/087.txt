@@ -1,25 +1,25 @@
-; room 087: open room, area C, exits EN, barriers: T
-RRRRRRRR#####       ####RRRRRRRR
+; room 087: key challenge room, area C, exits E
+RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#        *     #RRRRRRRR
-#########  #           #########
-#          #                   #
-#          #        #
-#          #        #
-#     ###########   #
-#                   ########
-#                   #
-#       *           #
-#                   #
-#
-#
+RRRRRRRR#              #RRRRRRRR
+#########              #########
 #                              #
-#########        *     #########
+#                               
+#                               
+#                               
+#                               
+#               *               
+#                               
+#                               
+#                               
+#                               
+#                              #
+#########              #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

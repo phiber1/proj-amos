@@ -1,22 +1,22 @@
-; room 121: open room, area D, exits EW, barriers: T
+; room 121: open room, area D, exits EW, barriers: vert
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#      #   *   #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
 #########      #       #########
 #              #               #
                #
-               #####
-           *   #
                #
-               #  #######
-         *           #
-                     #
-                     #
+               #
+               #    *
+
+
+   *
+
 
 #                              #
 #########              #########
@@ -24,7 +24,7 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#           *  #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR################RRRRRRRR

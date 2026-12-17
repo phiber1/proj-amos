@@ -1,27 +1,27 @@
-; room 077: open room, area C, exits NW, barriers: LT
-RRRRRRRR#####       ####RRRRRRRR
+; room 077: challenge room, area C, exits W
+RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#  *        #  #RRRRRRRR
-#########           #  #########
-#                   #          #
-                    ########   #
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#                              #
                                #
                                #
-            *                  #
-                        *      #
                                #
-              #                #
-              #                #
-              #                #
-#             #                #
-#########     #        #########
-RRRRRRRR#     #        #RRRRRRRR
-RRRRRRRR#  #######     #RRRRRRRR
+                               #
+                *              #
+                               #
+                               #
+                               #
+                               #
+#                              #
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

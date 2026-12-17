@@ -1,26 +1,26 @@
-; room 108: challenge room, area D, exits W
+; room 108: open room, area D, exits EW, barriers: L
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#     *        #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-#########              #########
+#########        *     #########
 #                              #
-                               #
-                               #
-                               #
-                               #
-                *              #
-                               #
-                               #
-                               #
-                               #
-#                              #
-#########              #########
-RRRRRRRR#              #RRRRRRRR
+
+              #
+              #
+              #
+              #             *
+              #
+       ########
+                 ######
+                 #
+#                #             #
+#########        #     #########
+RRRRRRRR#        #     #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

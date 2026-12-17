@@ -1,4 +1,4 @@
-; room 096: open room, area D, exits ESW, barriers: LT
+; room 096: open room, area D, exits EW, barriers: LT
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -27,4 +27,4 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR################RRRRRRRR

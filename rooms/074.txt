@@ -1,5 +1,5 @@
-; room 074: open room, area C, exits N, barriers: T
-RRRRRRRR#####       ####RRRRRRRR
+; room 074: open room, area C, exits W, barriers: T
+RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -9,15 +9,15 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########       #      #########
 #               #   #          #
-#               #   #          #
-#    *     ######   #          #
-#               #   #          #
-#               #   ######     #
-#         **    #   #          #
-#                   #          #
-#                   #          #
-#                   #          #
-#                              #
+                #   #          #
+        *  ######   #          #
+                #   #          #
+                #   ######     #
+          **    #   #          #
+                    #          #
+                    #          #
+                    #          #
+                               #
 #                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR

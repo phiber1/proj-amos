@@ -9,7 +9,8 @@ drawn, and its random key placements proved solvable.
 An area (maps/a.map .. d.map): a grid, rooms at even columns of even
 lines, links between them:
 
-    O   an open room        H   a hall (2 exits: straight or an L; 3: a T;
+    O   an open room (exits east, west or both: never north or south)
+                            H   a hall (2 exits: straight or an L; 3: a T;
                                 4: a cross); never an object in it
     S   the start (open)    F   the final showdown (open)
     C   a challenge room (exits east and west only; two cycling walls
@@ -204,8 +205,8 @@ def check_rules(w):
             errs.append(f"hall {n:03d}: {d} exits, not 2-4")
         if k in "OSF" and not 1 <= d <= 4:
             errs.append(f"room {n:03d}: {d} exits")
-        if k in "CK" and (not w.exits[n] or set(w.exits[n]) - {"E", "W"}):
-            errs.append(f"challenge room {n:03d}: exits {''.join(sorted(w.exits[n]))} (east and west only)")
+        if k in "OSFCK" and (not w.exits[n] or set(w.exits[n]) - {"E", "W"}):
+            errs.append(f"room {n:03d}: exits {''.join(sorted(w.exits[n]))} (a room: east and west only)")
     chal = [n for n in w.at if w.kind(n) in "CK"]
     if len(chal) != 10 or sum(1 for n in chal if w.kind(n) == "K") != 1:
         errs.append(f"{len(chal)} challenge rooms (10 wanted, one of them the key's)")

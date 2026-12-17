@@ -1,14 +1,13 @@
-# Area D (deepest): tangled lava tubes; the challenge at g locks the lower
-# tangle, the challenge at h the HAZE lair, room 127 (tubes inside D: see
-# links.txt)
-O-H-O-H-O   O-H-O
-|   |   |   |
-H   H   H   H-C
-|   |   |   |
-O-H-O-H-O-H-O-CgO
-                |
-                H
-                |
-        O-H-O-H-O
-        |
-        H-H-ChF
+# Area D (deepest): tangled tubes; the challenge at g locks the lower street,
+# the challenge at h the HAZE lair, room 127 (tubes inside D: see links.txt)
+O-H-O-H-O-H-O-H-O
+      |       |
+      H       H-C
+      |       |
+    O-H-O-H-O-H-CgH
+                  |
+                  H
+                  |
+    O-H-O-H-O-H-O-H
+          |
+          H-ChF

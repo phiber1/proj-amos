@@ -1,4 +1,4 @@
-; room 002: open room, area A, exits ESW, barriers: vert
+; room 002: open room, area A, exits EW, barriers: vert
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -27,4 +27,4 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR################RRRRRRRR

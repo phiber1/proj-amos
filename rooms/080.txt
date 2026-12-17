@@ -1,4 +1,4 @@
-; room 080: open room, area C, exits SW, barriers: vert
+; room 080: open room, area C, exits EW, barriers: vert
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -9,15 +9,15 @@ RRRRRRRR#    *         #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
 #                              #
-                               #
-            #                  #
-     *      #                  #
-            #                  #
-            #                  #
-            #       *          #
-            #                  #
-            #                  #
-            #                  #
+
+            #
+     *      #
+            #
+            #
+            #    *
+            #
+            #
+            #
 #                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR
@@ -27,4 +27,4 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR################RRRRRRRR

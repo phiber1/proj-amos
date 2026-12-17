@@ -1,4 +1,4 @@
-; room 009: open room, area A, exits EW, barriers: T
+; room 009: open room, area A, exits E, barriers: L
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -6,23 +6,23 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-#########   #########  #########
-#               #              #
-                #
-                #        *
-            #   #
-            #
-            #
-       ######
-            #         *     *
-            #
-            #
-#                              #
+RRRRRRRR#          *   #RRRRRRRR
 #########              #########
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+#                              #
+#               #
+#       *       #
+#               #
+#               #
+#               #        *
+#               #
+#       #########
+#
+#
+#           ########           #
+#########          #   #########
+RRRRRRRR#          #   #RRRRRRRR
+RRRRRRRR#          #   #RRRRRRRR
+RRRRRRRR#          #   #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

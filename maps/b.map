@@ -1,12 +1,15 @@
-# Area B: highways (hall runs between rooms), three bands; b locks the middle
-# one, the challenge at c the lowest; the lowest band's west end the
-# challenge at e
-O-H-O-H-H-O-O-H-O
-      |     |
-      O-O-H-O
-        b
-C-H-O-H-H-H-O-H-O
-                |
-            HcC-H
-            |
-C-H-O-O-H-O-O
+# Area B: highways: three streets; b locks the middle one, the challenge at c
+# the lowest, whose west end is the challenge at e
+O-H-O-H-O-H-O-H-O
+      |       |
+      H       H
+      |       |
+C-H-O-H-ObH O-H
+          |
+          H
+          |
+        O-H-O-H-CcH
+                  |
+                  H
+                  |
+          C-H-O-H-H

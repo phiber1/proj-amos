@@ -1,13 +1,13 @@
 # links between areas (non-Euclidean): area x,y side  area x,y side  [keyhole]
 # (a keyhole on a link stands in the first room named)
-A 8,1 E  B 0,0 W        # the main route: A to B, open
-B 8,0 E  C 4,0 N        # B to C, open (only this way)
-A 1,5 S  C 1,4 S        # a loopback tube: C back to A, open
-A 2,5 S  C 8,3 E  i     # A's locked wing into C's
-B 0,4 W  D 0,0 W  e     # B's lowest band (the challenge at e) into D
-C 6,5 E  D 8,0 E  f     # C's back (the challenge at f) into D
+A 6,0 E  B 0,0 W        # the main route: A to B, open
+B 8,0 E  C 0,0 W        # B to C, open (only this way)
+A 0,0 W  C 0,2 W        # a loopback tube: C back to A, open
+A 2,4 W  C 4,5 W  i     # A's locked street into C's back
+B 5,6 W  D 0,0 W  e     # B's lowest street (the challenge at e) into D
+C 8,4 E  D 8,0 E  f     # C's back (the challenge at f) into D
 # lava tubes inside an area, doubling back on themselves
-D 0,2 W  D 8,0 N        # D's upper tangle, round to its far end
-D 8,4 E  D 4,4 N        # D's lower tangle, back on itself
+D 2,2 W  D 1,0 N        # D's upper streets, round
+D 2,4 W  D 9,4 E        # D's lower street, round on itself
 # the key challenge's key (fixed: every game)
-key g  C 3,5
+key g  C 2,4
