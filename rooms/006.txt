@@ -1,27 +1,27 @@
-; room 006: open room, area A, exits EW, barriers: shelf
+; room 006: open room, area A, exits EW, barriers: extV
 RRRRRRR##################RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #    *       #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+########   #      ##############
+           #
+
+
+
+
+  *
+         *
+
+
+########          ##############
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#########        #RRRRRRR
-RRRRRRR#       #        #RRRRRRR
-RRRRRRR#       #        #RRRRRRR
-########                ########
-
-
-
-
-
-       *
-                  *
-                *
-
-########                ########
-RRRRRRR#        #       #RRRRRRR
-RRRRRRR#        #       #RRRRRRR
-RRRRRRR#        #########RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

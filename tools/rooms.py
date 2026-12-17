@@ -380,6 +380,38 @@ def barriers(kind, rng):
         cx, cy = rng.randint(XL, 13), rng.randint(5, 9)
         one = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
         return [one, mirror(one)]
+    r0, r1 = CORNER_R, ROWS - 1 - CORNER_R
+    if kind == "ext":                       # (a corner's arm wall run on into the room, perhaps
+        a = rng.randint(6, 10)              # ... turning at its end; its twin from the far corner)
+        one = run(CORNER_C + 1, r0, CORNER_C + a, r0)
+        d = rng.choice((0, 2, 3, 4, -2, -3, -4))
+        if d:
+            one += run(CORNER_C + a, r0, CORNER_C + a, r0 + d)
+        return [one, mirror(one)]
+    if kind == "extV":                      # (both walls of one arm run on: a passage into the
+        a = rng.randint(5, 8)               # ... room, perhaps a nook turned into each lobe;
+        d = rng.choice((0, 3, 4))           # ... a divider in the other half)
+        top = run(CORNER_C + 1, r0, CORNER_C + a, r0)
+        if d:
+            top += run(CORNER_C + a, r0 - d, CORNER_C + a, r0)
+        bot = [(x, 2 * CY0 - y) for x, y in top]
+        x = rng.randint(18, 20)
+        n = rng.randint(9, 13)
+        div = run(x, 1, x, n) if rng.random() < 0.5 else run(x, 27 - n + 1, x, 27)
+        parts = [top, [(x, int(y)) for x, y in bot], div]
+        if rng.random() < 0.5:              # (the passage from the east instead)
+            parts = [[(int(2 * CX0 - x), y) for x, y in p] for p in parts]
+        return parts
+    if kind == "U":                         # (a three-sided bay in the middle, open up or down)
+        wd, b = rng.randint(6, 9), rng.randint(4, 6)
+        x0 = int(CX0 - wd / 2 + rng.choice((0, 0.5)))
+        y0 = rng.randint(9, 11)
+        one = run(x0, y0, x0 + wd, y0) + run(x0, y0, x0, y0 + b) + run(x0 + wd, y0, x0 + wd, y0 + b)
+        return [one if rng.random() < 0.5 else [(x, 28 - y) for x, y in one]]
+    if kind == "hook":                      # (down from the top wall, across, down again; its twin up)
+        x, n, a = rng.randint(XL + 1, 13), rng.randint(6, 9), rng.randint(3, 5)
+        one = run(x, 1, x, n) + run(x, n, x + a, n) + run(x + a, n, x + a, n + rng.randint(2, 3))
+        return [one, mirror(one)]
     # LT: a long right angle (perhaps from the top wall), a free T opposite
     if attach:
         x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(3, 5)
@@ -406,7 +438,8 @@ def design(w, n, kind):
         parts = barriers(kind, rng)
         cells = [c for part in parts for c in part]
         lobe = lambda y: y < CORNER_R or y > ROWS - 1 - CORNER_R
-        if not all((CORNER_C + 1 <= x <= COLS - 2 - CORNER_C if lobe(y) else XL <= x <= XR)
+        arm = lambda y: y in (CORNER_R, ROWS - 1 - CORNER_R)
+        if not all((CORNER_C + 1 <= x <= COLS - 2 - CORNER_C if lobe(y) or arm(y) else XL <= x <= XR)
                    and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
             continue
         across = [(x, y) for x, y in cells if (x - 1, y) in set(cells) or (x + 1, y) in set(cells)]
@@ -434,7 +467,7 @@ def design(w, n, kind):
                    for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
                 ok = False
         xs, ys = [x for x, _ in cells], [y for _, y in cells]
-        if abs((min(xs) + max(xs)) / 2 - CX0) > 2.5 or abs((min(ys) + max(ys)) / 2 - CY0) > 3:
+        if kind != "extV" and (abs((min(xs) + max(xs)) / 2 - CX0) > 2.5 or abs((min(ys) + max(ys)) / 2 - CY0) > 3):
             ok = False
         if not ok:
             continue
@@ -469,7 +502,7 @@ def design_all(w):
     for n in picks:         # (exactly 9 vertical, 4 horizontal)
         if nv > 9 and kinds[n] == "vert":
             kinds[n] = "horiz"; nv -= 1
-    cycle = ["C", "LLw", "shelf", "stagger", "C", "float", "LLw", "shelf", "stagger", "LT"]
+    cycle = ["ext", "C", "extV", "LLw", "U", "shelf", "ext", "hook", "stagger", "extV", "C", "LT", "hook"]
     rest = [n for n in opens if n not in kinds]
     for i, n in enumerate(rest):
         kinds[n] = cycle[i % len(cycle)]

@@ -1,28 +1,28 @@
-; room 089: open room, area C, exits EW, barriers: shelf
+; room 089: open room, area C, exits EW, barriers: C
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR########         #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#           *    #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########                ########
-
-             *
-
-            *
-
-
-
-
-
-########                ########
+RRRRRRR#             *  #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#         ########RRRRRRR
+RRRRRRR#    ########    #RRRRRRR
+RRRRRRR#           #    #RRRRRRR
+########           #    ########
+                   #
+                   #
+                   #    *
+                   #
+                   #
+                   #
+                   #   *
+                   #
+                   #
+########           #    ########
+RRRRRRR#           #    #RRRRRRR
+RRRRRRR#    ########    #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

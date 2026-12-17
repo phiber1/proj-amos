@@ -1,27 +1,27 @@
-; room 104: open room, area D, exits EW, barriers: shelf
+; room 104: open room, area D, exits EW, barriers: ext
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR###########      #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########             *  ########
+RRRRRRR#    *           #RRRRRRR
+RRRRRRR#        #       #RRRRRRR
+RRRRRRR#        #       #RRRRRRR
+RRRRRRR#        #       #RRRRRRR
+#################       ########
 
 
-          *
+                          *
 
 
-    *
+        *
 
 
 
-########                ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#      ###########RRRRRRR
+########       #################
+RRRRRRR#       #        #RRRRRRR
+RRRRRRR#       #        #RRRRRRR
+RRRRRRR#       #        #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

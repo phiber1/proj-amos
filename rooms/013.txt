@@ -1,4 +1,4 @@
-; room 013: open room, area A, exits EW, barriers: C
+; room 013: open room, area A, exits EW, barriers: U
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -9,22 +9,22 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 ########                ########
-              #######
-                    #
-                    #        *
-             *      #
-                    #
-                    #
-    *               #
-                    #
-              #######
+            ########
+            #      #
+            #      #
+            #  *   #
+            #      #        *
+            #      #
+
+
+
 ########                ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#    *           #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR##################RRRRRRR

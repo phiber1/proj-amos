@@ -1,28 +1,28 @@
-; room 074: open room, area C, exits W, barriers: shelf
+; room 074: open room, area C, exits W, barriers: extV
 RRRRRRR##################RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#########        #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#             *  #RRRRRRR
-########                ########
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+RRRRRRR#   #      #     #RRRRRRR
+RRRRRRR#   #      #     #RRRRRRR
+RRRRRRR#   #      #     #RRRRRRR
+RRRRRRR#   #      #     #RRRRRRR
+########   #      ##############
+           #                   #
                                #
                                #
                                #
-                          *    #
-                               #
-      *                        #
-                               #
+  *                     *      #
+                      *        #
                                #
                                #
-########                ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#        #########RRRRRRR
-RRRRRRR#                #RRRRRRR
+                               #
+########          ##############
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
