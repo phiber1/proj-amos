@@ -1,0 +1,30 @@
+; room 005: open room, area A, exits ESW
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+#########              #########
+
+
+                           *
+    ######
+
+
+               *
+                      ######
+
+
+
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR

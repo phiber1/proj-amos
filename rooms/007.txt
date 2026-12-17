@@ -1,0 +1,30 @@
+; room 007: hall, area A, exits ESW
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+################################
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+#############       ############
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR

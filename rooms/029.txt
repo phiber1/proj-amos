@@ -1,0 +1,30 @@
+; room 029: open room, area A, exits EN
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#          #   #RRRRRRRR
+RRRRRRRR#          #   #RRRRRRRR
+RRRRRRRR#          #   #RRRRRRRR
+#########          #   #########
+#                  #
+#                  #
+#          #
+#          #
+#          #
+#    *     #
+#          #
+#          #####
+#
+#
+#
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#       *      #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR################RRRRRRRR

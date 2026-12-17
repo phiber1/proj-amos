@@ -1,0 +1,30 @@
+; room 020: open room, area A, exits ENS
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#       *      #RRRRRRRR
+RRRRRRRR#    #         #RRRRRRRR
+RRRRRRRR#    #         #RRRRRRRR
+RRRRRRRR#    #         #RRRRRRRR
+RRRRRRRR#    #         #RRRRRRRR
+#########    #         #########
+#            #
+#            #
+#            #
+#    *       #
+#            #
+#                          *
+#                 #
+#                 #
+#                 #
+#                 #
+#                 #
+#########         #    #########
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
