@@ -19,7 +19,7 @@ lines: a character 4 pixels by 6 lines):
     R   rock (the area's grain)
     *   floor where an object may be put
     ?   (one of those) where the room's object is always a question mark
-        giving bonus points (room 000: see FIXED)
+        giving bonus points, always 500 (room 000, the start: see FIXED)
         (a space) floor
 
 The status sits on the rock in the corners (score, lives, keys) and in a
@@ -259,7 +259,7 @@ def to_bytes(p):
 
 # ---------------------------------------------------------------- checks
 FIXED = {0: "?"}            # rooms whose object is set: the start's is always a
-                            # ... question mark giving bonus points, nothing else (Mark)
+                            # ... question mark giving 500 points, nothing else (Mark)
 
 
 def edge_open(solid, side):
