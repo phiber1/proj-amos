@@ -12,6 +12,9 @@ lines, links between them:
     O   an open room        H   a hall (2 exits: straight or an L; 3: a T;
                                 4: a cross); never an object in it
     S   the start (open)    F   the final showdown (open)
+    C   a challenge room (exits east and west only; two cycling walls
+        guard its center: a keyhole, or a potion or question mark)
+    K   the key challenge room (its center: a fixed key)
     -   a link across       |   a link down
     a-i a keyhole on that link (its color: one of nine)
 
@@ -19,7 +22,8 @@ maps/links.txt: the links between areas (non-Euclidean: any side of a
 room to any side of another's), one a line:
 
     A 6,2 E  B 0,1 W        area x,y side ... (cell coordinates)
-    A 3,4 S  C 2,0 N  c     ... and a keyhole on it
+    A 3,4 S  C 2,0 N  c     ... and a keyhole on it (in the first room)
+    key g  C 3,5            a key fixed in a room (the key challenge)
 
 Rooms are numbered in reading order, area A 000-031, B 032-063, C
 064-095, D 096-127.
@@ -38,6 +42,7 @@ KEYS = "abcdefghi"
 # each key's colors: its loop, then its stem (O orange, B blue, W white); its
 # keyhole's plate the same, top half and bottom.  Keyholes in one area must
 # differ in their pair of colors (no mirrors: OW and WO) and in their loops
+CHALLENGE_KEYS = "cefgh"    # keyholes in challenge rooms (the rest: plain open rooms)
 COLORS = {"a": "OB", "b": "OO", "c": "BB", "d": "BW", "e": "WW",
           "f": "OW", "g": "BO", "h": "WB", "i": "WO"}
 SIDES = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
@@ -55,6 +60,8 @@ class World:
         self.at = {}            # number: (area, x, y)
         self.exits = {}         # number: {side: (other number, key or None)}
         self.keyarea = {}       # key: the area its keyhole is in
+        self.keyroom = {}       # key: its keyhole's room, where a link names it
+        self.fixed = {}         # key: the room it's fixed in (the key challenge)
         for ai, a in enumerate(AREAS):
             self.read_area(a, ai)
         self.read_links()
@@ -69,7 +76,7 @@ class World:
         for r in range(0, len(lines), 2):
             for c in range(0, len(lines[r]), 2):
                 ch = g(r, c)
-                if ch in "OHSF":
+                if ch in "OHSFCK":
                     cells.append((c // 2, r // 2, ch))
                 elif ch not in " .":
                     fail(f"{path}: '{ch}' at line {r + 1}, column {c + 1}: not a room")
@@ -113,6 +120,13 @@ class World:
             line = line.split("#")[0].split()
             if not line:
                 continue
+            if line[0] == "key":
+                a, xy = line[2], line[3]
+                x, y = map(int, xy.split(","))
+                if (a, x, y) not in self.num:
+                    fail(f"{path}:{ln}: no room {a} {xy}")
+                self.fixed[line[1]] = self.num[(a, x, y)]
+                continue
             if len(line) not in (6, 7):
                 fail(f"{path}:{ln}: area x,y side area x,y side [key]")
             ends = []
@@ -125,8 +139,9 @@ class World:
             if key is not None and key not in KEYS:
                 fail(f"{path}:{ln}: key '{key}'")
             self.join(ends[0][0], ends[0][1], ends[1][0], ends[1][1], key)
-            if key:             # (a link's keyhole: in its first room's area)
+            if key:             # (a link's keyhole: in its first room)
                 self.keyarea[key] = self.at[ends[0][0]][0]
+                self.keyroom[key] = ends[0][0]
 
     def kind(self, n):
         return self.rooms[self.at[n]]
@@ -166,6 +181,33 @@ def check_rules(w):
             errs.append(f"hall {n:03d}: {d} exits, not 2-4")
         if k in "OSF" and not 1 <= d <= 4:
             errs.append(f"room {n:03d}: {d} exits")
+        if k in "CK" and (not w.exits[n] or set(w.exits[n]) - {"E", "W"}):
+            errs.append(f"challenge room {n:03d}: exits {''.join(sorted(w.exits[n]))} (east and west only)")
+    chal = [n for n in w.at if w.kind(n) in "CK"]
+    if len(chal) != 10 or sum(1 for n in chal if w.kind(n) == "K") != 1:
+        errs.append(f"{len(chal)} challenge rooms (10 wanted, one of them the key's)")
+    kr = {k: keyhole_room(w, k) for k in KEYS}
+    reward = [n for n in chal if w.kind(n) == "C" and n not in kr.values()]
+    for a in AREAS:
+        here = [n for n in reward if w.at[n][0] == a]
+        if len(here) != 1:
+            errs.append(f"area {a}: {len(here)} reward challenge rooms, not one")
+    for n in reward + [n for n in chal if w.kind(n) == "K"]:
+        if len(w.exits[n]) != 1:
+            errs.append(f"challenge room {n:03d}: not a dead end (it would block a way through)")
+    for k in KEYS:
+        r = kr[k]
+        if r is None:
+            continue
+        if k in CHALLENGE_KEYS:
+            side = [sd for sd, (m, kk) in w.exits[r].items() if kk == k]
+            if w.kind(r) != "C" or side[0] not in "EW":
+                errs.append(f"keyhole {k}: room {r:03d} not a challenge room locked east or west")
+        elif w.kind(r) != "O":
+            errs.append(f"keyhole {k}: room {r:03d} not a plain open room")
+    for k, r in w.fixed.items():
+        if w.kind(r) != "K":
+            errs.append(f"key {k} fixed in room {r:03d}, not the key challenge")
     lk = w.locks()
     for key in KEYS:
         if key not in lk:
@@ -204,22 +246,31 @@ def keyhole_room(w, key):
     rooms = w.locks().get(key)
     if not rooms:
         return None
+    if key in w.keyroom:
+        return w.keyroom[key]
     dist = w.reach(w.find("S"), set(KEYS) - {key})
     return min(rooms, key=lambda n: dist.get(n, 10 ** 6))
 
 
 def place(w, rng):
     """one game's keys, placed as a player could find them: each in a
-    room reachable with the keys placed before it (deeper rooms likelier)"""
+    room reachable with the keys before it (deeper rooms likelier); a
+    fixed key (the key challenge's) counts once its room is in reach"""
     start = w.find("S")
     lk = w.locks()
-    opened, placed, used = set(), {}, {start, w.find("F")}
+    opened, placed = set(), dict(w.fixed)
+    used = {start, w.find("F")} | set(w.fixed.values())
     order = []
-    while len(placed) < len(KEYS):
+    while len(opened) < len(KEYS):
         dist = w.reach(start, opened)
+        ready = [k for k, r in w.fixed.items() if k not in opened and r in dist]
+        if ready:
+            opened.update(ready)
+            order += ready
+            continue
         cand = [k for k in KEYS if k not in placed and lk[k] & set(dist)]
         if not cand:
-            fail("stuck: no keyhole in reach for " + "".join(k for k in KEYS if k not in placed))
+            fail("stuck: no key can be found for " + "".join(k for k in KEYS if k not in opened))
         k = rng.choice(cand)
         rooms = [n for n in dist if n not in used and w.kind(n) == "O"]
         far = max(dist[n] for n in rooms)
@@ -262,8 +313,8 @@ def main():
                 print("FAIL seed", seed)
                 sys.exit(1)
             cross += sum(1 for k, n in placed.items() if w.at[n][0] not in {w.at[r][0] for r in lk[k]})
-        kinds = {k: sum(1 for n in w.at if w.kind(n) == k) for k in "OHSF"}
-        print(f"ok: 128 rooms ({kinds['O'] + 2} open, {kinds['H']} halls), 9 keyholes; "
+        kinds = {k: sum(1 for n in w.at if w.kind(n) == k) for k in "OHSFCK"}
+        print(f"ok: 128 rooms ({kinds['O'] + 2} open, {kinds['H']} halls, {kinds['C'] + kinds['K']} challenges), 9 keyholes; "
               f"{N} random games all solvable; {cross / N:.1f} keys a game in another area than their keyhole")
     elif cmd == "place":
         placed, order = place(w, random.Random(int(sys.argv[2])))
@@ -325,9 +376,17 @@ def draw(w, out):
             d.rectangle([x - 10, y - 7, x + 10, y + 7], fill=(44, 44, 50), outline=col[a])
             d.text((x - 8, y - 6), f"{n:03d}"[1:], fill=(170, 170, 170))
         else:
-            fill = {"S": (235, 235, 235), "F": (255, 200, 0)}.get(k, col[a])
+            fill = {"S": (235, 235, 235), "F": (255, 200, 0), "C": (150, 70, 170), "K": (150, 70, 170)}.get(k, col[a])
             d.rectangle([x - 18, y - 11, x + 18, y + 11], fill=fill, outline=(0, 0, 0))
             d.text((x - 10, y - 6), f"{n:03d}", fill=(0, 0, 0) if k in "SF" else (255, 255, 255))
+            if k in "CK":       # (a challenge: its two walls, a key if it's the key's)
+                d.line([(x - 24, y - 11), (x - 24, y + 11)], fill=(255, 255, 255), width=3)
+                d.line([(x + 24, y - 11), (x + 24, y + 11)], fill=(255, 255, 255), width=3)
+            if n in w.fixed.values():
+                kk = [k2 for k2, r in w.fixed.items() if r == n][0]
+                top, bot = COLORS[kk]
+                d.rectangle([x + 20, y - 20, x + 30, y - 14], fill=rgb[top])
+                d.rectangle([x + 23, y - 14, x + 27, y - 8], fill=rgb[bot])
     img.save(out)
 
 

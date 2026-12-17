@@ -143,7 +143,20 @@ def tube(sides):
 
 def template(w, n):
     sides = set(w.exits[n])
-    return tube(sides) if w.kind(n) == "H" else plus(sides)
+    if w.kind(n) == "H":
+        return tube(sides)
+    g = plus(sides)
+    if w.kind(n) in "CK":   # (a challenge: no walls inside, its arms north and
+        r0, r1 = CORNER_R, ROWS - 1 - CORNER_R     # ... south sealed straight across;
+        g = [list(l) for l in g]                    # ... the game draws its cycling walls)
+        for y in range(ROWS):
+            for x in range(CORNER_C, COLS - CORNER_C):
+                if y < r0 or y > r1:
+                    g[y][x] = "R"
+        for x in range(CORNER_C, COLS - CORNER_C):
+            g[r0][x] = g[r1][x] = "#"
+        g = ["".join(r) for r in g]
+    return g
 
 
 # ---------------------------------------------------------------- drawing
@@ -279,7 +292,7 @@ def check_room(w, n):
                 if not any(p in seen for p in starts(s)):
                     errs.append(f"{n:03d}: Amos can't get from its {ss[0]} exit to its {s} exit")
             spots = [(cx, cy) for cy in range(ROWS) for cx in range(COLS) if g[cy][cx] == "*"]
-            if w.kind(n) in "OSF" and not spots:
+            if w.kind(n) in "OSFCK" and not spots:
                 errs.append(f"{n:03d}: no object spot (*)")
             for cx, cy in spots:
                 x, y = cx * CX + CX // 2 - bw // 2, cy * CY + CY // 2 - bh // 2
@@ -296,7 +309,8 @@ def main():
         os.makedirs(ROOMS, exist_ok=True)
         if os.path.exists(path(n)) and "--force" not in sys.argv:
             sys.exit(f"rooms: {path(n)} is there already")
-        kind = {"O": "open room", "H": "hall", "S": "the start", "F": "the final room"}[w.kind(n)]
+        kind = {"O": "open room", "H": "hall", "S": "the start", "F": "the final room",
+                "C": "challenge room", "K": "key challenge room"}[w.kind(n)]
         open(path(n), "w").write(f"; room {n:03d}: {kind}, area {w.at[n][0]}, exits {''.join(sorted(w.exits[n]))}\n"
                                  + "\n".join(template(w, n)) + "\n")
         print(path(n))
