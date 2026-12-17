@@ -1,0 +1,30 @@
+; room 125: challenge room, area D, exits EW
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+                                
+                                
+                                
+                                
+                                
+                *               
+                                
+                                
+                                
+                                
+                                
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR################RRRRRRRR

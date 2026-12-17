@@ -142,21 +142,11 @@ def tube(sides):
 
 
 def template(w, n):
+    """a room's template: a hall's tube; an open room's plus (a challenge
+    room's too: its north and south arms closed by end walls, no exits
+    there; the game draws its cycling walls, top to bottom)"""
     sides = set(w.exits[n])
-    if w.kind(n) == "H":
-        return tube(sides)
-    g = plus(sides)
-    if w.kind(n) in "CK":   # (a challenge: no walls inside, its arms north and
-        r0, r1 = CORNER_R, ROWS - 1 - CORNER_R     # ... south sealed straight across;
-        g = [list(l) for l in g]                    # ... the game draws its cycling walls)
-        for y in range(ROWS):
-            for x in range(CORNER_C, COLS - CORNER_C):
-                if y < r0 or y > r1:
-                    g[y][x] = "R"
-        for x in range(CORNER_C, COLS - CORNER_C):
-            g[r0][x] = g[r1][x] = "#"
-        g = ["".join(r) for r in g]
-    return g
+    return tube(sides) if w.kind(n) == "H" else plus(sides)
 
 
 # ---------------------------------------------------------------- drawing
@@ -200,9 +190,25 @@ def raster(g, area):
     return p, solid
 
 
-def screen(g, area, n):
-    """the whole screen: the play area, the status on it and under it"""
+CHAL_X = (44, 80)           # a challenge's cycling walls: their left pixels,
+CHAL_W = 5                  # ... their thickness,
+SLIT_H = 16                 # ... their slits' height (lines)
+
+
+def screen(g, area, n, kind="O", slit=60):
+    """the whole screen: the play area, the status on it and under it (a
+    challenge room: its cycling walls shown, their slits at line slit)"""
     p, _ = raster(g, area)
+    if kind in "CK":
+        top, bot = (CORNER_R - 8) * CY + 5, (ROWS - 1) * CY + 2
+        for x0 in CHAL_X:
+            for y in range(top, bot):
+                if not slit <= y < slit + SLIT_H:
+                    for x in range(x0, x0 + CHAL_W):
+                        p[y][x] = W
+        for y in range(PLAY // 2 - 6, PLAY // 2 + 6):     # (the center object: a stand-in)
+            for x in range(60, 68):
+                p[y][x] = B if (y - PLAY // 2) % 4 < 2 else O
     p = p + [[K] * 128 for _ in range(192 - PLAY)]
     font = {}
     src = open(os.path.expanduser("~/mc10-game-engine/tools/mkfont.py")).read()
@@ -333,7 +339,7 @@ def main():
         ims = []
         for n in ns:
             f = os.path.join(tmp, f"{n:03d}")
-            open(f + ".bin", "wb").write(to_bytes(screen(read(n), w.at[n][0], n)))
+            open(f + ".bin", "wb").write(to_bytes(screen(read(n), w.at[n][0], n, w.kind(n))))
             args = ["python3", view, f + ".bin", f + ".png"]
             if os.path.exists(lut):
                 args += ["--both", "--lut", lut, "--glow", "0.3"]
