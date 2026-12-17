@@ -40,6 +40,10 @@ DEAD_T          equ     60              ; frames dead before he's back
 SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
 SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
 NSHOT           equ     2               ; Amos's shots in flight at most
+SHOT_OX         equ     AW/2+1          ; a new shot's point: from Amos's middle
+SHOT_OY         equ     AH/2+1          ; ... to just past his edge, his way
+                                        ; ... (its tail over him: his drawing,
+                                        ; ... after the shots', covers it)
 AIM_T           equ     4               ; frames a shot waits for its way (a
                                         ; ... diagonal's second key)
 SHOT_STEPS      equ     4               ; a shot's moves a frame (each a pixel
@@ -346,7 +350,7 @@ shoot:
                 bne     -
 sh_none:        rts                     ; (all in flight)
 +               stx     shp
-                ldx     #dir_dx         ; its point: Amos's middle, out his way
+                ldx     #dir_dx         ; its point: at Amos's edge, his way
                 ldab    sdir
                 abx
                 ldaa    ax
@@ -354,9 +358,9 @@ sh_none:        rts                     ; (all in flight)
                 ldab    0,x
                 beq     ++
                 bmi     +
-                adda    #9
+                adda    #SHOT_OX
                 bra     ++
-+               suba    #9
++               suba    #SHOT_OX
 +               staa    t2              ; (x)
                 ldx     #dir_dy
                 ldab    sdir
@@ -366,9 +370,9 @@ sh_none:        rts                     ; (all in flight)
                 ldab    0,x
                 beq     ++
                 bmi     +
-                adda    #12
+                adda    #SHOT_OY
                 bra     ++
-+               suba    #12
++               suba    #SHOT_OY
 +               tab                     ; (y)
                 ldaa    t2
                 jsr     on_screen       ; out of the play area, or in a wall: none
