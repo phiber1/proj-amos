@@ -24,13 +24,15 @@ A room, 16 bytes (ROOM_SIZE):
     9-14  three object spots: cell column, cell row
     15    (spare)
 
-A cell's code (the game builds a room's 32 x 29 cells): 0 floor, $FF
-rock, else a wall: its rock neighbors in the high nibble, its wall
+A wall cell's code: its rock neighbors in the high nibble, its wall
 neighbors in the low one (bit 3 left, 2 right, 1 up, 0 down; the screen's
-edge counts as rock).  Its 6 lines are drawn from two tables: RMASK
-(the rock half-cells, by the high nibble) and WMASK (the wall's middle
-and its arms, by the low): each a 4-pixel byte a line, 2 bits a pixel,
-line by line (a line's 16 masks, then the next line's).
+edge counts as rock).  Its 6 lines are drawn with two masks a line: the
+rock half-cells (rmask, by the high nibble) and the wall's middle and its
+arms (wmask, by the low), each a 4-pixel byte, 2 bits a pixel: (rock &
+rmask & ~wmask) | (wall color & wmask).  The world has only a few dozen
+codes (wall_codes), so the game keeps a slot number in a wall's cell
+(wslot: a code's slot, 1 on) and each slot's 12 bytes (wents: rmask &
+~wmask for the 6 lines, then wmask).
 
 The game makes a room's cells as build() does: all rock; the floor's
 boxes (floor_boxes: from the exits, a hall's tube or the plus); every
@@ -231,6 +233,15 @@ def record(w, n):
     return dest + [entry, flags, mask >> 8, mask & 255, lock] + [v for s in spots for v in s] + [0]
 
 
+def wall_codes(w):
+    """every wall code in the world, sorted"""
+    codes = set()
+    for n in w.at:
+        g, _ = build(w, n)
+        codes |= {c for r in cells(g) for c in r if c not in (0, 0xFF)}
+    return sorted(codes)
+
+
 def inc(w, out):
     L = ["; world.inc: made by tools/world.py from maps/ and rooms/ (don't edit)",
          f"NROOMS          equ     {len(w.at)}",
@@ -245,8 +256,19 @@ def inc(w, out):
             L.append("                fcb     " + ",".join(f"${v:02X}" for v in vals[i:i + per]))
     fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)])
     fcb("seg_tab", [v for s in segs() for v in s])
-    fcb("wmask", [wmask(i)[l] for l in range(6) for i in range(16)])     # (a line's 16, then the next)
-    fcb("rmask", [rmask(i)[l] for l in range(6) for i in range(16)])
+    codes = wall_codes(w)
+    if len(codes) > 60:
+        sys.exit(f"world: {len(codes)} kinds of wall, more than 60")
+    L.append(f"NWCODES         equ     {len(codes)}")
+    slot = [0] * 256
+    for i, c in enumerate(codes):
+        slot[c] = i + 1
+    fcb("wslot", slot)                  # (a wall's code -> its slot, 1 on)
+    ents = []
+    for c in codes:                     # (a slot's 12 bytes: rock mask & ~wall
+        W, R = wmask(c & 15), rmask(c >> 4) # ... mask, line by line; the wall mask)
+        ents += [R[l] & ~W[l] & 0xFF for l in range(6)] + W
+    fcb("wents", ents, 12)
     fcb("wall_col", [v for a in "ABCD" for v in wall_bytes(a)], 8)
     for a in "ABCD":
         fcb(f"rock_{a.lower()}", rock_tile(a), TILE_W)

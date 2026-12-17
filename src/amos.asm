@@ -25,14 +25,19 @@ ROWS            equ     29              ; ... down,
 CY              equ     6               ; ... a cell's lines
 PLAY            equ     ROWS*CY         ; 174 lines of play; the bar under them
 BAR_Y           equ     180             ; the bar's text line
-CSTRIDE         equ     COLS+2          ; the cells, with a border of rock round them
-CB_SIZE         equ     CSTRIDE*(ROWS+2)
+CSTRIDE         equ     COLS+2          ; a row of cells, a border of rock round them,
+CROW            equ     2*CSTRIDE       ; ... then what's drawn there (see build)
+CB_SIZE         equ     CROW*(ROWS+2)
+NWALLS          equ     400             ; walls a room may have (listed as built)
+WALL_NEW        equ     $80             ; (a wall made, its slot to come)
 AW              equ     8               ; Amos's box: pixels across,
 AH              equ     12              ; ... lines down
 AX_MAX          equ     128-AW          ; (his box's left at the east edge)
 AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
 INSET           equ     2               ; entering: this far in from the edge
 DEAD_T          equ     60              ; frames dead before he's back
+SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
+SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -45,31 +50,28 @@ F_HALL          equ     4
 room            rmb     1               ; the room we're in
 area            rmb     1               ; ... its area (0-3)
 rp              rmb     2               ; ... its record
-cp              rmb     2               ; (building and drawing: a cell,
-sp_             rmb     2               ; ... a screen byte,
+ax              rmb     1               ; Amos: his box's left pixel,
+ay              rmb     1               ; ... top line
+dx_             rmb     1               ; (a move: across,
+dy_             rmb     1               ; ... down)
+cp              rmb     2               ; (building, drawing, touching: a cell,
 cx              rmb     1               ; ... a column,
 cnt             rmb     1               ; ... a count,
 code            rmb     1               ; ... a cell's code,
-wm              rmb     1               ; ... its wall mask,
-wcol            rmb     1               ; ... the line's wall color,
+cl              rmb     1               ; ... a line within a cell,
 tmp             rmb     1
-wline           rmb     2               ; ... the line's masks: wall,
-rline           rmb     2               ; ... rock,
-rrow            rmb     2               ; ... the rock tile's row
-line            rmb     1               ; ... the screen line,
-cl              rmb     1               ; ... the line within the cell)
-ax              rmb     1               ; Amos: his box's left pixel,
-ay              rmb     1               ; ... top line,
-ex              rmb     1               ; ... where he came in (and comes
-ey              rmb     1               ; ... back after a death),
-dead            rmb     1               ; ... frames till he's back (0: alive)
-deaths          rmb     1               ; (deaths: for the tests)
-goto            rmb     1               ; (the tests: non-zero, enter room at ex, ey)
+t2              rmb     1
+dst             rmb     2               ; ... a cell's screen byte,
+wptr            rmb     2               ; ... a wall's slot,
+rowscr          rmb     2               ; ... its row's screen line,
+rockh           rmb     2               ; ... the row's half of the rock tile,
+wcur            rmb     6               ; ... the row's lines' wall colors)
                 DP_CHECK
 
-
                 org     LOW
-cells           rmb     CB_SIZE         ; the room's cells (a border of rock round them)
+cells           rmb     CB_SIZE         ; the room's cells (see build)
+walls           rmb     2*NWALLS        ; (building: the walls, listed)
+#include "amos_art.inc"
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -80,21 +82,25 @@ start:          sei
                 staa    P1DDR           ; keyboard column strobes are outputs
                 jsr     gfx_init
                 clr     sm_band
-                ldx     #objs
-                stx     obj_first
-                ldx     #objs_end
-                stx     obj_end
                 clr     deaths
                 clr     dead
+                clr     respawn
                 clr     goto
-                ldd     #0
-                std     amos+O_SPR
+                clr     steps
+                clr     axf
+                clr     ayf
+                ldaa    #SPD_NORM
+                staa    speed
+                ldaa    #$FF            ; (nothing drawn yet: all of the first room)
+                staa    drawn_area
                 ldaa    #START_ROOM
                 staa    room
                 ldaa    #INSET          ; in from the west, the arm's middle
                 staa    ex
+                staa    ax
                 ldaa    #10*CY+(9*CY-AH)/2
                 staa    ey
+                staa    ay
                 jsr     enter
                 jsr     frame_init
 loop:           jsr     frame_wait
@@ -103,22 +109,35 @@ loop:           jsr     frame_wait
                 beq     +
                 clr     goto
                 clr     dead
+                clr     respawn
                 jsr     enter
 +
                 endif
                 jsr     snd_frame
                 jsr     kbd_read
-                ldaa    dead
+                tst     respawn         ; back after a death
+                beq     +
+                clr     respawn
+                ldaa    ex
+                staa    ax
+                ldaa    ey
+                staa    ay
+                ldaa    #AF_S
+                staa    frame
+                bra     lp_draw
++               ldaa    dead
                 beq     +
                 jsr     dying
                 bra     lp_draw
 +               jsr     walk
-lp_draw:        jsr     spr_update_all
+lp_draw:        jsr     amos_draw       ; (the sprite manager: none yet)
 lp_end:         bra     loop
 
 ; ---------------------------------------------------------------- Amos
-; walk: a pixel a frame the joystick's way; through an exit, the next
-; room; any pixel of his box on a wall or rock: dead
+; walk: the joystick's way at his speed (a fraction of a pixel a frame,
+; each axis on its own: diagonals too); his frame by the way he goes;
+; through an exit, the next room; touching a wall (his outline on one:
+; the pixel round his box): dead, where he stood
 walk:
                 clr     dx_
                 clr     dy_
@@ -135,15 +154,17 @@ walk:
 +               bita    #J_DOWN
                 beq     +
                 inc     dy_
-+               ldaa    dx_             ; out through an exit?
++               jsr     face            ; his frame
+                ldaa    dx_             ; out through an exit?
                 beq     wk_y
                 bmi     wk_w
                 ldab    ax
-                cmpb    #AX_MAX
+                cmpb    #AX_MAX-1
                 bne     wk_y
                 ldab    #1              ; (east)
                 jmp     leave
 wk_w:           ldab    ax
+                cmpb    #1
                 bne     wk_y
                 ldab    #3              ; (west)
                 jmp     leave
@@ -151,52 +172,173 @@ wk_y:           ldaa    dy_
                 beq     wk_move
                 bmi     wk_n
                 ldab    ay
-                cmpb    #AY_MAX
+                cmpb    #AY_MAX-1
                 bne     wk_move
                 ldab    #2              ; (south)
                 jmp     leave
 wk_n:           ldab    ay
+                cmpb    #1
                 bne     wk_move
                 clrb                    ; (north)
                 jmp     leave
-wk_move:        ldaa    ax              ; move
+wk_move:        ldaa    ax              ; (where he was)
+                staa    ox
+                ldaa    ay
+                staa    oy
+                clr     moved
+                ldaa    dx_             ; across: a pixel when the fraction
+                beq     +               ; ... carries
+                ldaa    axf
+                adda    speed
+                staa    axf
+                bcc     +
+                ldaa    ax
                 adda    dx_
                 staa    ax
+                inc     moved
++               ldaa    dy_             ; down the same
+                beq     +
+                ldaa    ayf
+                adda    speed
+                staa    ayf
+                bcc     +
                 ldaa    ay
                 adda    dy_
                 staa    ay
-                jsr     place
+                inc     moved
++               tst     moved
+                beq     wk_done
+                inc     steps           ; (his feet: a step every 4 pixels)
                 jsr     touch           ; on a wall?
-                bcc     +
-                ldaa    #DEAD_T         ; dead
+                bcc     wk_place
+                ldaa    ox              ; dead: where he stood
+                staa    ax
+                ldaa    oy
+                staa    ay
+                ldaa    #DEAD_T
                 staa    dead
                 inc     deaths
                 ldx     #fx_die
                 ldaa    #2
                 jsr     snd_play
-+               rts
+                rts
+wk_place:
+wk_done:        rts
 
-; dying: the moment dead; then back where he came in
+; face: his frame: standing (facing us) still; walking, each way's two
+; frames, changing every 4 pixels
+face:
+                ldab    steps
+                lsrb
+                lsrb
+                andb    #1              ; (which of the two)
+                ldaa    dx_
+                beq     fc_ud
+                bmi     +
+                ldx     #fr_right
+                bra     fc_set
++               ldx     #fr_left
+                bra     fc_set
+fc_ud:          ldaa    dy_
+                beq     fc_still
+                bmi     +
+                ldx     #fr_down
+                bra     fc_set
++               ldx     #fr_up
+fc_set:         abx
+                ldaa    0,x
+                staa    frame
+                rts
+fc_still:       ldaa    #AF_S
+                staa    frame
+                rts
+fr_down:        fcb     AF_D0,AF_D1
+fr_up:          fcb     AF_U0,AF_U1
+fr_right:       fcb     AF_R0,AF_R1
+fr_left:        fcb     AF_L0,AF_L1
+
+; dying: the moment dead; then wiped (his blank frame, where he died) and
+; back where he came in
 dying:
                 dec     dead
                 bne     +
-                ldaa    ex
-                staa    ax
-                ldaa    ey
-                staa    ay
-                ldx     #amos
-                jsr     obj_erase
-                jsr     place
+                ldaa    #AF_X           ; (the blank: drawn this frame)
+                staa    frame
+                ldaa    #1
+                staa    respawn
 +               rts
 
-; place: Amos's object where his box is (the sprite's padding round it)
-place:
-                ldaa    ax
-                suba    #amos_PADX
-                staa    amos+O_X
-                ldaa    ay
-                suba    #amos_PADY
-                staa    amos+O_Y
+; amos_draw: Amos (frame `frame`) at (ax, ay): his box and the black
+; pixel round it, 14 rows of 4 bytes from the frame's pre-shifted copy
+; (tools/art.py), the pixels outside the box kept
+amos_draw:
+                ldab    ax              ; the box's left pixel: its byte, shift
+                decb
+                pshb
+                andb    #3
+                stab    sft
+                pulb
+                lsrb
+                lsrb
+                stab    tmp
+                ldab    ay              ; its top line's address
+                decb
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    tmp
+                abx
+                stx     dst
+                ldaa    frame           ; the frame at that shift:
+                asla                    ; ... (frame*4 + shift) * 56
+                asla
+                adda    sft
+                ldab    #AF_SIZE/4
+                mul
+                addd    #amos_pre
+                std     wptr
+                ldab    sft             ; the kept pixels at that shift
+                aslb
+                aslb
+                ldx     #amask
+                abx
+                ldd     0,x
+                std     akeep
+                ldd     2,x
+                std     akeep+2
+                ldaa    #14
+                staa    cnt
+ad_row:         ldx     wptr
+                ldd     0,x
+                std     arow
+                ldd     2,x
+                std     arow+2
+                ldab    #4
+                abx
+                stx     wptr
+                ldx     dst
+                ldaa    0,x
+                anda    akeep
+                oraa    arow
+                staa    0,x
+                ldaa    1,x
+                anda    akeep+1
+                oraa    arow+1
+                staa    1,x
+                ldaa    2,x
+                anda    akeep+2
+                oraa    arow+2
+                staa    2,x
+                ldaa    3,x
+                anda    akeep+3
+                oraa    arow+3
+                staa    3,x
+                ldab    #32
+                abx
+                stx     dst
+                dec     cnt
+                bne     ad_row
                 rts
 
 ; leave: B = the side he goes out by: the room that exit leads to, in by
@@ -241,13 +383,13 @@ leave:
                 bra     lv_go
 +               ldab    #INSET          ; west
                 stab    ex
-lv_go:          jsr     enter
-                rts
+lv_go:          jmp     enter
 
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
-                ldd     #0              ; (no sprite while it's drawn)
-                std     amos+O_SPR
+                ldaa    #AF_X           ; (his blank where he is: the new room
+                staa    frame           ; ... draws over it where it differs,
+                jsr     amos_draw       ; ... the rest stays floor)
                 jsr     build
                 jsr     draw
                 jsr     bar
@@ -255,76 +397,98 @@ enter:
                 staa    ax
                 ldaa    ey
                 staa    ay
-                jsr     place
-                ldd     #amos_dsc
-                std     amos+O_SPR
-                ldd     #0
-                std     amos+O_DX
-                std     amos+O_DY
+                ldaa    #AF_S
+                staa    frame
                 ldaa    room            ; (the test's log: the room)
                 DBGA
                 rts
 
-; touch: carry set if any pixel of Amos's box (ax, ay; AW x AH) is on a
-; wall or rock: each of its lines, each byte it covers, against the
-; cells' solid masks
+; touch: carry set if any pixel of Amos's outline box (his box and the
+; pixel round it: ax-1 .. ax+AW, ay-1 .. ay+AH) is on a wall or rock:
+; each of its lines, each byte it covers, against the cells' solid masks
 touch:
-                ldab    ay              ; the cell row and line within it
+                ldab    ay              ; its top line: the cell row, the line in it
+                decb
                 clra
-                ldx     #0
 -               cmpb    #CY
                 bcs     +
                 subb    #CY
-                inx
+                inca
                 bra     -
 +               stab    cl
-                stx     cp              ; (the row, for now)
-                ldab    cp+1            ; cells + (row+1)*CSTRIDE + 1 + ax/4
+                tab                     ; the row's first cell
+                ldaa    #CROW
                 incb
-                ldaa    #CSTRIDE
                 mul
                 addd    #cells+1
                 std     cp
-                ldab    ax
+                ldab    ax              ; its left pixel: the byte, the mask
+                decb
+                pshb
                 lsrb
                 lsrb
                 ldx     cp
                 abx
                 stx     cp
-                ldab    ax              ; the masks: the first byte's, the last's
+                pulb
                 andb    #3
                 ldx     #tc_first
                 abx
                 ldaa    0,x
-                staa    wm              ; (first)
-                ldaa    4,x
-                staa    tmp             ; (third; 0: two bytes)
-                ldaa    #AH
+                staa    tc_m0           ; (the first byte's pixels)
+                ldab    ax              ; its right pixel ax+AW: bytes across
+                addb    #AW
+                lsrb
+                lsrb
+                pshb
+                ldab    ax
+                decb
+                lsrb
+                lsrb
+                stab    tmp
+                pulb
+                subb    tmp             ; (bytes after the first: 2 or 3)
+                stab    tc_n
+                ldab    ax
+                addb    #AW
+                andb    #3
+                ldx     #tc_last
+                abx
+                ldaa    0,x
+                staa    tc_m1           ; (the last byte's pixels)
+                ldaa    #AH+2
                 staa    cnt
 tc_line:        ldx     cp
-                ldab    0,x             ; first byte
+                ldab    0,x             ; the first byte
                 jsr     solid
-                anda    wm
+                anda    tc_m0
                 bne     tc_hit
+                ldab    tc_n            ; the middle ones: all of them
+                decb
+                stab    tmp
                 ldx     cp
-                ldab    1,x             ; second: all of it
+-               inx
+                tst     tmp
+                beq     +
+                stx     tcx
+                ldab    0,x
                 jsr     solid
+                ldx     tcx
                 tsta
                 bne     tc_hit
-                ldaa    tmp
-                beq     +
-                ldx     cp
-                ldab    2,x             ; third
+                dec     tmp
+                bra     -
++               ldab    0,x             ; the last
                 jsr     solid
-                anda    tmp
+                anda    tc_m1
                 bne     tc_hit
-+               inc     cl              ; the next line
+                inc     cl              ; the next line
                 ldaa    cl
                 cmpa    #CY
                 bne     +
                 clr     cl
                 ldd     cp
-                addd    #CSTRIDE
+                addd    #CROW
                 std     cp
 +               dec     cnt
                 bne     tc_line
@@ -332,8 +496,8 @@ tc_line:        ldx     cp
                 rts
 tc_hit:         sec
                 rts
-tc_first:       fcb     $FF,$3F,$0F,$03 ; (a box's first byte by its shift,
-                fcb     $00,$C0,$F0,$FC ; ... its third)
+tc_first:       fcb     $FF,$3F,$0F,$03 ; (a byte's pixels from the left one on,
+tc_last:        fcb     $C0,$F0,$FC,$FF ; ... up to the right one)
 
 ; solid: B = a cell's code -> A = its solid pixels on line cl
 solid:
@@ -341,36 +505,32 @@ solid:
                 bne     +
                 clra                    ; floor
                 rts
-+               cmpb    #$FF
-                bne     +
-                tba                     ; rock
++               cmpb    #$FE
+                bcs     +
+                ldaa    #$FF            ; rock (and the edge)
                 rts
-+               stab    code
-                ldaa    cl              ; wall: its mask | its rock's
-                ldab    #16
-                mul
-                addd    #wmask
-                std     wline
-                ldab    code
-                andb    #15
-                ldx     wline
++               ldaa    #12             ; a wall: its slot's masks on line
+                mul                     ; ... cl (rock & ~wall, wall: OR'd
+                addd    #wents-12       ; ... the solid pixels)
+                std     wptr
+                ldab    cl
+                ldx     wptr
                 abx
                 ldaa    0,x
-                staa    wcol            ; (scratch)
-                ldab    code
-                lsrb
-                lsrb
-                lsrb
-                lsrb
-                ldx     wline
-                abx
-                ldaa    rmask-wmask,x
-                oraa    wcol
+                oraa    6,x
                 rts
 
 ; ---------------------------------------------------------------- a room
-; build: room's cells: all rock; the floor's boxes; walls round them; the
-; barrier segments; then every wall's code
+; The cells: row by row (a border of rock round them), each row its 34
+; new codes then the 34 drawn last (CROW bytes a row), so a cell and the
+; one drawn there before are 34 apart: two compared at a time.  A code:
+; 0 floor, $FF rock, $FE the screen's edge (rock), else a wall (its rock
+; neighbors high, its wall neighbors low: see tools/world.py); 1 while
+; building.
+
+; build: room's new codes: all rock; the floor's boxes, each with a ring
+; of walls round it (the rock touching it, diagonals too); the barrier
+; segments; then the walls' codes (from the list of them made meanwhile)
 build:
                 ldab    room            ; its record
                 ldaa    #16
@@ -381,12 +541,40 @@ build:
                 ldaa    R_FLAGS,x
                 anda    #3
                 staa    area
-                ldx     #cells          ; all rock
-                ldaa    #$FF
--               staa    0,x
-                inx
-                cpx     #cells+CB_SIZE
+                ldx     #cells          ; all rock: the edge round it, then inside
+                ldd     #$FEFE
+                jsr     fill_row
+                ldx     #cells+(ROWS+1)*CROW
+                jsr     fill_row
+                ldx     #cells+CROW
+                ldaa    #ROWS
+                staa    cnt
+-               ldd     #$FEFF
+                std     0,x
+                ldd     #$FFFF
+                std     2,x
+                std     4,x
+                std     6,x
+                std     8,x
+                std     10,x
+                std     12,x
+                std     14,x
+                std     16,x
+                std     18,x
+                std     20,x
+                std     22,x
+                std     24,x
+                std     26,x
+                std     28,x
+                std     30,x
+                ldd     #$FFFE
+                std     32,x
+                ldab    #CROW
+                abx
+                dec     cnt
                 bne     -
+                ldx     #walls          ; no walls listed yet
+                stx     wl_end
                 ldx     rp              ; the floor's boxes
                 ldaa    R_FLAGS,x
                 bita    #F_HALL
@@ -414,10 +602,10 @@ build:
 +               ldx     rp
                 ldaa    R_DEST+2,x
                 inca
-                beq     bd_walls
+                beq     bd_segs
                 ldx     #box_ts
                 jsr     box
-                bra     bd_walls
+                bra     bd_segs
 bd_plus:        ldx     #box_up         ; the plus: its upright part (no north
                 jsr     box             ; ... or south exits in these rooms),
                 ldx     rp              ; ... its arms to the edge at an exit
@@ -435,124 +623,149 @@ bd_plus:        ldx     #box_up         ; the plus: its upright part (no north
                 bne     +
                 ldx     #box_arme1      ; (no east exit)
                 jsr     box
-                bra     bd_walls
+                bra     bd_segs
 +               ldx     #box_arme0
                 jsr     box
-bd_walls:       ldx     #cells          ; every rock cell touching the floor: a wall
-                stx     cp              ; (X: the cell's up-left neighbor)
-                ldaa    #ROWS
-                staa    cnt
-bw_row:         ldab    #COLS
-                stab    cx
-bw_cell:        ldx     cp
-                ldaa    CSTRIDE+1,x
-                inca
-                bne     bw_next         ; (not rock)
-                tst     0,x
-                beq     bw_wall
-                tst     1,x
-                beq     bw_wall
-                tst     2,x
-                beq     bw_wall
-                tst     CSTRIDE,x
-                beq     bw_wall
-                tst     CSTRIDE+2,x
-                beq     bw_wall
-                tst     2*CSTRIDE,x
-                beq     bw_wall
-                tst     2*CSTRIDE+1,x
-                beq     bw_wall
-                tst     2*CSTRIDE+2,x
-                bne     bw_next
-bw_wall:        ldaa    #1
-                staa    CSTRIDE+1,x
-bw_next:        inx
-                stx     cp
-                dec     cx
-                bne     bw_cell
-                inx                     ; (over the border)
-                inx
-                stx     cp
-                dec     cnt
-                bne     bw_row
-                ldx     rp              ; the barrier segments
+bd_segs:        ldx     rp              ; the barrier segments
                 ldd     R_SEGS,x
                 std     segw
                 ldx     #seg_tab
-                stx     wline           ; (the segment, as we go)
+                stx     wptr            ; (the segment, as we go)
                 ldaa    #12
                 staa    cnt
 bs_next:        lsr     segw            ; (bit 0 first: segment 0)
                 ror     segw+1
                 bcc     bs_skip
-                ldx     wline
+                ldx     wptr
                 jsr     seg
-bs_skip:        ldx     wline
+bs_skip:        ldx     wptr
                 inx
                 inx
                 inx
                 inx
-                stx     wline
+                stx     wptr
                 dec     cnt
                 bne     bs_next
-                ldx     #cells+1        ; every wall's code (X: the cell's
-                ldaa    #ROWS           ; ... up neighbor)
-                staa    cnt
-bc_row:         ldab    #COLS
-                stab    cx
-bc_cell:        ldaa    CSTRIDE,x
-                beq     bc_next         ; (floor)
-                inca
-                beq     bc_next         ; (rock)
+                ldx     #walls          ; the walls' codes
+                stx     cp
+bc_next:        ldx     cp
+                cpx     wl_end
+                beq     bc_done
+                ldx     0,x             ; (X: the wall's up neighbor)
+                ldaa    CROW,x          ; (made floor by a later box: not
+                cmpa    #WALL_NEW       ; ... a wall now)
+                bne     bc_skip
                 clrb                    ; its code: rock neighbors high,
-                ldaa    CSTRIDE-1,x     ; ... wall neighbors low (left,
+                ldaa    CROW-1,x        ; ... wall neighbors low (left,
                 beq     +               ; ... right, up, down)
-                inca
-                bne     bc_lw
+                cmpa    #$FE
+                bcs     bc_lw
                 orab    #$80
                 bra     +
 bc_lw:          orab    #$08
-+               ldaa    CSTRIDE+1,x
++               ldaa    CROW+1,x
                 beq     +
-                inca
-                bne     bc_rw
+                cmpa    #$FE
+                bcs     bc_rw
                 orab    #$40
                 bra     +
 bc_rw:          orab    #$04
 +               ldaa    0,x
                 beq     +
-                inca
-                bne     bc_uw
+                cmpa    #$FE
+                bcs     bc_uw
                 orab    #$20
                 bra     +
 bc_uw:          orab    #$02
-+               ldaa    2*CSTRIDE,x
++               ldaa    2*CROW,x
                 beq     +
-                inca
-                bne     bc_dw
+                cmpa    #$FE
+                bcs     bc_dw
                 orab    #$10
                 bra     +
 bc_dw:          orab    #$01
-+               stab    CSTRIDE,x
-bc_next:        inx
-                dec     cx
-                bne     bc_cell
++               stx     tmpx            ; (its slot)
+                ldx     #wslot
+                abx
+                ldab    0,x
+                ldx     tmpx
+                stab    CROW,x
+bc_skip:        ldx     cp
                 inx
                 inx
-                dec     cnt
-                bne     bc_row
+                stx     cp
+                bra     bc_next
+bc_done:        rts
+
+; fill_row: X = a row, D = a pair of bytes: its 34 cells them
+fill_row:
+                std     0,x
+                std     2,x
+                std     4,x
+                std     6,x
+                std     8,x
+                std     10,x
+                std     12,x
+                std     14,x
+                std     16,x
+                std     18,x
+                std     20,x
+                std     22,x
+                std     24,x
+                std     26,x
+                std     28,x
+                std     30,x
+                std     32,x
                 rts
 
-; box: X = a box (x0, y0, x1, y1 in cells): floor
-box:
-                ldab    1,x             ; its first row's first cell
-                incb
-                ldaa    #CSTRIDE
+; wall: X = a cell: a wall if it's rock (marked WALL_NEW, listed: its up
+; neighbor's address)
+wall:
+                ldaa    0,x
+                cmpa    #$FF
+                bne     +
+                ldaa    #WALL_NEW
+                staa    0,x
+                stx     tmpx
+                ldd     tmpx
+                subd    #CROW
+                ldx     wl_end
+                std     0,x
+                inx
+                inx
+                stx     wl_end
+                ldx     tmpx
++               rts
+
+; at: A = column, B = row -> X = their cell
+at:
+                incb                    ; (past the edge: -1 is the border)
+                inca
+                pshb
+                psha
+                ldaa    #CROW
                 mul
-                addb    0,x
-                adca    #0
-                addd    #cells+1
-                std     cp
+                addd    #cells
+                std     tmpx
+                pula
+                pulb
+                ldx     tmpx
+                pshb
+                tab
+                abx
+                pulb
+                decb
+                rts
+
+; box: X = a box (x0, y0, x1, y1 in cells): floor; then the ring round it
+; walls (those of its cells still rock)
+box:
+                stx     bxp
+                ldaa    0,x
+                ldab    1,x
+                jsr     at
+                stx     cp
+                ldx     bxp
                 ldaa    2,x             ; across: x1 - x0 + 1
                 suba    0,x
                 inca
@@ -562,54 +775,123 @@ box:
                 inca
                 staa    tmp
 bx_row:         ldx     cp
-                ldab    cx
+                ldab    cx              ; (an odd one first, then pairs)
+                lsrb
+                bcc     +
+                clr     0,x
+                inx
+                tstb
+                beq     ++
++               pshb
+                ldd     #0
+                pulb                    ; (B: pairs; A: 0)
 -               clr     0,x
+                clr     1,x
+                inx
                 inx
                 decb
                 bne     -
-                ldd     cp
-                addd    #CSTRIDE
++               ldd     cp
+                addd    #CROW
                 std     cp
                 dec     tmp
                 bne     bx_row
+                ldx     bxp             ; the ring: the rows above and below
+                ldaa    0,x
+                deca
+                ldab    1,x
+                decb
+                jsr     at
+                jsr     ring_row
+                ldx     bxp
+                ldaa    0,x
+                deca
+                ldab    3,x
+                incb
+                jsr     at
+                jsr     ring_row
+                ldx     bxp             ; ... the columns left and right
+                ldaa    0,x
+                deca
+                ldab    1,x
+                jsr     at
+                jsr     ring_col
+                ldx     bxp
+                ldaa    2,x
+                inca
+                ldab    1,x
+                jsr     at
+                jmp     ring_col
+ring_row:       stx     cp              ; (x1 - x0 + 3 cells across)
+                ldx     bxp
+                ldaa    2,x
+                suba    0,x
+                adda    #3
+                staa    cnt
+-               ldx     cp
+                jsr     wall
+                inx
+                stx     cp
+                dec     cnt
+                bne     -
+                rts
+ring_col:       stx     cp              ; (y1 - y0 + 1 cells down)
+                ldx     bxp
+                ldaa    3,x
+                suba    1,x
+                inca
+                staa    cnt
+-               ldx     cp
+                jsr     wall
+                ldab    #CROW
+                abx
+                stx     cp
+                dec     cnt
+                bne     -
                 rts
 
-; seg: X = a barrier segment (x0, y0, x1, y1): its cells walls
+; seg: X = a barrier segment (x0, y0, x1, y1): its cells walls (floor
+; till now: listed when made walls)
 seg:
+                stx     bxp
+                ldaa    0,x
                 ldab    1,x
-                incb
-                ldaa    #CSTRIDE
-                mul
-                addb    0,x
-                adca    #0
-                addd    #cells+1
-                std     cp
+                jsr     at
+                stx     cp
+                ldx     bxp
                 ldaa    1,x
                 cmpa    3,x
                 bne     sg_down
                 ldaa    2,x             ; across
                 suba    0,x
                 inca
-                ldx     cp
--               ldab    #1
-                stab    0,x
+                staa    cnt
+-               ldx     cp
+                jsr     sg_cell
                 inx
-                deca
+                stx     cp
+                dec     cnt
                 bne     -
                 rts
 sg_down:        ldaa    3,x
                 suba    1,x
                 inca
-                staa    tmp
+                staa    cnt
 -               ldx     cp
-                ldab    #1
-                stab    0,x
-                ldd     cp
-                addd    #CSTRIDE
-                std     cp
-                dec     tmp
+                jsr     sg_cell
+                ldab    #CROW
+                abx
+                stx     cp
+                dec     cnt
                 bne     -
                 rts
+sg_cell:        ldaa    0,x             ; (a crossing: listed once)
+                cmpa    #WALL_NEW
+                beq     +
+                ldaa    #$FF
+                staa    0,x
+                jmp     wall
++               rts
 
 ; the floor's boxes (see floor_boxes in tools/world.py)
 box_tube:       fcb     13,10,19,18     ; a hall: the middle,
@@ -623,123 +905,315 @@ box_arm1:       fcb     1,10,23,18
 box_arme0:      fcb     8,10,31,18      ; ... its east arm
 box_arme1:      fcb     8,10,30,18
 
-; draw: the play area from the cells, line by line
+; draw: the cells whose code isn't what's drawn there, drawn (another
+; area: all of them).  Row by row, two cells compared at a time.
 draw:
-                ldx     #SCREEN
-                stx     sp_
-                ldx     #cells+CSTRIDE+1
-                stx     cp
-                clr     line
-                clr     cl
-                ldab    area            ; the area's rock tile
+                ldaa    area            ; another area: forget what's drawn
+                cmpa    drawn_area
+                beq     dw_same
+                staa    drawn_area
+                ldx     #cells+CSTRIDE
+                ldab    #ROWS+2
+                ldaa    #$FD            ; (no code)
+-               pshb
+                ldab    #CSTRIDE
+-               staa    0,x
+                inx
+                decb
+                bne     -
+                ldab    #CSTRIDE
+                abx
+                pulb
+                decb
+                bne     --
+dw_same:        ldab    area            ; the area's rock and wall colors
                 aslb
                 ldx     #rock_tab
                 abx
                 ldx     0,x
-                stx     rrow
-dr_line:        ldaa    cl              ; this line's masks
-                ldab    #16
-                mul
-                addd    #wmask
-                std     wline
-                addd    #rmask-wmask
-                std     rline
-                ldab    area            ; ... its wall color
+                stx     rock0
+                ldab    area
                 aslb
-                ldaa    line
-                lsra
-                anda    #1
-                aba
-                tab
                 ldx     #wall_col
                 abx
-                ldaa    0,x
-                staa    wcol
-                clr     cx
-dr_cell:        ldx     cp
-                ldab    0,x
-                inx
-                stx     cp
-                tstb
-                beq     dr_floor
-                cmpb    #$FF
-                beq     dr_rock
-                stab    code            ; a wall: (rock & its rock mask & ~its
-                andb    #15             ; ... wall mask) | (color & wall mask)
-                ldx     wline
-                abx
-                ldaa    0,x
-                staa    wm
-                ldab    code
-                lsrb
-                lsrb
-                lsrb
-                lsrb
-                ldx     rline
-                abx
-                ldaa    0,x
-                staa    tmp
-                ldab    cx
-                andb    #TILE_W-1
-                ldx     rrow
-                abx
-                ldaa    0,x
-                anda    tmp
-                ldab    wm
-                comb
-                stab    tmp
-                anda    tmp
-                ldab    wm
-                andb    wcol
-                stab    tmp
-                oraa    tmp
-                bra     dr_put
-dr_rock:        ldab    cx
-                andb    #TILE_W-1
-                ldx     rrow
-                abx
-                ldaa    0,x
-                bra     dr_put
-dr_floor:       clra
-dr_put:         ldx     sp_
-                staa    0,x
-                inx
-                stx     sp_
-                inc     cx
-                ldab    cx
-                cmpb    #COLS
-                bne     dr_cell
-                inc     line            ; the line's end
-                ldab    line
-                cmpb    #PLAY
-                beq     dr_done
-                ldd     rrow            ; the rock tile's next row
-                addd    #TILE_W
-                std     rrow
-                ldaa    line            ; (round every TILE_H lines)
--               cmpa    #TILE_H
-                bcs     +
-                suba    #TILE_H
-                bra     -
-+               tsta
-                bne     +
-                ldd     rrow
-                subd    #TILE_W*TILE_H
-                std     rrow
-+               inc     cl
-                ldaa    cl
-                cmpa    #CY
+                ldaa    0,x             ; the lines' wall colors: a row of
+                ldab    1,x             ; ... cells starting an even pair
+                staa    wce             ; ... of lines (even rows), and odd
+                staa    wce+1
+                stab    wce+2
+                stab    wce+3
+                staa    wce+4
+                staa    wce+5
+                stab    wco
+                stab    wco+1
+                staa    wco+2
+                staa    wco+3
+                stab    wco+4
+                stab    wco+5
+                ldx     #SCREEN
+                stx     rowscr
+                ldx     #cells+CROW+1
+                clr     cy_
+dw_row:         stx     cp
+                ldab    cy_             ; this row's rock tile half, colors
+                andb    #1
                 beq     +
-                ldd     cp              ; (the same row of cells again)
-                subd    #COLS
-                std     cp
-                jmp     dr_line
-+               clr     cl              ; (the next row: over the border)
-                ldd     cp
-                addd    #2
-                std     cp
-                jmp     dr_line
-dr_done:        rts
+                ldd     rock0
+                addd    #6*TILE_W
+                std     rockh
+                ldx     #wco
+                bra     ++
++               ldd     rock0
+                std     rockh
+                ldx     #wce
++               ldd     0,x
+                std     wcur
+                ldd     2,x
+                std     wcur+2
+                ldd     4,x
+                std     wcur+4
+                ldx     cp
+                ldd     0,x
+                subd    34,x
+                beq     +
+                ldab    #0
+                jsr     pair
++
+                ldd     2,x
+                subd    36,x
+                beq     +
+                ldab    #2
+                jsr     pair
++
+                ldd     4,x
+                subd    38,x
+                beq     +
+                ldab    #4
+                jsr     pair
++
+                ldd     6,x
+                subd    40,x
+                beq     +
+                ldab    #6
+                jsr     pair
++
+                ldd     8,x
+                subd    42,x
+                beq     +
+                ldab    #8
+                jsr     pair
++
+                ldd     10,x
+                subd    44,x
+                beq     +
+                ldab    #10
+                jsr     pair
++
+                ldd     12,x
+                subd    46,x
+                beq     +
+                ldab    #12
+                jsr     pair
++
+                ldd     14,x
+                subd    48,x
+                beq     +
+                ldab    #14
+                jsr     pair
++
+                ldd     16,x
+                subd    50,x
+                beq     +
+                ldab    #16
+                jsr     pair
++
+                ldd     18,x
+                subd    52,x
+                beq     +
+                ldab    #18
+                jsr     pair
++
+                ldd     20,x
+                subd    54,x
+                beq     +
+                ldab    #20
+                jsr     pair
++
+                ldd     22,x
+                subd    56,x
+                beq     +
+                ldab    #22
+                jsr     pair
++
+                ldd     24,x
+                subd    58,x
+                beq     +
+                ldab    #24
+                jsr     pair
++
+                ldd     26,x
+                subd    60,x
+                beq     +
+                ldab    #26
+                jsr     pair
++
+                ldd     28,x
+                subd    62,x
+                beq     +
+                ldab    #28
+                jsr     pair
++
+                ldd     30,x
+                subd    64,x
+                beq     +
+                ldab    #30
+                jsr     pair
++
+                ldd     rowscr
+                addd    #CY*32
+                std     rowscr
+                ldx     cp
+                ldab    #CROW
+                abx
+                inc     cy_
+                ldaa    cy_
+                cmpa    #ROWS
+                beq     +
+                jmp     dw_row
++               rts
+
+; pair: X = a row's cells, B = a column (even): those two drawn where
+; they've changed; X kept
+pair:
+                stx     pr_x
+                abx
+                stab    cx
+                jsr     cell
+                inc     cx
+                inx
+                jsr     cell
+                ldx     pr_x
+                rts
+
+; cell: X = a cell, cx its column: drawn if it's changed; X kept
+cell:
+                ldaa    0,x
+                cmpa    CSTRIDE,x
+                bne     +
+                rts
++               staa    CSTRIDE,x       ; (now drawn)
+                stx     cl_x
+                ldx     rowscr          ; its screen byte
+                ldab    cx
+                abx
+                stx     dst
+                tsta
+                bne     +
+                clr     0,x             ; floor
+                clr     32,x
+                clr     64,x
+                clr     96,x
+                clr     128,x
+                clr     160,x
+                ldx     cl_x
+                rts
++               ldab    cx              ; (its rock: the tile's column)
+                andb    #TILE_W-1
+                ldx     rockh
+                abx
+                cmpa    #$FE
+                bcs     cl_wall
+                ldaa    0,x             ; rock
+                ldab    TILE_W,x
+                pshb
+                psha
+                ldaa    2*TILE_W,x
+                ldab    3*TILE_W,x
+                pshb
+                psha
+                ldaa    4*TILE_W,x
+                ldab    5*TILE_W,x
+                ldx     dst
+                staa    128,x
+                stab    160,x
+                pula
+                pulb
+                staa    64,x
+                stab    96,x
+                pula
+                pulb
+                staa    0,x
+                stab    32,x
+                ldx     cl_x
+                rts
+cl_wall:        ldaa    5*TILE_W,x      ; a wall: (rock & rock mask & ~wall
+                psha                    ; ... mask) | (color & wall mask),
+                ldaa    4*TILE_W,x      ; ... its slot's masks (wents)
+                psha
+                ldaa    3*TILE_W,x
+                psha
+                ldaa    2*TILE_W,x
+                psha
+                ldaa    TILE_W,x
+                psha
+                ldaa    0,x
+                psha
+                ldx     cl_x
+                ldaa    0,x             ; (its slot)
+                ldab    #12
+                mul
+                addd    #wents-12
+                std     wptr
+                ldx     wptr
+                pula                    ; (the colors' bits and the rock's are
+                anda    0,x             ; ... apart: ABA is an OR)
+                ldab    wcur
+                andb    6,x
+                aba
+                staa    wbuf
+                pula
+                anda    1,x
+                ldab    wcur+1
+                andb    7,x
+                aba
+                staa    wbuf+1
+                pula
+                anda    2,x
+                ldab    wcur+2
+                andb    8,x
+                aba
+                staa    wbuf+2
+                pula
+                anda    3,x
+                ldab    wcur+3
+                andb    9,x
+                aba
+                staa    wbuf+3
+                pula
+                anda    4,x
+                ldab    wcur+4
+                andb    10,x
+                aba
+                staa    wbuf+4
+                pula
+                anda    5,x
+                ldab    wcur+5
+                andb    11,x
+                aba
+                ldx     dst
+                staa    160,x
+                ldaa    wbuf
+                staa    0,x
+                ldaa    wbuf+1
+                staa    32,x
+                ldaa    wbuf+2
+                staa    64,x
+                ldaa    wbuf+3
+                staa    96,x
+                ldaa    wbuf+4
+                staa    128,x
+                ldx     cl_x
+                rts
 
 ; bar: the line under the play: the room and the area
 bar:
@@ -795,16 +1269,42 @@ fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
 #include "text.asm"
 #include "sprite.asm"
 #include "sprman.asm"
-#include "amos_spr.inc"
 #include "world.inc"
                 CODE_CHECK
 
                 org     BSS             ; (here: OBJ_SIZE known by now)
-objs            rmb     OBJ_SIZE        ; the sprite manager's table: Amos
-objs_end:
-amos            equ     objs
-segw            rmb     2               ; (the barrier mask, shifted out)
-dx_             rmb     1               ; (a move: across,
-dy_             rmb     1               ; ... down)
+ex              rmb     1               ; Amos: where he came in (and comes
+ey              rmb     1               ; ... back after a death),
+ox              rmb     1               ; ... where he was a move ago,
+oy              rmb     1
+axf             rmb     1               ; ... his place's fractions,
+ayf             rmb     1
+speed           rmb     1               ; ... his speed (a fraction a frame),
+frame           rmb     1               ; ... his frame (AF_*),
+sft             rmb     1               ; ... (drawing him: the shift,
+akeep           rmb     4               ; ... the pixels kept round him,
+arow            rmb     4               ; ... a row of him)
+moved           rmb     1               ; ... (moved this frame),
+steps           rmb     1               ; ... frames he's moved (his feet),
+dead            rmb     1               ; ... frames till he's back (0: alive),
+respawn         rmb     1               ; ... (back next frame)
+deaths          rmb     1               ; (deaths: for the tests)
+goto            rmb     1               ; (the tests: non-zero, enter room at ex, ey)
+tc_m0           rmb     1               ; (touch: the first byte's pixels,
+tc_m1           rmb     1               ; ... the last's, the bytes after
+tc_n            rmb     1               ; ... the first,
+tcx             rmb     2               ; ... a byte)
+tmpx            rmb     2               ; (building: scratch,
+bxp             rmb     2               ; ... a box,
+wl_end          rmb     2               ; ... the walls' list's end,
+segw            rmb     2               ; ... the barrier mask, shifted out)
+cy_             rmb     1               ; (drawing: the row,
+rock0           rmb     2               ; ... the area's rock tile,
+wce             rmb     6               ; ... wall colors, a row's lines: even
+wco             rmb     6               ; ... rows, odd,
+pr_x            rmb     2               ; ... scratch)
+cl_x            rmb     2
+drawn_area      rmb     1               ; the area drawn ($FF: none)
 numbuf          rmb     4               ; (the room's number, as text)
+wbuf            rmb     5               ; (drawing a wall: its lines)
                 BSS_CHECK

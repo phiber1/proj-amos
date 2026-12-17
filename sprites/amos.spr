@@ -1,17 +1,157 @@
-# AMOS's figures (artifact: O orange, B blue, W white, K black; . clear).
-# Amos: 8 x 12, a halo of 2 (fast step moves 2 pixels a frame).
+# AMOS's figures (artifact: O orange, B blue, W white, K black).
+# Amos: 8 x 12, drawn by the game itself, pre-shifted by tools/art.py
+# (not compiled: ten frames would take 8K), as a solid box with a black
+# pixel round it, so a move or a new frame leaves nothing behind (the
+# "artifact halo 1 noerase" below is only for spritec's viewer).  s standing (facing us; also shooting); d0/d1 walking
+# down (feet alternating), u0/u1 up (his back: no eyes), r0/r1 right
+# (stride, legs together), l0/l1 left; x blank (wipes him).
 
-sprite amos artifact halo 2
-..WWWW..
-.WWWWWW.
-..OOOO..
-..OKOK..
-..OOOO..
-...OO...
-.BBBBBB.
+sprite amos_s artifact halo 1 noerase
+KKWWWWKK
+KWWWWWWK
+KKOOOOKK
+KKOKOKKK
+KKOOOOKK
+KKKOOKKK
+KBBBBBBK
 BBBBBBBB
-O.BBBB.O
-..BBBB..
-..B..B..
-.OO..OO.
+OKBBBBKO
+KKBBBBKK
+KKBKKBKK
+KOOKKOOK
+end
+
+sprite amos_d0 artifact halo 1 noerase
+KKWWWWKK
+KWWWWWWK
+KKOOOOKK
+KKOKOKKK
+KKOOOOKK
+KKKOOKKK
+KBBBBBBK
+BBBBBBBB
+OKBBBBKO
+KKBBBBKK
+KOOKKBKK
+KKKKKOOK
+end
+
+sprite amos_d1 artifact halo 1 noerase
+KKWWWWKK
+KWWWWWWK
+KKOOOOKK
+KKOKOKKK
+KKOOOOKK
+KKKOOKKK
+KBBBBBBK
+BBBBBBBB
+OKBBBBKO
+KKBBBBKK
+KKBKKOOK
+KOOKKKKK
+end
+
+sprite amos_u0 artifact halo 1 noerase
+KKWWWWKK
+KWWWWWWK
+KKOOOOKK
+KKOOOOKK
+KKOOOOKK
+KKKOOKKK
+KBBBBBBK
+BBBBBBBB
+OKBBBBKO
+KKBBBBKK
+KOOKKBKK
+KKKKKOOK
+end
+
+sprite amos_u1 artifact halo 1 noerase
+KKWWWWKK
+KWWWWWWK
+KKOOOOKK
+KKOOOOKK
+KKOOOOKK
+KKKOOKKK
+KBBBBBBK
+BBBBBBBB
+OKBBBBKO
+KKBBBBKK
+KKBKKOOK
+KOOKKKKK
+end
+
+sprite amos_r0 artifact halo 1 noerase
+KKWWWKKK
+KKWWWWWK
+KKOOOOKK
+KKOOOKKK
+KKOOOOOK
+KKKOOKKK
+KKBBBBKK
+KKBBBBKK
+KKBBOBKK
+KKBBBBKK
+KBKKKBKK
+KOOKKOOK
+end
+
+sprite amos_r1 artifact halo 1 noerase
+KKWWWKKK
+KKWWWWWK
+KKOOOOKK
+KKOOOKKK
+KKOOOOOK
+KKKOOKKK
+KKBBBBKK
+KKBBBBKK
+KKBBOBKK
+KKBBBBKK
+KKKBBKKK
+KKKOOOKK
+end
+
+sprite amos_l0 artifact halo 1 noerase
+KKKWWWKK
+KWWWWWKK
+KKOOOOKK
+KKKOOOKK
+KOOOOOKK
+KKKOOKKK
+KKBBBBKK
+KKBBBBKK
+KKBOBBKK
+KKBBBBKK
+KKBKKKBK
+KOOKKOOK
+end
+
+sprite amos_l1 artifact halo 1 noerase
+KKKWWWKK
+KWWWWWKK
+KKOOOOKK
+KKKOOOKK
+KOOOOOKK
+KKKOOKKK
+KKBBBBKK
+KKBBBBKK
+KKBOBBKK
+KKBBBBKK
+KKKBBKKK
+KKOOOKKK
+end
+
+sprite amos_x artifact halo 1 noerase
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
+KKKKKKKK
 end
