@@ -1,4 +1,4 @@
-; room 002: hall, area A, exits ESW
+; room 002: hall, area A, exits SW
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
@@ -8,17 +8,17 @@ RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
-################################
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-                                
-#############       ############
+#####################RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+                    #RRRRRRRRRRR
+#############       #RRRRRRRRRRR
 RRRRRRRRRRRR#       #RRRRRRRRRRR
 RRRRRRRRRRRR#       #RRRRRRRRRRR
 RRRRRRRRRRRR#       #RRRRRRRRRRR

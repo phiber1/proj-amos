@@ -35,6 +35,7 @@ AH              equ     12              ; ... lines down
 AX_MAX          equ     128-AW          ; (his box's left at the east edge)
 AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
 INSET           equ     2               ; entering: this far in from the edge
+START_X         equ     16              ; the game's start: Amos's place across
 DEAD_T          equ     60              ; frames dead before he's back
 SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
 SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
@@ -95,8 +96,8 @@ start:          sei
                 staa    drawn_area
                 ldaa    #START_ROOM
                 staa    room
-                ldaa    #INSET          ; in from the west, the arm's middle
-                staa    ex
+                ldaa    #START_X        ; in the west arm, the arm's middle (the
+                staa    ex              ; ... start: walled off to the west)
                 staa    ax
                 ldaa    #10*CY+(9*CY-AH)/2
                 staa    ey

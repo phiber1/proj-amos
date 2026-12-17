@@ -80,7 +80,7 @@ check('walk', o[0][0] == east and o[1][0] == 0,
       f'east from {start:03d}: in room {o[0][0]:03d} (the map: {east:03d}), {o[1][0]} deaths')
 
 # wall: up from the start's way in: into the arm's wall
-o = mems(run(['frames:30', 'mpjoy:0,01', 'frames:40', f'mem:{at("deaths")},1', f'mem:{at("dead")},1',
+o = mems(run(['frames:30', 'mpjoy:0,01', 'frames:60', f'mem:{at("deaths")},1', f'mem:{at("dead")},1',
               'mpjoy:0,00', 'frames:80', f'mem:{at("ax")},2', f'mem:{at("ex")},2']))
 check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
       f'{o[0][0]} deaths, dying {o[1][0]}; back at {tuple(o[2])} (came in at {tuple(o[3])})')
