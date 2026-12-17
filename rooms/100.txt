@@ -1,0 +1,30 @@
+; room 100: open room, area D, exits SW, barriers: L
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#         *    #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+#########      #       #########
+#              #               #
+               #               #
+      *        #######         #
+                               #
+                               #
+        *                      #
+                  #            #
+                  #            #
+                  #            #
+                  #            #
+#                 #            #
+#########         #    #########
+RRRRRRRR# #########    #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

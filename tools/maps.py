@@ -173,8 +173,31 @@ class World:
         return dist
 
 
+def hall_type(w, n):
+    """a hall's type, by its exits: straight across, straight down, an L, a
+    T, a cross"""
+    e = set(w.exits[n])
+    if len(e) == 4: return "cross"
+    if len(e) == 3: return "T"
+    if e == {"E", "W"}: return "across"
+    if e == {"N", "S"}: return "down"
+    return "L"
+
+
 def check_rules(w):
     errs = []
+    if w.find("F") != 127:
+        errs.append(f"the final room is {w.find('F'):03d}, not 127 (the last in D's reading order)")
+    seen = set()
+    for n in w.at:          # (no hall joined straight to a hall of its type; T's may meet)
+        if w.kind(n) != "H":
+            continue
+        for m, _ in w.exits[n].values():
+            if w.kind(m) == "H" and (min(n, m), max(n, m)) not in seen:
+                seen.add((min(n, m), max(n, m)))
+                t = hall_type(w, n)
+                if t == hall_type(w, m) and t != "T":
+                    errs.append(f"halls {n:03d} and {m:03d} joined: both {t}")
     for n in sorted(w.at):
         k, d = w.kind(n), len(w.exits[n])
         if k == "H" and not 2 <= d <= 4:

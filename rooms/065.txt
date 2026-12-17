@@ -1,0 +1,30 @@
+; room 065: open room, area C, exits ESW, barriers: T
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#      *       #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#                              #
+
+
+       #########           *
+           #
+           #
+           #
+      *    #
+
+
+#                              #
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#    #######   #RRRRRRRR
+RRRRRRRR#       #      #RRRRRRRR
+RRRRRRRR#       #      #RRRRRRRR
+RRRRRRRR#       #      #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

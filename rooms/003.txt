@@ -1,26 +1,26 @@
-; room 003: open room, area A, exits ENW
+; room 003: open room, area A, exits ENW, barriers: LT
+RRRRRRRR#####       ####RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#      *       #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#    *         #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
+#                              #
+              *
 
-
-                          *
-
-           ##########
-               #
-     *         #
-               #
-               #
-
-
-#########              #########
-RRRRRRRR#              #RRRRRRRR
+   *     #
+         #
+         #
+         #
+         #
+         #        #
+     #########    #
+#                 #            #
+#########         #    #########
+RRRRRRRR#  ########    #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

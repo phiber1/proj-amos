@@ -1,0 +1,30 @@
+; room 049: hall, area B, exits ENW
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+RRRRRRRRRRRR#       #RRRRRRRRRRR
+#############       ############
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+################################
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR

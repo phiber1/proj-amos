@@ -1,0 +1,30 @@
+; room 053: open room, area B, exits SW, barriers: LT
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########      #       #########
+#              #               #
+               #               #
+         #######               #
+               #               #
+   **          #               #
+               #               #
+                   *           #
+                               #
+                               #
+            #                  #
+#           #                  #
+#########   #          #########
+RRRRRRRR#   #          #RRRRRRRR
+RRRRRRRR#   #######    #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

@@ -1,0 +1,30 @@
+; room 084: open room, area C, exits ESW, barriers: L
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#     *        #RRRRRRRR
+RRRRRRRR#       *      #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#     #####    #RRRRRRRR
+#########         #    #########
+#                 #            #
+                  #
+                  #
+          *       #
+
+                       ######
+                       #
+                       #
+                       #
+                       #
+#                              #
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

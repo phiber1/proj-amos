@@ -1,0 +1,30 @@
+; room 047: open room, area B, exits EW, barriers: T
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#   #######    #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+#########      #       #########
+#              #               #
+               #     #
+                     #
+                     #
+              ########
+         *           #
+                     #
+                     #
+
+
+#                              #
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#       *   *  #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR################RRRRRRRR

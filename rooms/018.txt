@@ -1,29 +1,29 @@
-; room 018: open room, area A, exits NW
+; room 018: open room, area A, exits NW, barriers: T
+RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#       *      #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#     #        #RRRRRRRR
-RRRRRRRR#     #        #RRRRRRRR
-RRRRRRRR#     #        #RRRRRRRR
-RRRRRRRR#     #        #RRRRRRRR
-#########     #        #########
-              #                #
+RRRRRRRR#     *        #RRRRRRRR
+#########              #########
+#                   #          #
+                    #          #
+                    #          #
+               ###########     #
                                #
                                #
-                        #      #
-                        #      #
-                        #   *  #
-                        #      #
-                        #      #
-                        #      #
                                #
                                #
-#########     #####    #########
+              ###########      #
+                   #           #
+#                  #           #
+#########          #   #########
+RRRRRRRR#          #   #RRRRRRRR
+RRRRRRRR#    *     #   #RRRRRRRR
+RRRRRRRR#          #   #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#           *  #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

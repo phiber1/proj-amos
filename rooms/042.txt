@@ -1,0 +1,30 @@
+; room 042: open room, area B, exits ESW, barriers: LT
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#           *                  #
+              *
+                 *
+
+                    #
+                    #
+                    #
+            #  ###########
+            #
+            #
+#           #                  #
+#########   #          #########
+RRRRRRRR#   #          #RRRRRRRR
+RRRRRRRR#   #          #RRRRRRRR
+RRRRRRRR#   #######    #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

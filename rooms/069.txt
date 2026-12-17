@@ -1,0 +1,30 @@
+; room 069: open room, area C, exits ENS, barriers: L
+RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#                              #
+#
+#
+#             #########
+#             #
+#             #
+#     *   *   #    *
+#             #
+#             #
+#             #
+#                              #
+#########  ########    #########
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

@@ -1,13 +1,13 @@
-# Area A (start): a ring round the start, spurs; a locks the south-east wing;
-# the first challenge (a reward) beside the start, to learn it on
+# Area A (start): a ring round the start, spurs; a locks the south-east wing,
+# at whose far end the area's challenge waits
     O
     |
-C-S-O-H-O-H-H-H-O
+O-S-O-H-O-H-H-H-O
   |     |   |
   H     O   H
   |     |   |
   H-O-H-O-H-O
   |     a
   H     O-H-H-H-O
-  |     |   |   |
-  O O-H-O   O-H-O
+  |     |   |
+  O O-H-O   O-H-C

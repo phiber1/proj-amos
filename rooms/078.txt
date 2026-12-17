@@ -1,0 +1,30 @@
+; room 078: open room, area C, exits ES, barriers: L
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#   *          #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#                              #
+#
+#                #
+#          *     #
+#                #
+#                #
+#                #
+#          #######
+#
+# #########
+#         #                    #
+######### #            #########
+RRRRRRRR# #            #RRRRRRRR
+RRRRRRRR# #            #RRRRRRRR
+RRRRRRRR# #         *  #RRRRRRRR
+RRRRRRRR# #            #RRRRRRRR
+RRRRRRRR# #            #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

@@ -1,0 +1,30 @@
+; room 109: open room, area D, exits ENW, barriers: vert
+RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#   *          #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#           #  #RRRRRRRR
+RRRRRRRR#           #  #RRRRRRRR
+#########           #  #########
+#                   #          #
+                    #
+                    #
+                    #
+                    #
+                    #
+                    #  *
+                    #
+                    #
+
+#                              #
+#########              #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#           *  #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR################RRRRRRRR

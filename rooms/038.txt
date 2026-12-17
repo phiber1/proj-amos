@@ -1,0 +1,30 @@
+; room 038: open room, area B, exits ESW, barriers: L
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+#########      #       #########
+#              #               #
+        ########
+
+
+
+   *                         *
+     *         #######
+               #
+               #
+               #
+#              #               #
+#########      #       #########
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#      #       #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

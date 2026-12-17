@@ -1,4 +1,4 @@
-; room 001: challenge room, area A, exits E
+; room 001: open room, area A, exits E, barriers: T
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -8,22 +8,22 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
-#                               
-#                               
-#                               
-#                               
-#                               
-#               *               
-#                               
-#                               
-#                               
-#                               
-#                               
+#             #                #
+#           # #
+#           # #
+#           # #
+#      ###### ######
+#           # #          * *
+#           # #
+#           # #
+#             #
+#
+#                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#           *  #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

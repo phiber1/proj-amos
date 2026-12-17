@@ -1,0 +1,30 @@
+; room 090: open room, area C, exits EW, barriers: LT
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR# #     *      #RRRRRRRR
+######### #            #########
+#         #                    #
+          #
+          #####
+          #
+          #
+          #
+          #
+                 *
+                   *
+
+#           #                  #
+#########   #          #########
+RRRRRRRR#   #          #RRRRRRRR
+RRRRRRRR#   #          #RRRRRRRR
+RRRRRRRR#   #####      #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR################RRRRRRRR

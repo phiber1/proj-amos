@@ -1,30 +1,30 @@
-; room 029: open room, area A, exits EN
+; room 029: open room, area A, exits EN, barriers: L
+RRRRRRRR#####       ####RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#  *           #RRRRRRRR
+RRRRRRRR#       *      #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#          #   #RRRRRRRR
-RRRRRRRR#          #   #RRRRRRRR
-RRRRRRRR#          #   #RRRRRRRR
-#########          #   #########
-#                  #
-#                  #
-#          #
-#          #
-#          #
-#    *     #
-#          #
-#          #####
+RRRRRRRR#         #    #RRRRRRRR
+#########         #    #########
+#                 #            #
+#       #         #
+#       #    ######
+#       #
+#       #
+#       #
+#       #
+#       #########
 #
 #
-#
+#                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#       *      #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#  *           #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR################RRRRRRRR

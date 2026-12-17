@@ -1,4 +1,4 @@
-; room 014: open room, area A, exits EW
+; room 014: open room, area A, exits EW, barriers: horiz
 RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -8,23 +8,23 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
+#                              #
+                  *
+
+                   *
 
 
-            ########
-            #
-            #
-     *      #   *
-            #
-            #
-            ########
+
+              #############
 
 
+#                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#          *   #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR################RRRRRRRR

@@ -1,25 +1,25 @@
-; room 011: open room, area A, exits NS
+; room 011: open room, area A, exits NS, barriers: LT
+RRRRRRRR#####       ####RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-#########              #########
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+#########     #####    #########
 #                              #
 #                              #
-#         #####                #
 #                              #
 #                              #
-#   *                      *   #
+#                   #          #
+#                   #          #
+#                   #          #
+#                   #          #
+#         * *  ###########     #
 #                              #
 #                              #
-#                #####         #
-#                              #
-#                              #
-#########              #########
+#########           *  #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -27,4 +27,4 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

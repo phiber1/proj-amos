@@ -1,0 +1,30 @@
+; room 101: open room, area D, exits ES, barriers: T
+RRRRRRRR################RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+#########              #########
+#                              #
+#             *   #
+#                 #
+#                 #
+#     *      ###########
+#                         *
+#
+#
+#              #######
+#                 #
+#                 #            #
+#########         #    #########
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#         #    #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

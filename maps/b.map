@@ -1,6 +1,7 @@
-# Area B: highways (long hall runs), three bands; b locks the middle one, the
-# challenge at c the lowest; the lowest band's west end the challenge at e
-O-H-H-H-H-H-O-H-O
+# Area B: highways (hall runs between rooms), three bands; b locks the middle
+# one, the challenge at c the lowest; the lowest band's west end the
+# challenge at e
+O-H-O-H-H-O-O-H-O
       |     |
       O-O-H-O
         b
@@ -8,4 +9,4 @@ C-H-O-H-H-H-O-H-O
                 |
             HcC-H
             |
-C-H-H-O-H-O-H
+C-H-O-O-H-O-O

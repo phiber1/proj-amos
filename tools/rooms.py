@@ -319,6 +319,124 @@ def check_room(w, n):
     return errs
 
 
+# ---------------------------------------------------------------- design
+# a room's barriers (open rooms only: halls, challenges and the lair none):
+# lone vertical (9 rooms), lone horizontal (4), the rest two-axis: right
+# angles and T's, evenly, some touching the room's top or bottom wall
+def shape(kind, rng, g):
+    """one barrier: a list of wall cells"""
+    cells = []
+    def run(x0, y0, x1, y1):
+        for y in range(min(y0, y1), max(y0, y1) + 1):
+            for x in range(min(x0, x1), max(x0, x1) + 1):
+                cells.append((x, y))
+    if kind == "vert":
+        x = rng.randint(11, 20); y0 = rng.randint(6, 12); run(x, y0, x, y0 + rng.randint(6, 11))
+    elif kind == "horiz":
+        y = rng.randint(11, 17); x0 = rng.randint(4, 14); run(x0, y, x0 + rng.randint(8, 14), y)
+    elif kind == "L":
+        cx, cy = rng.randint(6, 25), rng.randint(5, 23)
+        a, b = rng.randint(4, 8), rng.randint(4, 7)
+        sx, sy = rng.choice((1, -1)), rng.choice((1, -1))
+        if rng.random() < 0.3:              # (its upright touching the top or bottom wall)
+            if g[0][cx] == "#" and cx not in range(TUBE_C[0], TUBE_C[1] + 1):
+                cy, sy = rng.randint(4, 8), -1
+                b = cy - 1
+            elif g[ROWS - 1][cx] == "#" and cx not in range(TUBE_C[0], TUBE_C[1] + 1):
+                cy, sy = rng.randint(20, 24), 1
+                b = ROWS - 2 - cy
+        run(cx, cy, cx + sx * a, cy); run(cx, cy, cx, cy + sy * b)
+    else:                                   # a T: its bar, its stem from the middle
+        if rng.random() < 0.5:
+            cx, cy, a = rng.randint(9, 22), rng.randint(6, 22), rng.randint(3, 5)
+            sy = rng.choice((1, -1)); b = rng.randint(3, 6)
+            run(cx - a, cy, cx + a, cy); run(cx, cy, cx, cy + sy * b)
+        else:
+            cx, cy, a = rng.randint(6, 25), rng.randint(11, 17), rng.randint(3, 4)
+            sx = rng.choice((1, -1)); b = rng.randint(4, 7)
+            run(cx, cy - a, cx, cy + a); run(cx, cy, cx + sx * b, cy)
+    return cells
+
+
+def design(w, n, kind):
+    """room n's barriers of the kind given; tried until the room checks"""
+    import random
+    rng = random.Random(n * 7919 + 17)
+    base = template(w, n)
+    for _ in range(4000):
+        g = [list(r) for r in base]
+        for y in range(ROWS):
+            for x in range(COLS):
+                if g[y][x] == "*":
+                    g[y][x] = " "
+        parts = {"vert": ["vert"], "horiz": ["horiz"], "L": ["L", "L"], "T": ["T", "T"], "LT": ["L", "T"]}[kind]
+        ok = True
+        for part in parts:
+            cells = shape(part, rng, g)
+            mine = set(cells)
+            for x, y in cells:
+                if not (0 < x < COLS - 1 and 0 < y < ROWS - 1) or g[y][x] == "R":
+                    ok = False
+                    break
+                # clear of every other wall by a cell (no doubled lines, no
+                # clumps); only an upright's end may meet the top or bottom wall
+                near = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                        if (x + dx, y + dy) not in mine and 0 <= x + dx < COLS and 0 <= y + dy < ROWS
+                        and g[y + dy][x + dx] in "#R"]
+                if near and not (y in (1, ROWS - 2) and all(ny in (0, ROWS - 1) and nx == x for nx, ny in near)):
+                    ok = False
+                    break
+            if not ok:
+                break
+            for x, y in cells:
+                g[y][x] = "#"
+        if not ok:
+            continue
+        # object spots: floor two cells clear of any wall all round
+        free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2)
+                if all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
+        if len(free) < 3:
+            continue
+        for x, y in rng.sample(free, 3):
+            g[y][x] = "*"
+        lines = ["".join(r).rstrip() for r in g]
+        open(path(n), "w").write(f"; room {n:03d}: open room, area {w.at[n][0]}, exits "
+                                 f"{''.join(sorted(w.exits[n]))}, barriers: {kind}\n" + "\n".join(lines) + "\n")
+        if not check_room(w, n):
+            return kind
+    sys.exit(f"rooms: {n:03d}: no {kind} barriers that pass")
+
+
+def design_all(w):
+    """every room: halls, challenges, the lair from their templates; the
+    open rooms' barriers: 9 lone vertical, 4 lone horizontal, the rest
+    two-axis (right angles, T's, both: evenly), spread through the areas"""
+    os.makedirs(ROOMS, exist_ok=True)
+    opens = [n for n in sorted(w.at) if w.kind(n) in "OS"]
+    kinds = {}
+    step = len(opens) / 13
+    picks = [opens[int(i * step + step / 2)] for i in range(13)]
+    for i, n in enumerate(picks):
+        kinds[n] = "vert" if i % 3 != 1 or i >= 12 else "horiz"
+    nv = sum(1 for k in kinds.values() if k == "vert")
+    for n in picks:         # (exactly 9 vertical, 4 horizontal)
+        if nv > 9 and kinds[n] == "vert":
+            kinds[n] = "horiz"; nv -= 1
+    cycle = ["L", "T", "LT"]
+    rest = [n for n in opens if n not in kinds]
+    for i, n in enumerate(rest):
+        kinds[n] = cycle[i % 3]
+    for n in sorted(w.at):
+        if w.kind(n) in "OS":
+            design(w, n, kinds[n])
+        else:
+            kind = {"H": "hall", "C": "challenge room", "K": "key challenge room", "F": "the HAZE lair"}[w.kind(n)]
+            open(path(n), "w").write(f"; room {n:03d}: {kind}, area {w.at[n][0]}, exits "
+                                     f"{''.join(sorted(w.exits[n]))}\n" + "\n".join(template(w, n)) + "\n")
+    from collections import Counter
+    print(Counter(kinds.values()))
+
+
 def main():
     w = maps.World()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
@@ -332,6 +450,8 @@ def main():
         open(path(n), "w").write(f"; room {n:03d}: {kind}, area {w.at[n][0]}, exits {''.join(sorted(w.exits[n]))}\n"
                                  + "\n".join(template(w, n)) + "\n")
         print(path(n))
+    elif cmd == "design":
+        design_all(w)
     elif cmd == "check":
         have = sorted(int(f[:3]) for f in os.listdir(ROOMS) if f.endswith(".txt"))
         errs = []

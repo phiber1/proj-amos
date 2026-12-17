@@ -1,0 +1,30 @@
+; room 068: open room, area C, exits NSW, barriers: LT
+RRRRRRRR#####       ####RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#     ######## #RRRRRRRR
+RRRRRRRR#     #        #RRRRRRRR
+#########     #        #########
+#             #                #
+              #                #
+         *    #                #
+              #                #
+                               #
+              #                #
+              #                #
+              #        *       #
+              #####      *     #
+              #                #
+#             #                #
+#########     #        #########
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#####       ####RRRRRRRR

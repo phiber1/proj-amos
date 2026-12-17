@@ -1,5 +1,5 @@
-; room 031: open room, area A, exits NW
-RRRRRRRR#              #RRRRRRRR
+; room 031: challenge room, area A, exits W
+RRRRRRRR################RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
@@ -8,22 +8,22 @@ RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
-                               #
-                               #
-                               #
-             ######            #
-     *         #               #
-               #               #
-               #           *   #
+#                              #
                                #
                                #
                                #
                                #
+                *              #
+                               #
+                               #
+                               #
+                               #
+#                              #
 #########              #########
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#      *       #RRRRRRRR
+RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR

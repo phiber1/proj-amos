@@ -1,29 +1,29 @@
-; room 028: open room, area A, exits NW
+; room 028: open room, area A, exits NW, barriers: LT
+RRRRRRRR#####       ####RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#   *          #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
+RRRRRRRR#  *           #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 #########              #########
+#                              #
+                #              #
+      *         #              #
+                #              #
+                #              #
+                #              #
+                #####          #
                                #
                                #
-                               #
-                    #          #
-                    #          #
-                    #      *   #
-    ######          #          #
-                    #          #
-                    #          #
-                               #
-                               #
-#########              #########
+          #########            #
+#             #                #
+#########     #        #########
+RRRRRRRR#     #        #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#      *       #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
 RRRRRRRR#              #RRRRRRRR
