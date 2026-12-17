@@ -1,26 +1,26 @@
-; room 091: open room, area C, exits EW, barriers: vert
+; room 091: open room, area C, exits EW, barriers: vert V13:9-19
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#   *            #RRRRRRR
+RRRRRRR#    *           #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#         #      #RRRRRRR
-RRRRRRR#         #      #RRRRRRR
-########         #      ########
-                 #
-                 #
-                 #
-                 #
-                 #  *
-                 #
-                 #   *
-                 #
-                 #
-########         #      ########
-RRRRRRR#         #      #RRRRRRR
-RRRRRRR#         #      #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########     #          ########
+             #
+             #
+             #    *
+             #
+             #
+             #
+             #
+             #       *
+             #
+########     #          ########
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

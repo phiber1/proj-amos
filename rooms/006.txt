@@ -1,28 +1,28 @@
-; room 006: open room, area A, exits EW, barriers: extV
+; room 006: open room, area A, exits EW, barriers: two H19:13-18 H19:18-24 V13:9-19 V18:9-19
 RRRRRRR##################RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #    *       #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-########   #      ##############
-           #
-
-
-
-
-  *
-         *
-
-
-########          ##############
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#      *         #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########     #    #     ########
+             #    #
+             #    #
+             #    #
+             #    #
+             #    #
+      *      #    #
+             #    #
+             #    #
+             #    #
+########     ###################
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#     *          #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

@@ -1,29 +1,29 @@
-; room 061: open room, area B, exits EW, barriers: shelf
+; room 061: open room, area B, exits EW, barriers: two H9:13-18 V13:0-9 V13:9-19 V18:9-19
 RRRRRRR##################RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #  *       #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+########     ######     ########
+             #    #
+             #    #
+             #    #
+             #    #
+   *         #    #
+             #    #
+             #    #
+             #    #
+             #    #
+########     #    #     ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR###########      #RRRRRRR
-RRRRRRR#         #      #RRRRRRR
-RRRRRRR#         #      #RRRRRRR
-########                ########
-
-
-
-    *                *
-
-
-                   *
-
-
-########                ########
-RRRRRRR#      #         #RRRRRRR
-RRRRRRR#      #         #RRRRRRR
-RRRRRRR#      ###########RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#         *      #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

@@ -320,201 +320,157 @@ def check_room(w, n):
 
 
 # ---------------------------------------------------------------- design
-# a room's barriers (open rooms only: halls, challenges and the lair none):
-# lone vertical (9 rooms), lone horizontal (4), the rest two-axis: right
-# angles and T's, evenly, some touching the room's top or bottom wall
-CX0, CY0 = 15.5, 14         # the room's middle (cells)
+# an open room's barriers (halls, challenges and the lair have none), snapped
+# to a 3x3 grid over the plus's upright part (its walls' columns 7 and 24,
+# rows 0 and 28): lines at columns 13 and 18, rows 9 and 19 (the arms' walls).
+# A barrier is made of whole grid segments (5 to 10 cells: none shorter than
+# a segment).  9 rooms get a lone vertical, 4 a lone horizontal, the rest
+# two-axis designs; every grid box stays reachable (sub-rooms, no sealed ones),
+# separate barriers 6 cells apart (they're electrified), at most 5 segments
+GX, GY = (7, 13, 18, 24), (0, 9, 19, 28)
+SEGS = [("H", j, i) for j in (1, 2) for i in range(3)] + [("V", i, j) for i in (1, 2) for j in range(3)]
 
 
 def run(x0, y0, x1, y1):
     return [(x, y) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)]
 
 
-def mirror(cells):
-    """point-symmetric through the room's middle"""
-    return [(int(2 * CX0 - x), int(2 * CY0 - y)) for x, y in cells]
+def seg_cells(e):
+    t, a, b = e
+    return run(GX[b], GY[a], GX[b + 1], GY[a]) if t == "H" else run(GX[a], GY[b], GX[a], GY[b + 1])
 
 
-XL, XR = 10, 21             # barriers: in the plus's middle columns (clear of the
-                            # ... east and west passages, 3 from its side walls)
+def seg_ends(e):
+    t, a, b = e
+    return {(b, a), (b + 1, a)} if t == "H" else {(a, b), (a, b + 1)}
 
 
-def barriers(kind, rng):
-    """a room's barriers (each a list of cells): a lone upright or bar; or a
-    two-axis design dividing the plus into sub-rooms: a center C, wall L's,
-    shelves, staggered dividers; fewer floating pairs, an L with a T.  Set
-    centered and point-symmetric where there are two"""
-    attach = rng.random() < 0.45
-    if kind == "vert":
-        x = rng.randint(14, 17)
-        if attach:                          # (a divider from the top or bottom wall)
-            n = rng.randint(10, 16)
-            return [run(x, 1, x, n)] if rng.random() < 0.5 else [run(x, 27 - n + 1, x, 27)]
-        h = rng.randint(5, 8)
-        return [run(x, 14 - h, x, 14 + h)]
-    if kind == "horiz":
-        y, a = rng.randint(12, 16), rng.randint(4, 6)
-        return [run(16 - a, y, 15 + a, y)]
-    if kind == "C":                         # (a bracket round the middle, open east or west)
-        x0, wd = rng.randint(11, 13), rng.randint(5, 7)
-        y0 = rng.randint(7, 10)
-        y1 = 28 - y0
-        c = run(x0, y0, x0, y1) + run(x0, y0, x0 + wd, y0) + run(x0, y1, x0 + wd, y1)
-        return [c if rng.random() < 0.5 else [(int(2 * CX0 - x), y) for x, y in c]]
-    if kind == "LLw":                       # (an L down from the top wall, its twin up from the bottom)
-        x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(4, 6)
-        one = run(x, 1, x, n) + run(x, n, x + a, n)
-        return [one, mirror(one)]
-    if kind == "shelf":                     # (from the north part's side wall; its twin in the south)
-        y, a = rng.randint(4, 6), rng.randint(6, 9)
-        one = run(8, y, 8 + a, y)
-        if rng.random() < 0.5:              # (a drop at its end: a sub-room's corner)
-            one += run(8 + a, y, 8 + a, y + rng.randint(2, 3))
-        return [one, mirror(one)]
-    if kind == "stagger":                   # (dividers from the top and bottom, offset: an S)
-        x, n, a = rng.randint(11, 12), rng.randint(9, 11), rng.randint(2, 3)
-        one = run(x, 1, x, n) + run(x, n, x + a, n)
-        return [one, mirror(one)]
-    if kind == "float":                     # (a free pair of right angles)
-        a, b = rng.randint(5, 8), rng.randint(5, 9)
-        cx, cy = rng.randint(XL, 13), rng.randint(5, 9)
-        one = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
-        return [one, mirror(one)]
-    r0, r1 = CORNER_R, ROWS - 1 - CORNER_R
-    if kind == "ext":                       # (a corner's arm wall run on into the room, perhaps
-        a = rng.randint(6, 10)              # ... turning at its end; its twin from the far corner)
-        one = run(CORNER_C + 1, r0, CORNER_C + a, r0)
-        d = rng.choice((0, 2, 3, 4, -2, -3, -4))
-        if d:
-            one += run(CORNER_C + a, r0, CORNER_C + a, r0 + d)
-        return [one, mirror(one)]
-    if kind == "extV":                      # (both walls of one arm run on: a passage into the
-        a = rng.randint(5, 8)               # ... room, perhaps a nook turned into each lobe;
-        d = rng.choice((0, 3, 4))           # ... a divider in the other half)
-        top = run(CORNER_C + 1, r0, CORNER_C + a, r0)
-        if d:
-            top += run(CORNER_C + a, r0 - d, CORNER_C + a, r0)
-        bot = [(x, 2 * CY0 - y) for x, y in top]
-        x = rng.randint(18, 20)
-        n = rng.randint(9, 13)
-        div = run(x, 1, x, n) if rng.random() < 0.5 else run(x, 27 - n + 1, x, 27)
-        parts = [top, [(x, int(y)) for x, y in bot], div]
-        if rng.random() < 0.5:              # (the passage from the east instead)
-            parts = [[(int(2 * CX0 - x), y) for x, y in p] for p in parts]
-        return parts
-    if kind == "U":                         # (a three-sided bay in the middle, open up or down)
-        wd, b = rng.randint(6, 9), rng.randint(4, 6)
-        x0 = int(CX0 - wd / 2 + rng.choice((0, 0.5)))
-        y0 = rng.randint(9, 11)
-        one = run(x0, y0, x0 + wd, y0) + run(x0, y0, x0, y0 + b) + run(x0 + wd, y0, x0 + wd, y0 + b)
-        return [one if rng.random() < 0.5 else [(x, 28 - y) for x, y in one]]
-    if kind == "hook":                      # (down from the top wall, across, down again; its twin up)
-        x, n, a = rng.randint(XL + 1, 13), rng.randint(6, 9), rng.randint(3, 5)
-        one = run(x, 1, x, n) + run(x, n, x + a, n) + run(x + a, n, x + a, n + rng.randint(2, 3))
-        return [one, mirror(one)]
-    # LT: a long right angle (perhaps from the top wall), a free T opposite
-    if attach:
-        x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(3, 5)
-        L = run(x, 1, x, n) + run(x, n, x + a, n)
-    else:
-        a, b = rng.randint(4, 6), rng.randint(5, 8)
-        x, y = rng.randint(XL, 13), rng.randint(5, 9)
-        L = run(x, y, x + a, y) + run(x, y, x, y + b)
-    t, st = rng.randint(2, 3), rng.randint(3, 5)
-    tx, ty = rng.randint(18, XR - t), rng.randint(17, 22)
-    T = run(tx - t, ty, tx + t, ty) + run(tx, ty - st, tx, ty)
-    return [L, T]
+def seg_boxes(e):
+    """the two grid boxes a segment parts (column, row)"""
+    t, a, b = e
+    return ((b, a - 1), (b, a)) if t == "H" else ((a - 1, b), (a, b))
 
 
-def design(w, n, kind):
-    """room n's barriers of the kind given; tried until they're clear of one
-    another (6 cells: they're electrified), of the room's sides (2: only the top or bottom wall
-    may be met), the whole centered, and the room checks"""
-    import random
-    rng = random.Random(n * 7919 + 17)
-    base = template(w, n)
-    for _ in range(6000):
-        g = [list(r.replace("*", " ")) for r in base]
-        parts = barriers(kind, rng)
-        cells = [c for part in parts for c in part]
-        lobe = lambda y: y < CORNER_R or y > ROWS - 1 - CORNER_R
-        arm = lambda y: y in (CORNER_R, ROWS - 1 - CORNER_R)
-        if not all((CORNER_C + 1 <= x <= COLS - 2 - CORNER_C if lobe(y) or arm(y) else XL <= x <= XR)
-                   and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
+def pieces(es):
+    """the barriers: segments joined end to end"""
+    out = []
+    for e in es:
+        joined = [p for p in out if any(seg_ends(e) & seg_ends(f) for f in p)]
+        for p in joined:
+            out.remove(p)
+        out.append(sum(joined, [e]))
+    return out
+
+
+def grid_ok(es):
+    adj = {(c, r): [] for c in range(3) for r in range(3)}
+    for e in SEGS:
+        if e not in es:
+            p, q = seg_boxes(e)
+            adj[p].append(q)
+            adj[q].append(p)
+    seen, st = {(0, 0)}, [(0, 0)]
+    while st:
+        for q in adj[st.pop()]:
+            if q not in seen:
+                seen.add(q)
+                st.append(q)
+    if len(seen) < 9:
+        return False                # (a sealed box)
+    ps = [[c for e in p for c in seg_cells(e)] for p in pieces(es)]
+    return all(min(max(abs(x - u), abs(y - v)) for x, y in ps[i] for u, v in ps[k]) >= 6
+               for i in range(len(ps)) for k in range(i))
+
+
+def flip_x(e):
+    t, a, b = e
+    return (t, a, 2 - b) if t == "H" else (t, 3 - a, b)
+
+
+def flip_y(e):
+    t, a, b = e
+    return (t, 3 - a, b) if t == "H" else (t, a, 2 - b)
+
+
+TURNS = [lambda e: e, flip_x, flip_y, lambda e: flip_x(flip_y(e))]
+
+
+def designs():
+    """every grid design, grouped by shape (its mirror images together):
+    {kind: [[design, its mirror images...], ...]}"""
+    groups = {}
+    for m in range(1, 1 << len(SEGS)):
+        es = frozenset(SEGS[i] for i in range(len(SEGS)) if m >> i & 1)
+        if len(es) > 5 or not grid_ok(es):
             continue
-        across = [(x, y) for x, y in cells if (x - 1, y) in set(cells) or (x + 1, y) in set(cells)]
-        if any(y <= 4 or y >= ROWS - 5 for _, y in across):
-            continue                        # (no crossbar by the top or bottom wall: no box-ins)
-        ok = True
-        for i, part in enumerate(parts):    # (apart from one another)
-            for other in parts[i + 1:]:
-                if min(max(abs(x - u), abs(y - v)) for x, y in part for u, v in other) < 6:
-                    ok = False
-        cs = set(cells)
-        exempt = set()                      # (a run's end meeting a wall head-on: its last
-        for x, y in cells:                  # ... three cells needn't keep the clearance)
-            nb = [(x + ex, y + ey) for ex, ey in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + ex, y + ey) in cs]
-            if len(nb) != 1:
-                continue
-            sx, sy = x - nb[0][0], y - nb[0][1]
-            u, v = x + sx, y + sy
-            if 0 <= u < COLS and 0 <= v < ROWS and g[v][u] in "#R":
-                exempt.update((x - sx * k, y - sy * k) for k in range(3))
-        for x, y in cells:                  # (else clear of the room's walls and rock by two)
-            if (x, y) in exempt:
-                continue
-            if any(0 <= x + dx < COLS and 0 <= y + dy < ROWS and g[y + dy][x + dx] in "#R"
-                   for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
-                ok = False
-        xs, ys = [x for x, _ in cells], [y for _, y in cells]
-        if kind != "extV" and (abs((min(xs) + max(xs)) / 2 - CX0) > 2.5 or abs((min(ys) + max(ys)) / 2 - CY0) > 3):
-            ok = False
-        if not ok:
-            continue
-        for x, y in cells:
+        key = min(tuple(sorted(map(t, es))) for t in TURNS)
+        groups.setdefault(key, set()).add(es)
+    out = {"vert": [], "horiz": [], "two": []}
+    for key, g in sorted(groups.items()):
+        axes = {e[0] for e in key}
+        if len(axes) == 2:
+            out["two"].append(sorted(g, key=sorted))
+        elif len(pieces(key)) == 1 and len({e[1] for e in key}) == 1:
+            out["vert" if axes == {"V"} else "horiz"].append(sorted(g, key=sorted))
+    return out
+
+
+def name(es):
+    return " ".join(f"{t}{GY[a]}:{GX[b]}-{GX[b + 1]}" if t == "H" else f"{t}{GX[a]}:{GY[b]}-{GY[b + 1]}"
+                    for t, a, b in sorted(es))
+
+
+def design(w, n, kind, es, rng):
+    """room n with the barrier segments given and three object spots; its problems"""
+    g = [list(r.replace("*", " ")) for r in template(w, n)]
+    for e in es:
+        for x, y in seg_cells(e):
             g[y][x] = "#"
-        free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2)
-                if all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
-        if len(free) < 3:
-            continue
-        for x, y in rng.sample(free, 3):
-            g[y][x] = "*"
-        lines = ["".join(r).rstrip() for r in g]
-        open(path(n), "w").write(f"; room {n:03d}: open room, area {w.at[n][0]}, exits "
-                                 f"{''.join(sorted(w.exits[n]))}, barriers: {kind}\n" + "\n".join(lines) + "\n")
-        if not check_room(w, n):
-            return kind
-    sys.exit(f"rooms: {n:03d}: no {kind} barriers that pass")
+    free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2)
+            if all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
+    for x, y in rng.sample(free, 3):
+        g[y][x] = "*"
+    lines = ["".join(r).rstrip() for r in g]
+    open(path(n), "w").write(f"; room {n:03d}: open room, area {w.at[n][0]}, exits "
+                             f"{''.join(sorted(w.exits[n]))}, barriers: {kind} {name(es)}\n" + "\n".join(lines) + "\n")
+    return check_room(w, n)
 
 
 def design_all(w):
     """every room: halls, challenges, the lair from their templates; the
-    open rooms' barriers: 9 lone vertical, 4 lone horizontal, the rest
-    two-axis (right angles, T's, both: evenly), spread through the areas"""
+    open rooms' barriers: 9 lone vertical, 4 lone horizontal (spread through
+    the areas), the rest two-axis, every shape used before any is again"""
+    import random
+    rng = random.Random(1983)
     os.makedirs(ROOMS, exist_ok=True)
     opens = [n for n in sorted(w.at) if w.kind(n) in "OS"]
     kinds = {}
     step = len(opens) / 13
     picks = [opens[int(i * step + step / 2)] for i in range(13)]
     for i, n in enumerate(picks):
-        kinds[n] = "vert" if i % 3 != 1 or i >= 12 else "horiz"
-    nv = sum(1 for k in kinds.values() if k == "vert")
-    for n in picks:         # (exactly 9 vertical, 4 horizontal)
-        if nv > 9 and kinds[n] == "vert":
-            kinds[n] = "horiz"; nv -= 1
-    cycle = ["ext", "C", "extV", "LLw", "U", "shelf", "ext", "hook", "stagger", "extV", "C", "LT", "hook"]
-    rest = [n for n in opens if n not in kinds]
-    for i, n in enumerate(rest):
-        kinds[n] = cycle[i % len(cycle)]
+        kinds[n] = "horiz" if i in (1, 4, 7, 10) else "vert"
+    for n in opens:
+        kinds.setdefault(n, "two")
+    D = designs()
+    queue = {k: [] for k in D}
     for n in sorted(w.at):
-        if w.kind(n) in "OS":
-            design(w, n, kinds[n])
-        else:
+        if w.kind(n) not in "OS":
             kind = {"H": "hall", "C": "challenge room", "K": "key challenge room", "F": "the HAZE lair"}[w.kind(n)]
             open(path(n), "w").write(f"; room {n:03d}: {kind}, area {w.at[n][0]}, exits "
                                      f"{''.join(sorted(w.exits[n]))}\n" + "\n".join(template(w, n)) + "\n")
+            continue
+        k = kinds[n]
+        for _ in range(100):
+            if not queue[k]:
+                queue[k] = D[k][:]
+                rng.shuffle(queue[k])
+            es = rng.choice(queue[k].pop())
+            if not design(w, n, k, es, rng):
+                break
+        else:
+            sys.exit(f"rooms: {n:03d}: no {k} design that passes")
     from collections import Counter
-    print(Counter(kinds.values()))
+    print(Counter(kinds.values()), {k: len(v) for k, v in D.items()}, "shapes")
 
 
 def main():

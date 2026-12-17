@@ -1,29 +1,29 @@
-; room 049: open room, area B, exits E, barriers: vert
+; room 049: open room, area B, exits E, barriers: vert V18:9-19
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#  *             #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#       #        #RRRRRRR
-RRRRRRR#       #   *    #RRRRRRR
-########       #        ########
-#              #
-#              #
-#              #
-#              #
-#              #
-#              #
-#              #
-#          *   #
-#              #
-########       #        ########
-RRRRRRR#       #        #RRRRRRR
-RRRRRRR#       #        #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########          #     ########
+#                 #
+#                 #
+#    *            #
+#                 #
+#                 #
+#                 #
+#   *             #
+#                 #
+#                 #
+########          #     ########
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#    *           #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

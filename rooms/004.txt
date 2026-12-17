@@ -1,4 +1,4 @@
-; room 004: open room, area A, exits EW, barriers: C
+; room 004: open room, area A, exits EW, barriers: two H9:13-18 H9:18-24 H19:13-18 V18:19-28
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -8,23 +8,23 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+########     ###################
+
+
+
+
+
+
+     *            *
+
+
 ########     ######     ########
-                  #
-                  #
-                  #  *
-                  #
-                  #
-                  #   *
-                  #
-                  #
-                  #
-########     ######     ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#          *     #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#   *      #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
 RRRRRRR##################RRRRRRR

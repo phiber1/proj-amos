@@ -1,26 +1,26 @@
-; room 034: open room, area B, exits EW, barriers: LT
+; room 034: open room, area B, exits EW, barriers: two H9:13-18 V13:0-9 V18:9-19
 RRRRRRR##################RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-RRRRRRR#    #           #RRRRRRR
-########    #           ########
-            #
-            #####
-
-
-                           *
-
-
-          **      #
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #  *       #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #  *       #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+########     ######     ########
+                  #
+                  #
+                  #   *
+                  #
+                  #
+                  #
+                  #
+                  #
                   #
 ########          #     ########
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#       #######  #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

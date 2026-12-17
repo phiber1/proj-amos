@@ -1,4 +1,4 @@
-; room 011: open room, area A, exits EW, barriers: horiz
+; room 011: open room, area A, exits EW, barriers: horiz H19:18-24
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -6,23 +6,23 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#             *  #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 ########                ########
 
 
-           ##########
-
-
-                    *
 
 
 
-########                ########
+
+
+
+
+########   *      ##############
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#    *           #RRRRRRR
+RRRRRRR#    *   *       #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

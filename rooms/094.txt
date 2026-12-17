@@ -1,28 +1,28 @@
-; room 094: open room, area C, exits EW, barriers: extV
+; room 094: open room, area C, exits EW, barriers: two H19:7-13 H19:13-18 V13:0-9
 RRRRRRR##################RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#            #   #RRRRRRR
-RRRRRRR#        *   #   #RRRRRRR
-#############       #   ########
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+########     #          ########
 
 
 
 
-                    *
+
+                       *
+               *
 
 
-
-
-#############           ########
-RRRRRRR#       *        #RRRRRRR
+###################     ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#  *             #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

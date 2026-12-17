@@ -1,23 +1,23 @@
-; room 038: open room, area B, exits EW, barriers: horiz
+; room 038: open room, area B, exits EW, barriers: horiz H9:13-18
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#             *  #RRRRRRR
+RRRRRRR#  *             #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-########                ########
-
-
-          ############
+########     ######     ########
 
 
 
 
 
-             *
+
+                 *
+
+
 ########                ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

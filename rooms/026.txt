@@ -1,5 +1,24 @@
-; room 026: open room, area A, exits EW, barriers: extV
+; room 026: open room, area A, exits EW, barriers: two H9:13-18 H19:7-13 V13:0-9
 RRRRRRR##################RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #    *     #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+########     ######     ########
+
+
+                       *
+                           *
+
+
+
+
+
+##############          ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -7,24 +26,5 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#      *         #RRRRRRR
-########          ##############
-
-
-
-
-
-
-
-
-           #
-########   #      ##############
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #       *    #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #      *     #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
-RRRRRRR#   #            #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR##################RRRRRRR
