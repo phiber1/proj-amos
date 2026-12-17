@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""check.py: AMOS (build/amos.bin) run headless in the VMC10 for Linux
+emulator (its tests/headless); make check runs it.
+
+  rooms    every room as the game draws it, byte for byte, against
+           tools/world.py's model of it (itself proven against the
+           rooms tool's pictures), and the bar under it
+  walk     Amos walked east out of the start: the room the map says
+  wall     Amos walked into a wall: dead, and back where he came in
+"""
+import os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import maps, world                                  # noqa: E402
+
+VMC10 = os.environ.get('VMC10', os.path.expanduser('~/vmc10-linux'))
+HEADLESS = os.path.join(VMC10, 'build', 'headless')
+ROMS = os.path.join(VMC10, 'roms')
+BUILD = os.path.join(ROOT, 'build')
+LST = open(os.path.join(BUILD, 'amos.lst')).read()
+SYM = {m[1]: int(m[2], 16) for m in re.finditer(r'(\w+) :\s+([0-9A-F]+) \S \|', LST)}
+W = maps.World()
+
+def segments():
+    """the DECB binary's segments, each to a raw file loaded at its address"""
+    b = open(os.path.join(BUILD, 'amos.bin'), 'rb').read()
+    i, out = 0, []
+    while b[i] == 0:
+        n, a = b[i+1]*256 + b[i+2], b[i+3]*256 + b[i+4]
+        f = os.path.join(BUILD, f'seg_{a:04X}.raw')
+        open(f, 'wb').write(b[i+5:i+5+n])
+        out.append(f'load:{f},{a:04X}')
+        i += 5 + n
+    return out
+
+def run(cmds):
+    pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'), 'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'),
+           '8k', 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}']
+    return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
+
+def mems(out): return [bytes.fromhex(h.replace(' ', '')) for h in re.findall(r'mem [0-9A-F]{4}:([0-9A-F ]+)', out)]
+def at(name): return f'{SYM[name]:04X}'
+
+results = []
+def check(name, ok, detail):
+    results.append(ok); print(f'{"ok  " if ok else "FAIL"} {name}: {detail}'); sys.stdout.flush()
+
+def model(n):
+    """the play area's bytes as tools/world.py draws room n"""
+    g, _ = world.build(W, n)
+    p = world.draw(world.cells(g), W.at[n][0])
+    return bytes(sum(row[x*4 + q] << (6 - 2*q) for q in range(4)) for row in p for x in range(32))
+
+PLAY = 29 * 6
+# rooms: each entered (the test hook; Amos in its middle, floor in every
+# room), drawn, its screen read
+cmds = ['frames:60']
+for n in sorted(W.at):
+    cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:50', 'mem:4000,' + str(PLAY * 32),
+             f'mem:{0x4000 + 180*32:04X},96', f'mem:{at("ax")},2']
+out = mems(run(cmds))
+def unfig(scr, ax, ay):
+    """the screen without Amos: his box and its halo (2 pixels) cleared"""
+    b = bytearray(scr)
+    for y in range(max(0, ay - 2), min(PLAY, ay + 14)):
+        for x in range(max(0, ax - 2) // 4, min(127, ax + 9) // 4 + 1):
+            b[y*32 + x] = 0
+    return bytes(b)
+bad = [n for n in sorted(W.at) if unfig(out[3*n], *out[3*n + 2]) != unfig(model(n), *out[3*n + 2])]
+bars = [n for n in sorted(W.at) if not any(out[3*n + 1])]
+check('rooms', not bad and not bars, f'{len(W.at)} rooms drawn as the model' if not bad and not bars
+      else f'differ: {" ".join(f"{n:03d}" for n in bad[:12])}; no bar: {" ".join(f"{n:03d}" for n in bars[:12])}')
+
+# walk: east out of the start (the arm's middle), to the room the map says
+start = W.find('S')
+east = W.exits[start]['E'][0]
+o = mems(run(['mpjoy:0,08', 'frames:200', f'mem:{at("room")},1', f'mem:{at("deaths")},1']))
+check('walk', o[0][0] == east and o[1][0] == 0,
+      f'east from {start:03d}: in room {o[0][0]:03d} (the map: {east:03d}), {o[1][0]} deaths')
+
+# wall: up from the start's way in: into the arm's wall
+o = mems(run(['frames:30', 'mpjoy:0,01', 'frames:40', f'mem:{at("deaths")},1', f'mem:{at("dead")},1',
+              'mpjoy:0,00', 'frames:80', f'mem:{at("ax")},2', f'mem:{at("ex")},2']))
+check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
+      f'{o[0][0]} deaths, dying {o[1][0]}; back at {tuple(o[2])} (came in at {tuple(o[3])})')
+
+print(f'{sum(results)}/{len(results)} checks passed')
+sys.exit(0 if all(results) else 1)

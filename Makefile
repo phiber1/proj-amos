@@ -1,23 +1,76 @@
-# proj-amos: AMOS, a room-by-room action game for the MC-10.
+# proj-amos: AMOS, an adventure in HAZE's lava tubes, for the MC-10 with
+# the 8K internal mod and the MCX32-SD, built on mc10-game-engine (the
+# engine/ git submodule: `git submodule update --init` after cloning).
 #
-#   make check      the world's rules, and random key placements solved
-#   make map        build/world.png: the four areas as a player's map
-#   tools/rooms.py new NNN / png OUT N...: a room's template; rooms drawn
+#   make                 build/amos.bin (RUNM"AMOS" on the MCX32-SD)
+#   make run             run it in the emulator (an SD folder: build/sd)
+#   make check           the world's rules and rooms, and the game run
+#                        headless (needs the VMC10 for Linux emulator)
+#   make map             build/world.png, the four areas' maps
+#   make DEBUG=0         release build: no debug-port writes
 
-MAPS := $(wildcard maps/*.map) maps/links.txt
+ENGINE  ?= engine
+VMC10   ?= $(HOME)/vmc10-linux
+EMU     ?= $(VMC10)/vmc10
+DEBUG   ?= 1
+CPPDEFS ?=
+CC      ?= cc
+CFLAGS  ?= -O2 -Wall -Wextra -std=c11
+NICE    := nice -n 19
 
-check: tools/maps.py tools/rooms.py $(MAPS) $(wildcard rooms/*.txt)
-	nice -n 19 python3 tools/maps.py check 5000
-	nice -n 19 python3 tools/rooms.py check
+LOAD     := 6000
+SEGMENTS := 0400-1FFF 6000-ADFF
+CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
+            -DDEBUG=$(DEBUG)
+ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
+SD       := build/sd
 
-map: build/world.png
-build/world.png: tools/maps.py $(MAPS) | build
-	python3 tools/maps.py png $@
+all: build/amos.bin
 
 build:
 	mkdir -p build
 
+build/p2decb: $(ENGINE)/tools/p2decb.c | build
+	$(CC) $(CFLAGS) -o $@ $<
+build/spritec: $(ENGINE)/tools/spritec.c | build
+	$(CC) $(CFLAGS) -o $@ $<
+build/%_spr.inc: sprites/%.spr build/spritec
+	build/spritec $< > $@
+
+# the world: rooms, segments, the masks a cell is drawn with, rock
+build/world.inc: tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt) | build
+	python3 tools/world.py inc $@
+
+# cpp handles #include/#define, then ASL assembles and p2decb makes the
+# DECB binary, every byte checked to lie in the low or main segment
+# (build/flags-DEBUG: a build with other flags assembles again)
+FLAGS := build/flags-$(DEBUG)
+$(FLAGS): | build
+	rm -f build/flags-*
+	touch $@
+build/amos.s: src/amos.asm build/world.inc build/amos_spr.inc $(ENGSRC) $(FLAGS) | build
+	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
+build/amos.p: build/amos.s
+	cd build && asl -q -L -U amos.s
+build/amos.bin: build/amos.p build/p2decb
+	build/p2decb $< $@ $(LOAD) $(SEGMENTS)
+
+run: build/amos.bin
+	mkdir -p $(SD)
+	cp build/amos.bin $(SD)/AMOS.BIN
+	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"AMOS"\nEXEC\n'
+
+check: build/amos.bin
+	$(NICE) python3 tools/maps.py check
+	$(NICE) python3 tools/rooms.py check
+	$(NICE) python3 tools/world.py check
+	$(NICE) python3 tests/check.py
+
+map:
+	python3 tools/maps.py png build/world.png
+
 clean:
 	rm -rf build
 
-.PHONY: check map clean
+.PHONY: all run check map clean
+.PRECIOUS: build/amos.s build/amos.p

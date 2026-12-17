@@ -1,0 +1,17 @@
+# AMOS's figures (artifact: O orange, B blue, W white, K black; . clear).
+# Amos: 8 x 12, a halo of 2 (fast step moves 2 pixels a frame).
+
+sprite amos artifact halo 2
+..WWWW..
+.WWWWWW.
+..OOOO..
+..OKOK..
+..OOOO..
+...OO...
+.BBBBBB.
+BBBBBBBB
+O.BBBB.O
+..BBBB..
+..B..B..
+.OO..OO.
+end

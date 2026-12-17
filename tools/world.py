@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""world.py: the world as the game reads it (build/world.inc), and the
+proof that the game's way of drawing a room gives the rooms tool's
+picture of it.
+
+    world.py inc OUT        the include: rooms, barrier segments, the
+                            masks a cell is drawn with, rock, wall colors
+    world.py check          every room built the game's way (its cells
+                            from its template, exits and barrier mask;
+                            drawn from the cells' codes) matches
+                            rooms/NNN.txt drawn by rooms.py, pixel for pixel
+
+A room, 16 bytes (ROOM_SIZE):
+
+    0-3   the rooms its N, E, S, W exits lead to ($FF: no exit)
+    4     the side each exit enters by, two bits each (N in bits 7-6,
+          then E, S, W): 0 N, 1 E, 2 S, 3 W (the links needn't be
+          Euclidean: a west exit may enter a room from its west)
+    5     bits 0-1 the area (0-3, A-D); bit 2 a hall (a tube; else the
+          plus); bits 3-5 the kind (0 open, 1 start, 2 lair, 3 challenge,
+          4 key challenge, 5 hall)
+    6-7   the barrier segments (bit i: SEG i; 12 of them)
+    8     the exits a keyhole's gate shuts (bit 3 N, 2 E, 1 S, 0 W)
+    9-14  three object spots: cell column, cell row
+    15    (spare)
+
+A cell's code (the game builds a room's 32 x 29 cells): 0 floor, $FF
+rock, else a wall: its rock neighbors in the high nibble, its wall
+neighbors in the low one (bit 3 left, 2 right, 1 up, 0 down; the screen's
+edge counts as rock).  Its 6 lines are drawn from two tables: RMASK
+(the rock half-cells, by the high nibble) and WMASK (the wall's middle
+and its arms, by the low): each a 4-pixel byte a line, 2 bits a pixel,
+line by line (a line's 16 masks, then the next line's).
+
+The game makes a room's cells as build() does: all rock; the floor's
+boxes (floor_boxes: from the exits, a hall's tube or the plus); every
+rock cell touching the floor (diagonals too) a wall; the barrier
+segments walls.
+
+Public domain (Unlicense)."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import maps                                         # noqa: E402
+import rooms                                        # noqa: E402
+
+COLS, ROWS, CX, CY = rooms.COLS, rooms.ROWS, rooms.CX, rooms.CY
+SIDES = "NESW"
+KINDS = "OSFCKH"
+TILE_W, TILE_H = 8, 12          # rock: a tile of bytes repeated (8 across, 12 lines)
+
+
+def pix(p0, p1):
+    """a 4-pixel byte's mask: pixels p0 .. p1-1 on"""
+    m = 0
+    for p in range(p0, p1):
+        m |= 3 << (6 - 2 * p)
+    return m
+
+
+def wmask(lrud):
+    """the wall's middle and arms: 6 line masks"""
+    l, r, u, d = (lrud >> 3) & 1, (lrud >> 2) & 1, (lrud >> 1) & 1, lrud & 1
+    out = []
+    for y in range(6):
+        m = 0
+        if 2 <= y < 5:
+            m |= pix(0 if l else 1, 4 if r else 3)
+        if (0 if u else 2) <= y < (6 if d else 5):
+            m |= pix(1, 3)
+        out.append(m)
+    return out
+
+
+def rmask(lrud):
+    """the rock half-cells round a wall: 6 line masks"""
+    l, r, u, d = (lrud >> 3) & 1, (lrud >> 2) & 1, (lrud >> 1) & 1, lrud & 1
+    out = []
+    for y in range(6):
+        m = 0
+        if l: m |= pix(0, 2)
+        if r: m |= pix(2, 4)
+        if u and y < 3: m |= pix(0, 4)
+        if d and y >= 3: m |= pix(0, 4)
+        out.append(m)
+    return out
+
+
+def segs():
+    """the barrier segments: their cells' ends (x0, y0, x1, y1)"""
+    out = []
+    for t, a, b in rooms.SEGS:
+        if t == "H":
+            out.append((rooms.GX[b], rooms.GY[a], rooms.GX[b + 1], rooms.GY[a]))
+        else:
+            out.append((rooms.GX[a], rooms.GY[b], rooms.GX[a], rooms.GY[b + 1]))
+    return out
+
+
+def cells(g):
+    """a room's cell codes from its characters"""
+    at = lambda x, y: g[y][x] if 0 <= x < COLS and 0 <= y < ROWS else None
+    out = []
+    for y in range(ROWS):
+        row = []
+        for x in range(COLS):
+            ch = g[y][x]
+            if ch == "R":
+                row.append(0xFF)
+            elif ch == "#":
+                nb = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                rock = sum(8 >> i for i, (u, v) in enumerate(nb) if at(u, v) in ("R", None))
+                wall = sum(8 >> i for i, (u, v) in enumerate(nb) if at(u, v) == "#")
+                row.append(rock << 4 | wall)
+            else:
+                row.append(0)
+        out.append(row)
+    return out
+
+
+def floor_boxes(hall, sides):
+    """the floor as the game makes it: boxes (x0, y0, x1, y1), every cell
+    outside them that touches one (diagonals too) a wall, the rest rock"""
+    t, b = rooms.TUBE_R[0] + 1, rooms.TUBE_R[1] - 1                 # rows 10-18
+    if hall:
+        l, r = rooms.TUBE_C[0] + 1, rooms.TUBE_C[1] - 1             # columns 13-19
+        out = [(l, t, r, b)]
+        if "W" in sides: out.append((0, t, r, b))
+        if "E" in sides: out.append((l, t, COLS - 1, b))
+        if "N" in sides: out.append((l, 0, r, b))
+        if "S" in sides: out.append((l, t, r, ROWS - 1))
+        return out
+    l, r = rooms.CORNER_C + 1, COLS - 2 - rooms.CORNER_C            # columns 8-23
+    return [(l, 0 if "N" in sides else 1, r, ROWS - 1 if "S" in sides else ROWS - 2),
+            (0 if "W" in sides else 1, t, COLS - 1 if "E" in sides else COLS - 2, b)]
+
+
+def build(w, n):
+    """room n's characters the game's way: rock, its floor's boxes from
+    its exits, walls round the floor, its barrier segments drawn in"""
+    g = [["R"] * COLS for _ in range(ROWS)]
+    for x0, y0, x1, y1 in floor_boxes(w.kind(n) == "H", set(w.exits[n])):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                g[y][x] = " "
+    for y in range(ROWS):
+        for x in range(COLS):
+            if g[y][x] == "R" and any(0 <= y + dy < ROWS and 0 <= x + dx < COLS and g[y + dy][x + dx] == " "
+                                      for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                g[y][x] = "#"
+    head = open(rooms.path(n)).readline()
+    _, es = rooms.parse(n) if "barriers:" in head else (None, frozenset())
+    for e in es or ():
+        for x, y in rooms.seg_cells(e):
+            g[y][x] = "#"
+    return ["".join(r) for r in g], es or frozenset()
+
+
+def rock_tile(area):
+    rock, _ = rooms.STYLE[area]
+    out = []
+    for y in range(TILE_H):
+        for bx in range(TILE_W):
+            b = 0
+            for p in range(4):
+                b |= rock(bx * 4 + p, y) << (6 - 2 * p)
+            out.append(b)
+    return out
+
+
+def wall_bytes(area):
+    """the walls' color: a byte for lines whose (y // 2) is even, odd"""
+    _, wall = rooms.STYLE[area]
+    out = []
+    for y in (0, 2):
+        b = 0
+        for p in range(4):
+            b |= wall(p, y) << (6 - 2 * p)
+        out.append(b)
+    return out
+
+
+def draw(codes, area):
+    """the play area as the game draws it: 2-bit pixels, PLAY lines"""
+    tile, wc = rock_tile(area), wall_bytes(area)
+    W, R = [wmask(i) for i in range(16)], [rmask(i) for i in range(16)]
+    p = []
+    for line in range(ROWS * CY):
+        cy, l = divmod(line, CY)
+        row = []
+        for cx in range(COLS):
+            c = codes[cy][cx]
+            rk = tile[(line % TILE_H) * TILE_W + cx % TILE_W]
+            if c == 0:
+                b = 0
+            elif c == 0xFF:
+                b = rk
+            else:
+                wm, rm = W[c & 15][l], R[c >> 4][l]
+                b = (rk & rm & ~wm) | (wc[(line // 2) & 1] & wm)
+            for q in range(4):
+                row.append((b >> (6 - 2 * q)) & 3)
+        p.append(row)
+    return p
+
+
+def record(w, n):
+    ex = w.exits[n]
+    dest, entry, lock = [], 0, 0
+    for i, s in enumerate(SIDES):
+        if s in ex:
+            m, key = ex[s]
+            back = [t for t, (u, k) in w.exits[m].items() if u == n and k == key]
+            if len(back) != 1:
+                sys.exit(f"world: room {n:03d}'s {s} exit: {len(back)} ways back")
+            dest.append(m)
+            entry |= SIDES.index(back[0]) << (6 - 2 * i)
+            if key and maps.keyhole_room(w, key) == n:
+                lock |= 8 >> i
+        else:
+            dest.append(0xFF)
+    g, es = build(w, n)
+    mask = sum(1 << rooms.SEGS.index(e) for e in es)
+    k = w.kind(n)
+    flags = "ABCD".index(w.at[n][0]) | (4 if k == "H" else 0) | KINDS.index(k) << 3
+    spots = [(x, y) for y, r in enumerate(rooms.read(n)) for x, c in enumerate(r) if c in "*?"]
+    spots.sort(key=lambda s: (rooms.read(n)[s[1]][s[0]] != "?", s[1], s[0]))   # (a fixed one first)
+    spots = (spots + [(0, 0)] * 3)[:3]
+    return dest + [entry, flags, mask >> 8, mask & 255, lock] + [v for s in spots for v in s] + [0]
+
+
+def inc(w, out):
+    L = ["; world.inc: made by tools/world.py from maps/ and rooms/ (don't edit)",
+         f"NROOMS          equ     {len(w.at)}",
+         "ROOM_SIZE       equ     16",
+         f"TILE_W          equ     {TILE_W}",
+         f"TILE_H          equ     {TILE_H}",
+         f"START_ROOM      equ     {w.find('S')}",
+         ""]
+    def fcb(label, vals, per=16):
+        L.append(f"{label}:")
+        for i in range(0, len(vals), per):
+            L.append("                fcb     " + ",".join(f"${v:02X}" for v in vals[i:i + per]))
+    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)])
+    fcb("seg_tab", [v for s in segs() for v in s])
+    fcb("wmask", [wmask(i)[l] for l in range(6) for i in range(16)])     # (a line's 16, then the next)
+    fcb("rmask", [rmask(i)[l] for l in range(6) for i in range(16)])
+    fcb("wall_col", [v for a in "ABCD" for v in wall_bytes(a)], 8)
+    for a in "ABCD":
+        fcb(f"rock_{a.lower()}", rock_tile(a), TILE_W)
+    L.append("rock_tab:       fdb     rock_a,rock_b,rock_c,rock_d")
+    open(out, "w").write("\n".join(L) + "\n")
+
+
+def check(w):
+    bad = 0
+    for n in sorted(w.at):
+        g, _ = build(w, n)
+        want = [r.replace("*", " ").replace("?", " ") for r in rooms.read(n)]
+        if g != want:
+            print(f"FAIL {n:03d}: the game's cells differ from rooms/{n:03d}.txt")
+            bad += 1
+            continue
+        area = w.at[n][0]
+        got = draw(cells(g), area)
+        ref, _ = rooms.raster(want, area, rock=lambda x, y, a=area: rock_tile(a)[
+            (y % TILE_H) * TILE_W + (x // 4) % TILE_W] >> (6 - 2 * (x % 4)) & 3)
+        if got != ref:
+            print(f"FAIL {n:03d}: the game's drawing differs from rooms.py's")
+            bad += 1
+    print(f"world: {len(w.at)} rooms built and drawn the game's way; {bad} differ")
+    sys.exit(1 if bad else 0)
+
+
+def main():
+    w = maps.World()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if cmd == "inc":
+        inc(w, sys.argv[2])
+    else:
+        check(w)
+
+
+if __name__ == "__main__":
+    main()

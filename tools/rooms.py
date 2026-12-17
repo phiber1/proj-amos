@@ -166,9 +166,10 @@ def template(w, n):
 
 
 # ---------------------------------------------------------------- drawing
-def raster(g, area):
-    """the play area's pixels (128 by PLAY): floor 0, a wall's or rock's color"""
-    rock, wall = STYLE[area]
+def raster(g, area, rock=None):
+    """the play area's pixels (128 by PLAY): floor 0, a wall's or rock's color
+    (rock: the rock's pixels, else the area's grain)"""
+    rock, wall = rock or STYLE[area][0], STYLE[area][1]
     p = [[K] * 128 for _ in range(PLAY)]
     solid = [[False] * 128 for _ in range(PLAY)]    # (a wall's own pixels: deadly)
     at = lambda x, y: g[y][x] if 0 <= x < COLS and 0 <= y < ROWS else None
