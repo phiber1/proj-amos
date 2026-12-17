@@ -386,7 +386,7 @@ def barriers(kind, rng):
 
 def design(w, n, kind):
     """room n's barriers of the kind given; tried until they're clear of one
-    another (4 cells), of the room's sides (2: only the top or bottom wall
+    another (6 cells: they're electrified), of the room's sides (2: only the top or bottom wall
     may be met), the whole centered, and the room checks"""
     import random
     rng = random.Random(n * 7919 + 17)
@@ -403,7 +403,7 @@ def design(w, n, kind):
         ok = True
         for i, part in enumerate(parts):    # (apart from one another)
             for other in parts[i + 1:]:
-                if min(max(abs(x - u), abs(y - v)) for x, y in part for u, v in other) < 4:
+                if min(max(abs(x - u), abs(y - v)) for x, y in part for u, v in other) < 6:
                     ok = False
         for x, y in cells:                  # (clear of the room's own walls and rock)
             for dx in (-2, -1, 0, 1, 2):
