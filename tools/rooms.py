@@ -4,6 +4,8 @@ screen, checked against the map.
 
     rooms.py new NNN        write rooms/NNN.txt: the room's template (an
                             open room's plus, a hall's tube), from the map
+    rooms.py design [--fresh]  every room drawn: open rooms' barriers (a room
+                            whose design still passes is kept, unless --fresh)
     rooms.py check          every room file: its exits the map's, Amos able
                             to get from each exit to each other, an open
                             room's object spots
@@ -378,6 +380,10 @@ def grid_ok(es):
                 st.append(q)
     if len(seen) < 9:
         return False                # (a sealed box)
+    for r in range(3):              # (a middle-column box walled both sides and at one
+        if (("V", 1, r) in es and ("V", 2, r) in es        # ... end: a narrow upright dead
+                and (r == 0 or ("H", r, 1) in es or r == 2 or ("H", r + 1, 1) in es)):
+            return False            # ... end, too tight to turn in at fast step)
     ps = [[c for e in p for c in seg_cells(e)] for p in pieces(es)]
     return all(min(max(abs(x - u), abs(y - v)) for x, y in ps[i] for u, v in ps[k]) >= 6
                for i in range(len(ps)) for k in range(i))
@@ -444,12 +450,31 @@ def design(w, n, kind, es, rng):
     return check_room(w, n)
 
 
-def design_all(w):
+def parse(n):
+    """an open room's barrier kind and segments, from its file's first line"""
+    try:
+        head = open(path(n)).readline()
+    except OSError:
+        return None, None
+    if "barriers:" not in head:
+        return None, None
+    kind, *names = head.split("barriers:")[1].split()
+    es = set()
+    for nm in names:
+        t, rest = nm[0], nm[1:]
+        at, span = rest.split(":")
+        lo = int(span.split("-")[0])
+        es.add((t, GY.index(int(at)), GX.index(lo)) if t == "H" else (t, GX.index(int(at)), GY.index(lo)))
+    return kind, frozenset(es)
+
+
+def design_all(w, fresh=False):
     """every room: halls, challenges, the lair from their templates; the
     open rooms' barriers: 9 lone upright, 4 lone level (spread through
-    the areas), the rest two-axis, every shape used before any is again"""
+    the areas), the rest two-axis.  A room whose design still passes the
+    rules keeps it (unless fresh); the others get the shape least used,
+    so a rule change redraws only the rooms it rules out"""
     import random
-    rng = random.Random(1983)
     os.makedirs(ROOMS, exist_ok=True)
     opens = [n for n in sorted(w.at) if w.kind(n) in "OS"]
     kinds = {}
@@ -460,25 +485,39 @@ def design_all(w):
     for n in opens:
         kinds.setdefault(n, "two")
     D = designs()
-    queue = {k: [] for k in D}
+    shape = {es: (k, i) for k in D for i, g in enumerate(D[k]) for es in g}
+    keep = {}
+    for n in opens:
+        k, es = parse(n)
+        if not fresh and k == kinds[n] and shape.get(es, (None,))[0] == k:
+            keep[n] = es
+    used = {k: [0] * len(D[k]) for k in D}
+    for n, es in keep.items():
+        k, i = shape[es]
+        used[k][i] += 1
+    redrawn = []
     for n in sorted(w.at):
         if w.kind(n) not in "OS":
             kind = {"H": "hall", "C": "challenge room", "K": "key challenge room", "F": "the HAZE lair"}[w.kind(n)]
             open(path(n), "w").write(f"; room {n:03d}: {kind}, area {w.at[n][0]}, exits "
                                      f"{''.join(sorted(w.exits[n]))}\n" + "\n".join(template(w, n)) + "\n")
             continue
+        if n in keep:
+            continue
         k = kinds[n]
-        for _ in range(100):
-            if not queue[k]:
-                queue[k] = D[k][:]
-                rng.shuffle(queue[k])
-            es = rng.choice(queue[k].pop())
+        rng = random.Random(n * 7919 + 17)
+        order = sorted(range(len(D[k])), key=lambda i: (used[k][i], rng.random()))
+        for i in order:
+            es = rng.choice(D[k][i])
             if not design(w, n, k, es, rng):
+                used[k][i] += 1
+                redrawn.append(n)
                 break
         else:
             sys.exit(f"rooms: {n:03d}: no {k} design that passes")
     from collections import Counter
-    print(Counter(kinds.values()), {k: len(v) for k, v in D.items()}, "shapes")
+    print(Counter(kinds.values()), {k: len(v) for k, v in D.items()}, "shapes;",
+          f"redrawn: {' '.join(f'{n:03d}' for n in redrawn) or 'none'}")
 
 
 def main():
@@ -495,7 +534,7 @@ def main():
                                  + "\n".join(template(w, n)) + "\n")
         print(path(n))
     elif cmd == "design":
-        design_all(w)
+        design_all(w, "--fresh" in sys.argv)
     elif cmd == "check":
         have = sorted(int(f[:3]) for f in os.listdir(ROOMS) if f.endswith(".txt"))
         errs = []

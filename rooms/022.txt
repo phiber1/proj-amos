@@ -1,30 +1,30 @@
-; room 022: open room, area A, exits EW, barriers: two H9:18-24 H19:13-18 V13:9-19 V18:9-19
+; room 022: open room, area A, exits EW, barriers: two H9:13-18 H9:18-24 H19:13-18 V13:19-28
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#         *      #RRRRRRR
+RRRRRRR#        *       #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-########     #    ##############
-             #    #
-             #    #
-             #    #
-             #    #       *
-             #    #
-             #    #
-             #    #         *
-             #    #
-             #    #
+########     ###################
+
+
+
+                     *
+
+
+
+
+
 ########     ######     ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #    *     #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
 RRRRRRR##################RRRRRRR
