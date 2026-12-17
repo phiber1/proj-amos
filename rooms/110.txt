@@ -1,19 +1,19 @@
-; room 110: open room, area D, exits EW, barriers: vert V18:19-28
+; room 110: open room, area D, exits EW, barriers: vert V18:0-9 V18:19-28
 RRRRRRR##################RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#            *   #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########                ########
-
-               *
-           *
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #  *  #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+########          #     ########
 
 
+
+
+             *
 
 
 
@@ -21,7 +21,7 @@ RRRRRRR#                #RRRRRRR
 ########          #     ########
 RRRRRRR#          #     #RRRRRRR
 RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
+RRRRRRR#  *       #     #RRRRRRR
 RRRRRRR#          #     #RRRRRRR
 RRRRRRR#          #     #RRRRRRR
 RRRRRRR#          #     #RRRRRRR

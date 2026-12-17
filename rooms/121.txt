@@ -1,23 +1,23 @@
-; room 121: open room, area D, exits EW, barriers: vert V13:9-19 V13:19-28
+; room 121: open room, area D, exits EW, barriers: vert V13:19-28 V18:0-9
 RRRRRRR##################RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########     #          ########
-             #
-             #  *
-             #
-  *          #           *
-             #
-             #
-             #
-             #
-             #
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+########          #     ########
+
+
+   *           *             *
+
+
+
+
+
+
 ########     #          ########
 RRRRRRR#     #          #RRRRRRR
 RRRRRRR#     #          #RRRRRRR

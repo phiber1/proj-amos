@@ -1,29 +1,29 @@
-; room 082: open room, area C, exits EW, barriers: two H19:18-24 V18:9-19
+; room 082: open room, area C, exits EW, barriers: two H9:7-13 V13:9-19
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#         *      #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+##############          ########
+             #
+             #
+             #
+             #
+             #
+             #
+             #
+             #
+             #
+########     #          ########
 RRRRRRR#  *             #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#     *          #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########          #     ########
-                  #
-                  #
-                  #
-                  #        *
-                  #
-                  #
-                  #
-                  #
-                  #
-########          ##############
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#           *    #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

@@ -1,30 +1,30 @@
-; room 078: open room, area C, exits EW, barriers: two H19:7-13 H19:13-18 V18:0-9
+; room 078: open room, area C, exits EW, barriers: two H9:13-18 H9:18-24 V13:19-28
 RRRRRRR##################RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-########     *    #     ########
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########     ###################
 
 
 
-               *
-
-                  *
 
 
 
-###################     ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+                             *
+
+                 *
+########     #          ########
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #      *   #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
 RRRRRRR##################RRRRRRR

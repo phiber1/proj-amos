@@ -324,7 +324,7 @@ def check_room(w, n):
 # to a 3x3 grid over the plus's upright part (its walls' columns 7 and 24,
 # rows 0 and 28): lines at columns 13 and 18, rows 9 and 19 (the arms' walls).
 # A barrier is made of whole grid segments (5 to 10 cells: none shorter than
-# a segment).  9 rooms get a lone vertical, 4 a lone horizontal, the rest
+# a segment).  9 rooms get upright bars (two or more), 4 level bars, the rest
 # two-axis designs; every grid box stays reachable (sub-rooms, no sealed ones),
 # separate barriers 6 cells apart (they're electrified), at most 5 segments
 GX, GY = (7, 13, 18, 24), (0, 9, 19, 28)
@@ -410,7 +410,7 @@ def designs():
         axes = {e[0] for e in key}
         if len(axes) == 2:
             out["two"].append(sorted(g, key=sorted))
-        elif len(pieces(key)) == 1 and len({e[1] for e in key}) == 1:
+        elif len(pieces(key)) >= 2 and all(len({e[1] for e in p}) == 1 for p in pieces(key)):
             out["vert" if axes == {"V"} else "horiz"].append(sorted(g, key=sorted))
     return out
 
@@ -438,7 +438,7 @@ def design(w, n, kind, es, rng):
 
 def design_all(w):
     """every room: halls, challenges, the lair from their templates; the
-    open rooms' barriers: 9 lone vertical, 4 lone horizontal (spread through
+    open rooms' barriers: 9 upright bars, 4 level bars (two or more; spread through
     the areas), the rest two-axis, every shape used before any is again"""
     import random
     rng = random.Random(1983)
