@@ -18,6 +18,8 @@ lines: a character 4 pixels by 6 lines):
         beside it, right angles only)
     R   rock (the area's grain)
     *   floor where an object may be put
+    ?   (one of those) where the room's object is always a question mark,
+        never an extra life (room 000: see FIXED)
         (a space) floor
 
 The status sits on the rock in the corners (score, lives, keys) and in a
@@ -74,7 +76,7 @@ def read(n):
         if len(l) > COLS:
             sys.exit(f"rooms: {n:03d}: line {i + 1}: {len(l)} characters, more than {COLS}")
         l = l.ljust(COLS)
-        bad = set(l) - set("#R* ")
+        bad = set(l) - set("#R*? ")
         if bad:
             sys.exit(f"rooms: {n:03d}: line {i + 1}: {''.join(sorted(bad))}")
         g.append(l)
@@ -256,6 +258,10 @@ def to_bytes(p):
 
 
 # ---------------------------------------------------------------- checks
+FIXED = {0: "?"}            # rooms whose object is set: the start's is always a
+                            # ... question mark, never an extra life (Mark)
+
+
 def edge_open(solid, side):
     """the floor's pixels along a screen edge (an exit there)"""
     if side == "N": return [x for x in range(128) if not solid[0][x]]
@@ -311,7 +317,10 @@ def check_room(w, n):
             for s in ss[1:]:
                 if not any(p in seen for p in starts(s)):
                     errs.append(f"{n:03d}: Amos can't get from its {ss[0]} exit to its {s} exit")
-            spots = [(cx, cy) for cy in range(ROWS) for cx in range(COLS) if g[cy][cx] == "*"]
+            spots = [(cx, cy) for cy in range(ROWS) for cx in range(COLS) if g[cy][cx] in "*?"]
+            fixed = sum(r.count("?") for r in g)
+            if fixed != (1 if n in FIXED else 0):
+                errs.append(f"{n:03d}: {fixed} fixed question-mark spots (?), {1 if n in FIXED else 0} wanted")
             if w.kind(n) in "OSFCK" and not spots:
                 errs.append(f"{n:03d}: no object spot (*)")
             for cx, cy in spots:
@@ -442,8 +451,8 @@ def design(w, n, kind, es, rng):
             g[y][x] = "#"
     free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2)
             if all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
-    for x, y in rng.sample(free, 3):
-        g[y][x] = "*"
+    for i, (x, y) in enumerate(rng.sample(free, 3)):
+        g[y][x] = "?" if i == 0 and n in FIXED else "*"
     lines = ["".join(r).rstrip() for r in g]
     open(path(n), "w").write(f"; room {n:03d}: open room, area {w.at[n][0]}, exits "
                              f"{''.join(sorted(w.exits[n]))}, barriers: {kind} {name(es)}\n" + "\n".join(lines) + "\n")
