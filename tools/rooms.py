@@ -323,76 +323,97 @@ def check_room(w, n):
 # a room's barriers (open rooms only: halls, challenges and the lair none):
 # lone vertical (9 rooms), lone horizontal (4), the rest two-axis: right
 # angles and T's, evenly, some touching the room's top or bottom wall
-def shape(kind, rng, g):
-    """one barrier: a list of wall cells"""
-    cells = []
-    def run(x0, y0, x1, y1):
-        for y in range(min(y0, y1), max(y0, y1) + 1):
-            for x in range(min(x0, x1), max(x0, x1) + 1):
-                cells.append((x, y))
+CX0, CY0 = 15.5, 14         # the room's middle (cells)
+
+
+def run(x0, y0, x1, y1):
+    return [(x, y) for y in range(min(y0, y1), max(y0, y1) + 1) for x in range(min(x0, x1), max(x0, x1) + 1)]
+
+
+def mirror(cells):
+    """point-symmetric through the room's middle"""
+    return [(int(2 * CX0 - x), int(2 * CY0 - y)) for x, y in cells]
+
+
+def barriers(kind, rng):
+    """a room's barriers (each a list of cells), centered, balanced: a lone
+    upright or bar; two right angles, two T's or one of each, set point-
+    symmetric about the middle; some joined to the top or bottom wall"""
+    attach = rng.random() < 0.35
     if kind == "vert":
-        x = rng.randint(11, 20); y0 = rng.randint(6, 12); run(x, y0, x, y0 + rng.randint(6, 11))
-    elif kind == "horiz":
-        y = rng.randint(11, 17); x0 = rng.randint(4, 14); run(x0, y, x0 + rng.randint(8, 14), y)
-    elif kind == "L":
-        cx, cy = rng.randint(6, 25), rng.randint(5, 23)
-        a, b = rng.randint(4, 8), rng.randint(4, 7)
-        sx, sy = rng.choice((1, -1)), rng.choice((1, -1))
-        if rng.random() < 0.3:              # (its upright touching the top or bottom wall)
-            if g[0][cx] == "#" and cx not in range(TUBE_C[0], TUBE_C[1] + 1):
-                cy, sy = rng.randint(4, 8), -1
-                b = cy - 1
-            elif g[ROWS - 1][cx] == "#" and cx not in range(TUBE_C[0], TUBE_C[1] + 1):
-                cy, sy = rng.randint(20, 24), 1
-                b = ROWS - 2 - cy
-        run(cx, cy, cx + sx * a, cy); run(cx, cy, cx, cy + sy * b)
-    else:                                   # a T: its bar, its stem from the middle
-        if rng.random() < 0.5:
-            cx, cy, a = rng.randint(9, 22), rng.randint(6, 22), rng.randint(3, 5)
-            sy = rng.choice((1, -1)); b = rng.randint(3, 6)
-            run(cx - a, cy, cx + a, cy); run(cx, cy, cx, cy + sy * b)
-        else:
-            cx, cy, a = rng.randint(6, 25), rng.randint(11, 17), rng.randint(3, 4)
-            sx = rng.choice((1, -1)); b = rng.randint(4, 7)
-            run(cx, cy - a, cx, cy + a); run(cx, cy, cx + sx * b, cy)
-    return cells
+        x = rng.choice((15, 16))
+        if attach:                          # (from the top or bottom wall: a divider)
+            n = rng.randint(9, 13)
+            return [run(x, 1, x, n)] if rng.random() < 0.5 else [run(x, 27 - n + 1, x, 27)]
+        h = rng.randint(4, 6)
+        return [run(x, 14 - h, x, 14 + h)]
+    if kind == "horiz":
+        y, a = rng.choice((13, 14, 15)), rng.randint(4, 7)
+        return [run(16 - a, y, 15 + a, y)]
+    if kind == "L":
+        a, b = rng.randint(3, 5), rng.randint(3, 5)
+        dx, dy = rng.randint(3, 6), rng.randint(3, 6)
+        cx, cy = int(CX0 - dx), int(CY0 - dy)          # (up-left of the middle; its twin down-right)
+        one = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
+        return [one, mirror(one)]
+    if kind == "T":
+        if attach:                          # (one hanging from the top wall, its twin rising from the bottom)
+            x, stem, a = rng.randint(11, 13), rng.randint(4, 7), rng.randint(2, 3)
+            one = run(x, 1, x, stem) + run(x - a, stem, x + a, stem)
+            return [one, mirror(one)]
+        a, b = rng.randint(2, 3), rng.randint(2, 4)
+        dx = rng.randint(4, 6)
+        cx, cy = int(CX0 - dx), int(CY0) - rng.randint(1, 3)
+        one = run(cx - a, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
+        return [one, mirror(one)]
+    # LT: a right angle to one side, a T to the other
+    a, b = rng.randint(3, 4), rng.randint(3, 4)
+    dx = rng.randint(4, 6)
+    cx, cy = int(CX0 - dx), int(CY0) - rng.randint(2, 4)
+    L = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
+    if attach:
+        x, stem, t = int(2 * CX0 - cx) , rng.randint(5, 8), 2
+        T = run(x, 27 - stem, x, 27) + run(x - t, 27 - stem, x + t, 27 - stem)
+    else:
+        x, y, t = int(2 * CX0 - cx), int(2 * CY0 - cy), 2
+        T = run(x - t, y, x + t, y) + run(x, y - 3, x, y)
+    return [L, T]
 
 
 def design(w, n, kind):
-    """room n's barriers of the kind given; tried until the room checks"""
+    """room n's barriers of the kind given; tried until they're clear of one
+    another (4 cells), of the room's sides (2: only the top or bottom wall
+    may be met), the whole centered, and the room checks"""
     import random
     rng = random.Random(n * 7919 + 17)
     base = template(w, n)
-    for _ in range(4000):
-        g = [list(r) for r in base]
-        for y in range(ROWS):
-            for x in range(COLS):
-                if g[y][x] == "*":
-                    g[y][x] = " "
-        parts = {"vert": ["vert"], "horiz": ["horiz"], "L": ["L", "L"], "T": ["T", "T"], "LT": ["L", "T"]}[kind]
+    for _ in range(6000):
+        g = [list(r.replace("*", " ")) for r in base]
+        parts = barriers(kind, rng)
+        cells = [c for part in parts for c in part]
+        if not all(0 < x < COLS - 1 and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
+            continue
         ok = True
-        for part in parts:
-            cells = shape(part, rng, g)
-            mine = set(cells)
-            for x, y in cells:
-                if not (0 < x < COLS - 1 and 0 < y < ROWS - 1) or g[y][x] == "R":
+        for i, part in enumerate(parts):    # (apart from one another)
+            for other in parts[i + 1:]:
+                if min(max(abs(x - u), abs(y - v)) for x, y in part for u, v in other) < 4:
                     ok = False
-                    break
-                # clear of every other wall by a cell (no doubled lines, no
-                # clumps); only an upright's end may meet the top or bottom wall
-                near = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
-                        if (x + dx, y + dy) not in mine and 0 <= x + dx < COLS and 0 <= y + dy < ROWS
-                        and g[y + dy][x + dx] in "#R"]
-                if near and not (y in (1, ROWS - 2) and all(ny in (0, ROWS - 1) and nx == x for nx, ny in near)):
-                    ok = False
-                    break
-            if not ok:
-                break
-            for x, y in cells:
-                g[y][x] = "#"
+        for x, y in cells:                  # (clear of the room's own walls and rock)
+            for dx in (-2, -1, 0, 1, 2):
+                for dy in (-2, -1, 0, 1, 2):
+                    u, v = x + dx, y + dy
+                    if 0 <= u < COLS and 0 <= v < ROWS and g[v][u] in "#R":
+                        top_bottom = v in (0, ROWS - 1) and dx == 0 and y in (1, ROWS - 2)
+                        if not top_bottom and not (v in (0, ROWS - 1) and y in (1, 2, ROWS - 2, ROWS - 3) and abs(dx) <= 2 and any(
+                                (x, yy) in set(cells) for yy in (1, ROWS - 2))):
+                            ok = False
+        xs, ys = [x for x, _ in cells], [y for _, y in cells]
+        if abs((min(xs) + max(xs)) / 2 - CX0) > 2.5 or abs((min(ys) + max(ys)) / 2 - CY0) > 3:
+            ok = False
         if not ok:
             continue
-        # object spots: floor two cells clear of any wall all round
+        for x, y in cells:
+            g[y][x] = "#"
         free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2)
                 if all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
         if len(free) < 3:
