@@ -1,28 +1,28 @@
-; room 022: open room, area A, exits EW, barriers: T
+; room 022: open room, area A, exits EW, barriers: shelf
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR##########       #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#  #######       #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-########     #          ########
-             #
-
-
-        *
-                             *
-
-      *
-
-                  #
-########          #     ########
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#       #######  #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########                ########
+              *
+
+
+   *
+
+
+
+
+                     *
+########                ########
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#       ##########RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

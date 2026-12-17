@@ -1,21 +1,21 @@
-; room 066: open room, area C, exits EW, barriers: T
+; room 066: open room, area C, exits EW, barriers: LT
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#        *       #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#  #######       #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-########     #          ########
-             #   *
-             #
+RRRRRRR#            *   #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#    ######      #RRRRRRR
+########    #           ########
+            #
+            #
+       *    #
+            #
+            #
 
-                *
-
-
-
+                  #
                   #
                   #
 ########          #     ########
@@ -24,7 +24,7 @@ RRRRRRR#       #######  #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#             *  #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR##################RRRRRRR

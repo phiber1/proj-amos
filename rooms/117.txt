@@ -1,29 +1,29 @@
-; room 117: open room, area D, exits EW, barriers: LT
+; room 117: open room, area D, exits EW, barriers: float
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#   *            #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########    #####       ########
-            #
-            #
-            #
-            #
-     *      #
+RRRRRRR#   #########    #RRRRRRR
+RRRRRRR#   #            #RRRRRRR
+########   #            ########
+           #
+           #
+           #                 *
 
-    *
 
-                  #
-########          #     ########
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#        #####   #RRRRRRR
+
+                    #
+           *        #
+                    #
+########            #   ########
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#    #########   #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#      *         #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

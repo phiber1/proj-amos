@@ -340,11 +340,10 @@ XL, XR = 10, 21             # barriers: in the plus's middle columns (clear of t
 
 
 def barriers(kind, rng):
-    """a room's barriers (each a list of cells): in the middle columns, long;
-    a lone upright or bar; two right angles, two T's or one of each, set
-    point-symmetric about the middle.  Joined to the top or bottom wall only
-    as a straight divider or an L whose foot is well away from that wall (no
-    box-ins: T's always stand free)"""
+    """a room's barriers (each a list of cells): a lone upright or bar; or a
+    two-axis design dividing the plus into sub-rooms: a center C, wall L's,
+    shelves, staggered dividers; fewer floating pairs, an L with a T.  Set
+    centered and point-symmetric where there are two"""
     attach = rng.random() < 0.45
     if kind == "vert":
         x = rng.randint(14, 17)
@@ -356,19 +355,30 @@ def barriers(kind, rng):
     if kind == "horiz":
         y, a = rng.randint(12, 16), rng.randint(4, 6)
         return [run(16 - a, y, 15 + a, y)]
-    if kind == "L":
-        if attach:                          # (down from the top wall, a foot well clear of it)
-            x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(4, 6)
-            one = run(x, 1, x, n) + run(x, n, x + a, n)
-            return [one, mirror(one)]
+    if kind == "C":                         # (a bracket round the middle, open east or west)
+        x0, wd = rng.randint(11, 13), rng.randint(5, 7)
+        y0 = rng.randint(7, 10)
+        y1 = 28 - y0
+        c = run(x0, y0, x0, y1) + run(x0, y0, x0 + wd, y0) + run(x0, y1, x0 + wd, y1)
+        return [c if rng.random() < 0.5 else [(int(2 * CX0 - x), y) for x, y in c]]
+    if kind == "LLw":                       # (an L down from the top wall, its twin up from the bottom)
+        x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(4, 6)
+        one = run(x, 1, x, n) + run(x, n, x + a, n)
+        return [one, mirror(one)]
+    if kind == "shelf":                     # (from the north part's side wall; its twin in the south)
+        y, a = rng.randint(4, 6), rng.randint(6, 9)
+        one = run(8, y, 8 + a, y)
+        if rng.random() < 0.5:              # (a drop at its end: a sub-room's corner)
+            one += run(8 + a, y, 8 + a, y + rng.randint(2, 3))
+        return [one, mirror(one)]
+    if kind == "stagger":                   # (dividers from the top and bottom, offset: an S)
+        x, n, a = rng.randint(11, 12), rng.randint(9, 11), rng.randint(2, 3)
+        one = run(x, 1, x, n) + run(x, n, x + a, n)
+        return [one, mirror(one)]
+    if kind == "float":                     # (a free pair of right angles)
         a, b = rng.randint(5, 8), rng.randint(5, 9)
         cx, cy = rng.randint(XL, 13), rng.randint(5, 9)
         one = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
-        return [one, mirror(one)]
-    if kind == "T":                         # (free-standing, never against a wall)
-        a, b = rng.randint(2, 4), rng.randint(3, 6)
-        cx, cy = rng.randint(XL + a, max(XL + a, 13)), rng.randint(6, 10)
-        one = run(cx - a, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
         return [one, mirror(one)]
     # LT: a long right angle (perhaps from the top wall), a free T opposite
     if attach:
@@ -395,7 +405,9 @@ def design(w, n, kind):
         g = [list(r.replace("*", " ")) for r in base]
         parts = barriers(kind, rng)
         cells = [c for part in parts for c in part]
-        if not all(XL <= x <= XR and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
+        lobe = lambda y: y < CORNER_R or y > ROWS - 1 - CORNER_R
+        if not all((CORNER_C + 1 <= x <= COLS - 2 - CORNER_C if lobe(y) else XL <= x <= XR)
+                   and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
             continue
         across = [(x, y) for x, y in cells if (x - 1, y) in set(cells) or (x + 1, y) in set(cells)]
         if any(y <= 4 or y >= ROWS - 5 for _, y in across):
@@ -405,15 +417,22 @@ def design(w, n, kind):
             for other in parts[i + 1:]:
                 if min(max(abs(x - u), abs(y - v)) for x, y in part for u, v in other) < 6:
                     ok = False
-        for x, y in cells:                  # (clear of the room's own walls and rock)
-            for dx in (-2, -1, 0, 1, 2):
-                for dy in (-2, -1, 0, 1, 2):
-                    u, v = x + dx, y + dy
-                    if 0 <= u < COLS and 0 <= v < ROWS and g[v][u] in "#R":
-                        top_bottom = v in (0, ROWS - 1) and dx == 0 and y in (1, ROWS - 2)
-                        if not top_bottom and not (v in (0, ROWS - 1) and y in (1, 2, ROWS - 2, ROWS - 3) and abs(dx) <= 2 and any(
-                                (x, yy) in set(cells) for yy in (1, ROWS - 2))):
-                            ok = False
+        cs = set(cells)
+        exempt = set()                      # (a run's end meeting a wall head-on: its last
+        for x, y in cells:                  # ... three cells needn't keep the clearance)
+            nb = [(x + ex, y + ey) for ex, ey in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + ex, y + ey) in cs]
+            if len(nb) != 1:
+                continue
+            sx, sy = x - nb[0][0], y - nb[0][1]
+            u, v = x + sx, y + sy
+            if 0 <= u < COLS and 0 <= v < ROWS and g[v][u] in "#R":
+                exempt.update((x - sx * k, y - sy * k) for k in range(3))
+        for x, y in cells:                  # (else clear of the room's walls and rock by two)
+            if (x, y) in exempt:
+                continue
+            if any(0 <= x + dx < COLS and 0 <= y + dy < ROWS and g[y + dy][x + dx] in "#R"
+                   for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
+                ok = False
         xs, ys = [x for x, _ in cells], [y for _, y in cells]
         if abs((min(xs) + max(xs)) / 2 - CX0) > 2.5 or abs((min(ys) + max(ys)) / 2 - CY0) > 3:
             ok = False
@@ -450,10 +469,10 @@ def design_all(w):
     for n in picks:         # (exactly 9 vertical, 4 horizontal)
         if nv > 9 and kinds[n] == "vert":
             kinds[n] = "horiz"; nv -= 1
-    cycle = ["L", "T", "LT"]
+    cycle = ["C", "LLw", "shelf", "stagger", "C", "float", "LLw", "shelf", "stagger", "LT"]
     rest = [n for n in opens if n not in kinds]
     for i, n in enumerate(rest):
-        kinds[n] = cycle[i % 3]
+        kinds[n] = cycle[i % len(cycle)]
     for n in sorted(w.at):
         if w.kind(n) in "OS":
             design(w, n, kinds[n])

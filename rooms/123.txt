@@ -1,28 +1,28 @@
-; room 123: open room, area D, exits EW, barriers: T
+; room 123: open room, area D, exits EW, barriers: shelf
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#           *    #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#  #######       #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #          #RRRRRRR
-########     #       *  ########
-
-
-
-
-
-
-
+RRRRRRR###########      #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########                ########
 
            *
-########          #     ########
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#          #     #RRRRRRR
-RRRRRRR#       #######  #RRRRRRR
+
+
+
+
+                        *
+
+
+########                ########
+RRRRRRR#    *           #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#      ###########RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

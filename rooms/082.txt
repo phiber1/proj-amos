@@ -1,28 +1,28 @@
-; room 082: open room, area C, exits EW, barriers: T
+; room 082: open room, area C, exits EW, barriers: float
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#  #####         #RRRRRRR
+RRRRRRR#    #######     #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
 ########    #           ########
             #
             #
-            #
-            #
-                        *
-       *           #
-                   #   *
+
+                      *
+
+                *
+
                    #
-                   #
+           *       #
 ########           #    ########
-RRRRRRR#         #####  #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#           #    #RRRRRRR
+RRRRRRR#           #    #RRRRRRR
+RRRRRRR#           #    #RRRRRRR
+RRRRRRR#     #######    #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

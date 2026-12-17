@@ -1,27 +1,27 @@
-; room 112: open room, area D, exits EW, barriers: T
+; room 112: open room, area D, exits EW, barriers: C
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#      *         #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########  #####         ########
-            #
-            #
-            #       *
-
-
-      *
-                   #
-                   #
-                   #
-########  *      #####  ########
-RRRRRRR#                #RRRRRRR
+########     ######     ########
+             #
+             #
+             #
+             #
+             #              *
+             #
+             #
+             #
+             #
+########     ######     ########
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#             *  #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

@@ -1,26 +1,26 @@
-; room 032: open room, area B, exits EW, barriers: T
+; room 032: open room, area B, exits EW, barriers: C
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
+RRRRRRR#         *      #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#            *   #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#  #####         #RRRRRRR
+RRRRRRR#    #######     #RRRRRRR
 RRRRRRR#    #           #RRRRRRR
 ########    #           ########
             #
             #
             #
-            #              *
-
-                   #
-          *        #
-                   #
-                   #
-########           #    ########
-RRRRRRR#           #    #RRRRRRR
-RRRRRRR#         #####  #RRRRRRR
+    *       #
+            #         *
+            #
+            #
+            #
+            #
+########    #           ########
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #######     #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

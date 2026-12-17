@@ -1,26 +1,26 @@
-; room 098: open room, area D, exits EW, barriers: L
+; room 098: open room, area D, exits EW, barriers: C
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#    *           #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#    ######      #RRRRRRR
-########    #           ########
-            #
-            #
-            #
-            #
-            #      #
-      *            #
-                   #
-                   #
-                   #
-########  *        #    ########
-RRRRRRR#      ######    #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#   ########     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+########          #     ########
+                  #
+                  #
+                  #   *
+           *      #
+                  #
+     *            #
+                  #
+                  #
+                  #
+########          #     ########
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#   ########     #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
