@@ -1,30 +1,30 @@
 ; room 036: open room, area B, exits EW, barriers: L
 RRRRRRR##################RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########                ########
-            ######
-            #
-            #
-            #          *
-            #      #
-                   #
-                   #
-                   #
-              ######
-########                ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#       *        #RRRRRRR
-RRRRRRR#      *         #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #   *      #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #          #RRRRRRR
+########     #          ########
+             #
+             #
+       *     #######
+
+
+
+            #######
+                  #
+                  #
+########          #     ########
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #  *  #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
 RRRRRRR##################RRRRRRR

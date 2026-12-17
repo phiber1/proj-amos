@@ -1,27 +1,27 @@
 ; room 054: open room, area B, exits EW, barriers: LT
 RRRRRRR##################RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-########                ########
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #  *        #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+RRRRRRR#    #           #RRRRRRR
+########    #           ########
+            #
+            ######
 
 
-          #####         *
-          #          #  *
-   *      #          #
-          #          #
-                   #####
+                    *
+                   *
 
 
-########                ########
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+
+########           #    ########
+RRRRRRR#           #    #RRRRRRR
+RRRRRRR#           #    #RRRRRRR
+RRRRRRR#         #####  #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

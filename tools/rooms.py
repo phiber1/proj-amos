@@ -335,48 +335,52 @@ def mirror(cells):
     return [(int(2 * CX0 - x), int(2 * CY0 - y)) for x, y in cells]
 
 
+XL, XR = 10, 21             # barriers: in the plus's middle columns (clear of the
+                            # ... east and west passages, 3 from its side walls)
+
+
 def barriers(kind, rng):
-    """a room's barriers (each a list of cells), centered, balanced: a lone
-    upright or bar; two right angles, two T's or one of each, set point-
-    symmetric about the middle; some joined to the top or bottom wall"""
-    attach = rng.random() < 0.35
+    """a room's barriers (each a list of cells): in the middle columns, long;
+    a lone upright or bar; two right angles, two T's or one of each, set
+    point-symmetric about the middle.  Joined to the top or bottom wall only
+    as a straight divider or an L whose foot is well away from that wall (no
+    box-ins: T's always stand free)"""
+    attach = rng.random() < 0.45
     if kind == "vert":
-        x = rng.choice((15, 16))
-        if attach:                          # (from the top or bottom wall: a divider)
-            n = rng.randint(9, 13)
+        x = rng.randint(14, 17)
+        if attach:                          # (a divider from the top or bottom wall)
+            n = rng.randint(10, 16)
             return [run(x, 1, x, n)] if rng.random() < 0.5 else [run(x, 27 - n + 1, x, 27)]
-        h = rng.randint(4, 6)
+        h = rng.randint(5, 8)
         return [run(x, 14 - h, x, 14 + h)]
     if kind == "horiz":
-        y, a = rng.choice((13, 14, 15)), rng.randint(4, 7)
+        y, a = rng.randint(12, 16), rng.randint(4, 6)
         return [run(16 - a, y, 15 + a, y)]
     if kind == "L":
-        a, b = rng.randint(3, 5), rng.randint(3, 5)
-        dx, dy = rng.randint(3, 6), rng.randint(3, 6)
-        cx, cy = int(CX0 - dx), int(CY0 - dy)          # (up-left of the middle; its twin down-right)
+        if attach:                          # (down from the top wall, a foot well clear of it)
+            x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(4, 6)
+            one = run(x, 1, x, n) + run(x, n, x + a, n)
+            return [one, mirror(one)]
+        a, b = rng.randint(5, 8), rng.randint(5, 9)
+        cx, cy = rng.randint(XL, 13), rng.randint(5, 9)
         one = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
         return [one, mirror(one)]
-    if kind == "T":
-        if attach:                          # (one hanging from the top wall, its twin rising from the bottom)
-            x, stem, a = rng.randint(11, 13), rng.randint(4, 7), rng.randint(2, 3)
-            one = run(x, 1, x, stem) + run(x - a, stem, x + a, stem)
-            return [one, mirror(one)]
-        a, b = rng.randint(2, 3), rng.randint(2, 4)
-        dx = rng.randint(4, 6)
-        cx, cy = int(CX0 - dx), int(CY0) - rng.randint(1, 3)
+    if kind == "T":                         # (free-standing, never against a wall)
+        a, b = rng.randint(2, 4), rng.randint(3, 6)
+        cx, cy = rng.randint(XL + a, max(XL + a, 13)), rng.randint(6, 10)
         one = run(cx - a, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
         return [one, mirror(one)]
-    # LT: a right angle to one side, a T to the other
-    a, b = rng.randint(3, 4), rng.randint(3, 4)
-    dx = rng.randint(4, 6)
-    cx, cy = int(CX0 - dx), int(CY0) - rng.randint(2, 4)
-    L = run(cx, cy, cx + a, cy) + run(cx, cy, cx, cy + b)
+    # LT: a long right angle (perhaps from the top wall), a free T opposite
     if attach:
-        x, stem, t = int(2 * CX0 - cx) , rng.randint(5, 8), 2
-        T = run(x, 27 - stem, x, 27) + run(x - t, 27 - stem, x + t, 27 - stem)
+        x, n, a = rng.randint(XL + 1, 13), rng.randint(9, 12), rng.randint(3, 5)
+        L = run(x, 1, x, n) + run(x, n, x + a, n)
     else:
-        x, y, t = int(2 * CX0 - cx), int(2 * CY0 - cy), 2
-        T = run(x - t, y, x + t, y) + run(x, y - 3, x, y)
+        a, b = rng.randint(4, 6), rng.randint(5, 8)
+        x, y = rng.randint(XL, 13), rng.randint(5, 9)
+        L = run(x, y, x + a, y) + run(x, y, x, y + b)
+    t, st = rng.randint(2, 3), rng.randint(3, 5)
+    tx, ty = rng.randint(18, XR - t), rng.randint(17, 22)
+    T = run(tx - t, ty, tx + t, ty) + run(tx, ty - st, tx, ty)
     return [L, T]
 
 
@@ -391,8 +395,11 @@ def design(w, n, kind):
         g = [list(r.replace("*", " ")) for r in base]
         parts = barriers(kind, rng)
         cells = [c for part in parts for c in part]
-        if not all(0 < x < COLS - 1 and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
+        if not all(XL <= x <= XR and 0 < y < ROWS - 1 and g[y][x] == " " for x, y in cells):
             continue
+        across = [(x, y) for x, y in cells if (x - 1, y) in set(cells) or (x + 1, y) in set(cells)]
+        if any(y <= 4 or y >= ROWS - 5 for _, y in across):
+            continue                        # (no crossbar by the top or bottom wall: no box-ins)
         ok = True
         for i, part in enumerate(parts):    # (apart from one another)
             for other in parts[i + 1:]:
