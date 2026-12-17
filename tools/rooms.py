@@ -202,9 +202,8 @@ def raster(g, area):
     return p, solid
 
 
-CHAL_W = 5                  # a challenge's cycling walls: their thickness,
-CHAL_X = (13 * CX + CX // 2 - CHAL_W // 2,          # ... their left pixels: on the barrier
-          18 * CX + CX // 2 - CHAL_W // 2)          # ... grid's lines (columns 13 and 18; see design)
+CHAL_X = (44, 80)           # a challenge's cycling walls: their left pixels,
+CHAL_W = 5                  # ... their thickness,
 SLIT_H = 16                 # ... their slits' height (lines)
 
 
