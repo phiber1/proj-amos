@@ -96,6 +96,18 @@ def plus(sides):
     for y in range(ROWS):                           # the up-down arm's walls
         if y <= r0 or y >= r1:
             g[y][c0] = g[y][c1] = "#"
+    # an exit: its opening the same width as a hall's tube (jambs narrowing
+    # the arm's end to it), so rooms and halls meet exactly
+    if "N" in sides or "S" in sides:
+        for y in ([0] if "N" in sides else []) + ([ROWS - 1] if "S" in sides else []):
+            for x in range(c0, c1 + 1):
+                if x <= TUBE_C[0] or x >= TUBE_C[1]:
+                    g[y][x] = "#"
+    if "W" in sides or "E" in sides:
+        for x in ([0] if "W" in sides else []) + ([COLS - 1] if "E" in sides else []):
+            for y in range(r0, r1 + 1):
+                if y <= TUBE_R[0] or y >= TUBE_R[1]:
+                    g[y][x] = "#"
     if "N" not in sides:
         for x in range(c0, c1 + 1):
             g[0][x] = "#"
