@@ -1,14 +1,14 @@
 ; room 077: challenge room, area C, exits W
-RRRRRRRR################RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-#########              #########
-#                              #
+RRRRRRR##################RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+########                ########
                                #
                                #
                                #
@@ -18,13 +18,13 @@ RRRRRRRR#              #RRRRRRRR
                                #
                                #
                                #
-#                              #
-#########              #########
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR################RRRRRRRR
+########                ########
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR##################RRRRRRR

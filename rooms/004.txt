@@ -1,16 +1,16 @@
 ; room 004: open room, area A, exits EW, barriers: T
-RRRRRRRR################RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#       *      #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#  *           #RRRRRRRR
-#########           #  #########
-#                   #          #
-                    #
-              #     #       *
+RRRRRRR##################RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#     *          #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#   *            #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+########            #   ########
+                 *  #
+              #     #
               #     ######
               #     #
               #     #
@@ -18,13 +18,13 @@ RRRRRRRR#  *           #RRRRRRRR
               #     #
               #
               #
-#             #                #
-#########              #########
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR################RRRRRRRR
+########      #         ########
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR##################RRRRRRR

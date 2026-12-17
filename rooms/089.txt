@@ -1,14 +1,14 @@
 ; room 089: open room, area C, exits EW, barriers: L
-RRRRRRRR################RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#    *         #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR#    *         #RRRRRRRR
-#########           #  #########
-#                   #          #
+RRRRRRR##################RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#  *             #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#     *          #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+########            #   ########
                     #
                     #
             #########
@@ -18,13 +18,13 @@ RRRRRRRR#    *         #RRRRRRRR
 
 
 
-#             #######          #
-#########           #  #########
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#      *    #  #RRRRRRRR
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#           #  #RRRRRRRR
-RRRRRRRR#              #RRRRRRRR
-RRRRRRRR################RRRRRRRR
+########      #######   ########
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#         *  #   #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#            #   #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR##################RRRRRRR

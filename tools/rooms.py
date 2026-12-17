@@ -40,7 +40,7 @@ PLAY = ROWS * CY            # 174 lines of play; the bar under them
 K, B, O, W = 0, 1, 2, 3
 AMOS_W, AMOS_H = 8, 12      # Amos's box (pixels, lines)
 MARGIN_X, MARGIN_Y = 1, 2   # room to spare round him (the walls kill)
-CORNER_C, CORNER_R = 8, 8   # a standard open room's rock corners (cells)
+CORNER_C, CORNER_R = 7, 9   # a standard open room's rock corners (cells): its east-west arms a tube's height (they meet the halls), its north-south part wider
 
 
 def grain(x, y):
