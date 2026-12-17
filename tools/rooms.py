@@ -485,7 +485,7 @@ def design_all(w, fresh=False):
     so a rule change redraws only the rooms it rules out"""
     import random
     os.makedirs(ROOMS, exist_ok=True)
-    opens = [n for n in sorted(w.at) if w.kind(n) in "OS"]
+    opens = sorted((n for n in w.at if w.kind(n) in "OS"), key=lambda n: (w.at[n][0], w.at[n][2], w.at[n][1]))   # (reading order)
     kinds = {}
     step = len(opens) / 13
     picks = [opens[int(i * step + step / 2)] for i in range(13)]

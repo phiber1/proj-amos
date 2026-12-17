@@ -1,4 +1,4 @@
-; room 000: open room, area A, exits EW, barriers: two H19:13-18 H19:18-24 V13:9-19
+; room 000: open room, area A, exits EW, barriers: vert V18:19-28
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -7,24 +7,24 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#             ?  #RRRRRRR
-########     #          ########
-          *  #     *
-             #
-             #
-             #
-             #
-             #
-             #
-             #
-             #
-########     ###################
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+########             ?  ########
+
+
+
+  *
+
+
+
+
+
+########       *  #     ########
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
+RRRRRRR#          #     #RRRRRRR
 RRRRRRR##################RRRRRRR

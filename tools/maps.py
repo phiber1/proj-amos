@@ -25,8 +25,9 @@ room to any side of another's), one a line:
     A 6,2 E  B 0,1 W        area x,y side ... (cell coordinates)
     A 3,4 S  C 2,0 N  c     ... and a keyhole on it (in the first room)
     key g  C 3,5            a key fixed in a room (the key challenge)
-
 Rooms are numbered in reading order, area A 000-031, B 032-063, C
+064-095, D 096-127; but the start room is always 000 (the rooms before it
+in A's reading order follow it).
 064-095, D 096-127.
 
 Public domain (Unlicense)."""
@@ -43,6 +44,9 @@ KEYS = "abcdefghi"
 # each key's colors: its loop, then its stem (O orange, B blue, W white); its
 # keyhole's plate the same, top half and bottom.  Keyholes in one area must
 # differ in their pair of colors (no mirrors: OW and WO) and in their loops
+POTIONS, MARKS = 22, 21     # a play's other objects: every plus room holds exactly one
+                            # ... object (a key, a keyhole, a potion or a question mark), as
+                            # ... does every challenge; the start's a question mark (points)
 CHALLENGE_KEYS = "cefgh"    # keyholes in challenge rooms (the rest: plain open rooms)
 COLORS = {"a": "OB", "b": "OO", "c": "BB", "d": "BW", "e": "WW",
           "f": "OW", "g": "BO", "h": "WB", "i": "WO"}
@@ -86,7 +90,7 @@ class World:
                     fail(f"{path}: '{g(r, c)}' at line {r + 1}, column {c + 1}: not a link across")
         if len(cells) != 32:
             fail(f"area {a}: {len(cells)} rooms, not 32")
-        cells.sort(key=lambda t: (t[1], t[0]))
+        cells.sort(key=lambda t: (t[2] != "S", t[1], t[0]))    # (the start room 000, then reading order)
         for i, (x, y, ch) in enumerate(cells):
             n = ai * 32 + i
             self.rooms[(a, x, y)] = ch
@@ -283,7 +287,7 @@ def place(w, rng):
     start = w.find("S")
     lk = w.locks()
     opened, placed = set(), dict(w.fixed)
-    used = {start, w.find("F")} | set(w.fixed.values())
+    used = {start, w.find("F")} | set(w.fixed.values()) | {keyhole_room(w, k) for k in KEYS}
     order = []
     while len(opened) < len(KEYS):
         dist = w.reach(start, opened)
@@ -304,6 +308,36 @@ def place(w, rng):
         opened.add(k)
         order.append(k)
     return placed, order
+
+
+def objects(w, placed, rng):
+    """one play's potions and question marks: every plus room without a
+    key or keyhole, and every reward challenge, gets one; {room: "p" or "?"}"""
+    holes = {keyhole_room(w, k) for k in KEYS}
+    start = w.find("S")
+    slots = [n for n in sorted(w.at) if n != start and n not in holes and n not in placed.values()
+             and w.kind(n) in "OC"]
+    if len(slots) + 1 != POTIONS + MARKS:
+        fail(f"{len(slots) + 1} rooms for potions and question marks, {POTIONS + MARKS} wanted")
+    rng.shuffle(slots)
+    out = {start: "?"}
+    for i, n in enumerate(slots):
+        out[n] = "p" if i < POTIONS else "?"
+    return out
+
+
+def check_objects(w, placed, obj):
+    holes = {keyhole_room(w, k) for k in KEYS}
+    have = {}
+    for n in list(placed.values()) + list(holes) + list(obj):
+        have[n] = have.get(n, 0) + 1
+    for n in w.at:
+        want = 1 if w.kind(n) in "OSCK" else 0
+        if have.get(n, 0) != want:
+            fail(f"room {n:03d} ({w.kind(n)}): {have.get(n, 0)} objects, {want} wanted")
+    vals = list(obj.values())
+    if vals.count("p") != POTIONS or vals.count("?") != MARKS:
+        fail(f"{vals.count('p')} potions, {vals.count('?')} question marks")
 
 
 def solve(w, placed):
@@ -332,19 +366,26 @@ def main():
         lk = w.locks()
         cross = 0
         for seed in range(N):
-            placed, _ = place(w, random.Random(seed))
+            rng = random.Random(seed)
+            placed, _ = place(w, rng)
+            check_objects(w, placed, objects(w, placed, rng))
             if not solve(w, placed):
                 print("FAIL seed", seed)
                 sys.exit(1)
             cross += sum(1 for k, n in placed.items() if w.at[n][0] not in {w.at[r][0] for r in lk[k]})
         kinds = {k: sum(1 for n in w.at if w.kind(n) == k) for k in "OHSFCK"}
         print(f"ok: 128 rooms ({kinds['O'] + 2} open, {kinds['H']} halls, {kinds['C'] + kinds['K']} challenges), 9 keyholes; "
-              f"{N} random games all solvable; {cross / N:.1f} keys a game in another area than their keyhole")
+              f"{N} random games all solvable, one object in every plus room and challenge ({POTIONS} potions, "
+              f"{MARKS} question marks); {cross / N:.1f} keys a game in another area than their keyhole")
     elif cmd == "place":
-        placed, order = place(w, random.Random(int(sys.argv[2])))
+        rng = random.Random(int(sys.argv[2]))
+        placed, order = place(w, rng)
         for k in order:
             n = placed[k]
             print(f"key {k}: room {n:03d} (area {w.at[n][0]})")
+        obj = objects(w, placed, rng)
+        for t, nm in (("p", "potions"), ("?", "question marks")):
+            print(f"{nm}: " + " ".join(f"{n:03d}" for n in sorted(obj) if obj[n] == t))
     elif cmd == "png":
         draw(w, sys.argv[2])
 
