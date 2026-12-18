@@ -485,21 +485,11 @@ sh_none:        rts                     ; (all in flight)
                 ldab    ay
                 addb    #AH/2
                 addb    8,x             ; (shot_oy; y)
-                ldaa    t2
-                pshb
-                psha
-                ldx     shp             ; (its tip, for the test)
+                ldx     shp             ; (its direction: for its tip)
                 ldaa    sdir
                 staa    SH_DIR,x
-                pula
-                pulb
-                pshb
-                psha
-                jsr     tip
-                jsr     on_screen       ; out of the play area, or in a wall: none
-                pula
-                pulb
-                bcs     sh_none
+                jsr     sh_path         ; its way out of Amos, as in flight (out
+                bcs     sh_none         ; ... of the play area, a wall: none)
                 ldx     shp
                 staa    SH_X,x
                 stab    SH_Y,x
@@ -511,6 +501,83 @@ sh_none:        rts                     ; (all in flight)
                 ldx     #fx_zap
                 ldaa    #1
                 jmp     snd_play
+
+; sh_path: a new shot's way out of Amos, stepped from his middle as it
+; would be in flight (its tip, its whole height): carry set if it meets a
+; wall (fired up against one: no shot); else A, B its point: the full way
+; out, or (a challenge's wall in the way, slit or not) the last step short
+; of it: it starts at the wall's face, and must cross all of the wall
+; at its speed, wherever it's fired from
+sh_path:
+                ldaa    ax              ; (from his middle)
+                adda    #AW/2
+                staa    sp_x
+                ldaa    ay
+                adda    #AH/2
+                staa    sp_y
+                ldx     #dir_dx         ; (its steps)
+                ldab    sdir
+                abx
+                ldaa    0,x
+                staa    sdx
+                ldaa    8,x
+                staa    sdy
+                ldx     #spawn_steps
+                abx
+                ldaa    0,x
+                staa    sstep
+-               ldaa    sp_x            ; (the next step)
+                adda    sdx
+                ldab    sp_y
+                addb    sdy
+                pshb
+                psha
+                jsr     tip
+                jsr     cw_column       ; (a challenge's wall here: start short)
+                bcs     sp_short
+                jsr     on_screen
+                bcs     sp_block
+                jsr     cw_body
+                bcs     sp_block
+                pula
+                pulb
+                staa    sp_x
+                stab    sp_y
+                dec     sstep
+                bne     -
+                bra     +
+sp_short:       pula
+                pulb
++               ldaa    sp_x
+                ldab    sp_y
+                clc
+                rts
+sp_block:       pula
+                pulb
+                sec
+                rts
+
+; cw_column: A = x (B kept): carry set if a challenge's walls are up and x
+; is in their columns (slit or not)
+cw_column:
+                tst     chal_on
+                beq     +
+                psha
+                lsra
+                lsra
+                suba    #CW_B1
+                cmpa    #3
+                bcs     ++
+                suba    #CW_B2-CW_B1
+                cmpa    #3
+                bcs     ++
+                pula
++               clc
+                rts
++               pula
+                sec
+                rts
+spawn_steps:    fcb     1,1,5,1,1,1,5,1         ; (Amos's middle to a new shot's point)
 
 ; tip: A = x, B = y, a shot's point (shp: the shot) -> its tip's
 tip:
@@ -3205,5 +3272,7 @@ sv_new          rmb     1               ; ... (just fired),
 sv_oy           rmb     1
 sx_x            rmb     1               ; ... where one's drawn)
 sx_y            rmb     1
+sp_x            rmb     1               ; (a new shot's way out: a step,
+sp_y            rmb     1               ; ... its line)
 wbuf            rmb     5               ; (drawing a wall: its lines)
                 BSS_CHECK
