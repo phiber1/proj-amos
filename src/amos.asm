@@ -40,6 +40,50 @@ AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
 INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
 DEAD_T          equ     60              ; frames dead before he's back
+#ifndef J_OCT
+#define J_OCT 4                         /* the jingles' octave (4: C4 up) */
+#endif
+#if J_OCT == 4
+J_C equ N_C4
+J_D equ N_D4
+J_DS equ N_DS4
+J_E equ N_E4
+J_F equ N_F4
+J_G equ N_G4
+J_GS equ N_GS4
+J_A equ N_A4
+J_B equ N_B4
+J_C2 equ N_C5
+#else
+J_C equ N_C5
+J_D equ N_D5
+J_DS equ N_DS5
+J_E equ N_E5
+J_F equ N_F5
+J_G equ N_G5
+J_GS equ N_GS5
+J_A equ N_A5
+J_B equ N_B5
+J_C2 equ N_C6
+#endif
+#ifndef STEP_MASK
+#define STEP_MASK 3                     /* a click every 4 frames he moves */
+#endif
+#ifndef STEP_HALF
+#define STEP_HALF 3000                  /* a footstep's tone (149 Hz) */
+#endif
+#ifndef ROBOT_HALF
+#define ROBOT_HALF 900                  /* "ew": from 497 Hz, */
+#endif
+#ifndef ROBOT_SW
+#define ROBOT_SW 120                    /* ... falling (to 312 Hz) */
+#endif
+#ifndef DIE_HALF
+#define DIE_HALF 250                    /* the death's bursts: noise */
+#endif
+#ifndef DIE_HALF2
+#define DIE_HALF2 400
+#endif
 SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
 SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
 NSHOT           equ     2               ; Amos's shots in flight at most
@@ -91,6 +135,8 @@ R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
 R_DX            equ     O_USER+2        ; ... that way
 R_DY            equ     O_USER+3
 RT_THUG         equ     1               ; (types)
+RT_DIE          equ     $FF             ; (shot: scrambled, R_TMR frames left)
+RDIE_T          equ     12              ; frames a robot shot is scrambled
 THUG_SPD        equ     $A0             ; a Thug's step (5/8 of a pixel a move: a
                                         ; ... move every other frame, 5/16 a frame)
 RMARGIN         equ     6               ; robots keep this far from the screen's edges
@@ -203,6 +249,15 @@ loop:           jsr     frame_wait
                 endif
                 jsr     snd_frame
                 jsr     kbd_read
+                if      DEBUG
+                ldx     sndtest         ; (the tests: a sound played, for WAVs)
+                beq     +
+                ldaa    #9
+                jsr     snd_play
+                ldx     #0
+                stx     sndtest
++
+                endif
                 tst     respawn         ; back after a death
                 beq     +
                 clr     respawn
@@ -326,7 +381,14 @@ wk_move:        ldaa    ax              ; (where he was)
 +               tst     moved
                 bne     +
                 jmp     try_frame       ; (no move: his frame, if it fits)
-+               inc     steps           ; (his feet: a step every 4 pixels)
++               inc     steps           ; (his feet: a step every 4 pixels,
+                ldaa    steps           ; ... each a click: quicker as he
+                anda    #STEP_MASK      ; ... goes quicker)
+                bne     +
+                ldx     #fx_step
+                ldaa    #1
+                jsr     snd_play
++
                 jsr     face            ; (and with them his frame)
                 ldaa    ax              ; on a wall?
                 staa    tx
@@ -349,9 +411,11 @@ wk_dead:        ldaa    ox              ; dead: where he stood
                 staa    ay
 amos_dies:      ldaa    #DEAD_T
                 staa    dead
+                ldaa    frame           ; (his frame as he died: he flashes)
+                staa    dframe
                 inc     deaths
                 ldx     #fx_die
-                ldaa    #2
+                ldaa    #5
                 jsr     snd_play
                 rts
 wk_place:       ldaa    nframe
@@ -411,7 +475,7 @@ fr_left:        fcb     AF_L0,AF_L1
 ; back where he came in
 dying:
                 dec     dead
-                bne     +
+                bne     dy_flash
                 ldaa    #AF_X           ; (the blank: drawn this frame)
                 staa    frame
                 clr     fire_cool
@@ -421,7 +485,32 @@ dying:
                 beq     dy_over
                 ldaa    #1
                 staa    respawn
-+               rts
+                rts
+dy_flash:       ldab    #DEAD_T         ; electrocuted: he flashes, seen and
+                subb    dead            ; ... not, in time with the sound's
+                cmpb    #49             ; ... bursts (die_flash), then gone
+                bcc     dy_gone
+                pshb
+                lsrb
+                lsrb
+                lsrb
+                ldx     #die_flash
+                abx
+                ldaa    0,x             ; (this frame's bit: from the top)
+                pulb
+                andb    #7
+                beq     dy_bit
+dy_shift:       asla
+                decb
+                bne     dy_shift
+dy_bit:         tsta
+                bpl     dy_gone
+                ldaa    dframe          ; (seen: as he died)
+                staa    frame
+                rts
+dy_gone:        ldaa    #AF_X
+                staa    frame
+                rts
 dy_over:        ldx     #TXT_AT(BAR_Y,11)  ; none left: GAME OVER a while
                 ldaa    #TXT_WHITE
                 staa    txt_col
@@ -541,7 +630,7 @@ sh_none:        rts                     ; (all in flight)
                 staa    SH_ON,x         ; ... over Amos)
                 inc     fired           ; (the tests: shots fired)
                 ldx     #fx_zap
-                ldaa    #1
+                ldaa    #2
                 jmp     snd_play
 
 ; sh_path: a new shot's way out of Amos, stepped from his middle as it
@@ -1640,12 +1729,12 @@ th_key:         suba    #OB_KEY         ; a key: held (at the end of the bar's l
                 stab    held+1
                 jsr     taken
                 jsr     st_keys
-                ldx     #fx_pick
+                ldx     #fx_key
                 jmp     th_sound
 th_potion:      jsr     a_life          ; a potion: a life
                 jsr     taken
                 jsr     st_lives
-                ldx     #fx_pick
+                ldx     #fx_potion
                 jmp     th_sound
 th_hole:        suba    #OB_HOLE        ; a keyhole: its key held?
                 staa    tmp
@@ -1701,8 +1790,8 @@ th_roll:        jsr     rnd             ; (400-1500: 4-15 hundreds)
 th_pts:         jsr     add_hundreds
                 jsr     taken
                 jsr     st_score
-                ldx     #fx_pick
-th_sound:       ldaa    #3
+                ldx     #fx_qmark
+th_sound:       ldaa    #4
                 jsr     snd_play
                 clc
                 rts
@@ -2205,7 +2294,7 @@ robots_off:
 ro_next:        stx     rp_
                 ldd     O_SPR,x
                 beq     ro_skip
-                jsr     obj_erase
+                jsr     rbox_clear      ; (its box: one shot has no picture)
                 ldx     rp_
                 ldd     #0
                 std     O_SPR,x
@@ -2414,7 +2503,14 @@ robots_move:
                 staa    rhalf
                 ldx     #robs
 rm_next:        stx     rp_
-                ldaa    rhalf           ; (this one's turn: every other frame,
+                ldaa    R_TYPE,x        ; shot: scrambled a moment, then gone
+                cmpa    #RT_DIE
+                bne     rm_live
+                ldd     O_SPR,x
+                beq     rm_live
+                jsr     rdying
+                jmp     rm_skip
+rm_live:        ldaa    rhalf           ; (this one's turn: every other frame,
                 eora    #1              ; ... its neighbour's the other)
                 staa    rhalf
                 ldd     O_SPR,x
@@ -2902,17 +2998,24 @@ rh_next:        ldd     O_SPR,x
                 ldaa    #SH_NEW
                 staa    sv_new
 +               ldx     rp_
-                jsr     rbox_clear
+                ldaa    R_TYPE,x        ; (one already shot: the shot stops on
+                cmpa    #RT_DIE         ; ... it, nothing more; it's redrawn
+                beq     rh_done         ; ... every frame: no XOR across it)
+                jsr     rbox_mess       ; (scrambled a moment: rdying)
                 ldx     rp_
-                ldd     #0
+                ldd     #rnone_dsc      ; (the manager draws nothing of it)
                 std     O_SPR,x
+                ldaa    #RT_DIE
+                staa    R_TYPE,x
+                ldaa    #RDIE_T
+                staa    R_TMR,x
                 ldaa    #$10            ; (10 points: BCD, the tens)
                 jsr     add_tens
                 jsr     st_score
                 ldx     #fx_robot
-                ldaa    #2
+                ldaa    #3
                 jsr     snd_play
-                ldaa    hx
+rh_done:        ldaa    hx
                 ldab    hy
                 sec
                 rts
@@ -2925,10 +3028,51 @@ rh_skip:        ldab    #OBJ_SIZE
                 clc
                 rts
 
+; rdying: X = a robot shot: its moment scrambled (its frames changed on
+; a cleared box), then its box cleared and it gone (the object drawn
+; again if it was over it)
+rdying:
+                dec     R_TMR,x
+                beq     rdg_gone
+                ldaa    R_TMR,x
+                cmpa    #RDIE_T*2/3
+                beq     rdg_mess
+                cmpa    #RDIE_T/3
+                bne     rdg_r
+rdg_mess:       jmp     rbox_mess       ; (scrambled anew)
+rdg_gone:       jsr     rbox_clear
+                ldx     rp_
+                ldd     #0
+                std     O_SPR,x
+                tst     ob_on           ; (over the object: it drawn again)
+                beq     rdg_r
+                ldaa    O_X,x
+                adda    #thug0_PADX
+                suba    ob_x
+                adda    #AW
+                cmpa    #2*AW+1
+                bcc     rdg_r
+                ldaa    O_Y,x
+                adda    #thug0_PADY
+                suba    ob_y
+                adda    #AH
+                cmpa    #2*AH+1
+                bcc     rdg_r
+                inc     ob_redraw
+rdg_r:          rts
+
+rnone_dsc:      fdb     0,0,rnone       ; (a robot shot: drawn by rbox_mess,
+                fcb     thug0_PADX,thug0_PADY,8,12      ; ... not the manager)
+rnone:          rts
+
 ; rbox_clear: X = a robot: its padded box (its art and halo, 10 x 14)
 ; black, whole bytes (all floor: robots stand clear of walls)
 rbox_clear:
-                ldaa    O_X,x
+                clr     rb_mess
+                bra     rb_go
+rbox_mess:      ldaa    #1              ; (or scrambled: orange pixels at random)
+                staa    rb_mess
+rb_go:          ldaa    O_X,x
                 ldab    O_Y,x
                 psha
                 tba
@@ -2958,7 +3102,17 @@ rbox_clear:
                 stab    cnt
 rb_line:        pshx
                 ldab    tmp
-rb_byte:        clr     0,x
+rb_byte:        clra
+                tst     rb_mess
+                beq     rb_put
+                pshb
+                jsr     rnd             ; (orange: each pixel 2, or black;
+                staa    tmp2            ; ... a quarter of them: debris)
+                jsr     rnd
+                anda    tmp2
+                anda    #$AA
+                pulb
+rb_put:         staa    0,x
                 inx
                 decb
                 bne     rb_byte
@@ -3216,7 +3370,7 @@ chal_hit:
                 jsr     add_hundreds
                 jsr     st_score
                 ldx     #fx_clear
-                ldaa    #3
+                ldaa    #4
                 jsr     snd_play
                 sec
                 rts
@@ -3979,29 +4133,63 @@ s_room:         fcc     "ROOM "
 s_area:         fcc     "AREA "
                 fcb     0
 
-fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip (a
-                fdb     900,-60         ; ... placeholder; a tone's CPU cost is
-                                        ; ... about 128 / HALF: keep HALF high)
+; The sounds (priorities: a step 1, a shot 2, a robot 3, an object 4,
+; Amos's death 5: a higher one cuts a lower off; a tone's CPU cost is
+; about 128 / HALF: kept low, in the game).
+fx_step:        fcb     1,SND_TONE      ; a footstep: a low click (a frame of
+                fdb     STEP_HALF,0     ; ... a low tone: a couple of waves)
                 fcb     0
-
+fx_zap:         fcb     5,SND_TONE      ; a shot: a quick falling zip
+                fdb     600,60
+                fcb     0
 fx_clear:       fcb     10,SND_TONE     ; a challenge cleared (a placeholder)
                 fdb     1200,-60
                 fcb     0
-fx_robot:       fcb     6,SND_NOISE     ; a robot gone (a placeholder)
-                fdb     300,40
-                fcb     0
-fx_pick:        fcb     3,SND_TONE      ; an object taken (placeholders)
-                fdb     700,-60
-                fcb     0
-fx_open:        fcb     8,SND_TONE      ; a keyhole opened, its gate gone
-                fdb     900,-40
+fx_robot:       fcb     4,SND_TONE      ; a robot gone: "ew-ew!", two quick
+                fdb     ROBOT_HALF,ROBOT_SW     ; ... falling slides
+                fcb     2,SND_REST
+                fdb     0,0
                 fcb     4,SND_TONE
-                fdb     500,0
+                fdb     ROBOT_HALF,ROBOT_SW
                 fcb     0
-
-fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
-                fdb     200,20
+; the objects' jingle (Mark's): root, minor third, fifth, root, a key
+; each: C a question mark, D a potion, E a key, F a keyhole opened
+JINGLE          macro   N1,N2,N3
+                fcb     3,SND_TONE
+                fdb     N1,0
+                fcb     1,SND_REST
+                fdb     0,0
+                fcb     3,SND_TONE
+                fdb     N2,0
+                fcb     1,SND_REST
+                fdb     0,0
+                fcb     3,SND_TONE
+                fdb     N3,0
+                fcb     1,SND_REST
+                fdb     0,0
+                fcb     8,SND_TONE
+                fdb     N1,0
                 fcb     0
+                endm
+fx_qmark:       JINGLE  J_C,J_DS,J_G
+fx_potion:      JINGLE  J_D,J_F,J_A
+fx_key:         JINGLE  J_E,J_G,J_B
+fx_open:        JINGLE  J_F,J_GS,J_C2
+fx_die:         ; Amos's death: electrocuted, "takka-takka-takka-takka!"
+                rept    4               ; (its bursts as his flashes: see
+                fcb     2,SND_NOISE     ; ... die_flash)
+                fdb     DIE_HALF,0
+                fcb     1,SND_REST
+                fdb     0,0
+                fcb     2,SND_NOISE
+                fdb     DIE_HALF2,0
+                fcb     3,SND_REST
+                fdb     0,0
+                endm
+                fcb     0
+; his flashes, dead: a bit a frame (1: seen), the first 49 frames (the
+; sound's bursts: a segment of n frames sounds n + 1)
+die_flash:      fcb     %11110011,%10000111,%00111000,%01110011,%10000111,%00111000,%00000000
 
 #include "gfx.asm"
 #include "frame.asm"
@@ -4027,6 +4215,7 @@ ox              rmb     1               ; ... where he was a move ago,
 oy              rmb     1
 axf             rmb     1               ; ... his place's fractions,
 ayf             rmb     1
+dframe          rmb     1               ; ... his frame as he died,
 speed           rmb     1               ; ... his speed (a fraction a frame),
 frame           rmb     1               ; ... his frame (AF_*),
 nframe          rmb     1               ; ... the frame he'd have,
@@ -4066,6 +4255,7 @@ rdx             rmb     1               ; ... its way,
 rdy             rmb     1
 rblk            rmb     1               ; ... (blocked),
 rhalf           rmb     1               ; ... (its turn to move: 0),
+rb_mess         rmb     1               ; ... (its box scrambled, not cleared),
 rtry            rmb     1               ; ... (placing: tries),
 tmp2            rmb     1
 rc_c0           rmb     1               ; ... (rclear: cells),
@@ -4110,6 +4300,7 @@ nav_t0          rmb     2               ; (the tests: the search's start,
 nav_cyc         rmb     2               ; ... its cycles)
 cyc0            rmb     2               ; (the tests: a pass's start,
 cycmax          rmb     2               ; ... the longest pass's cycles)
+sndtest         rmb     2               ; (the tests: a sound to play)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
 tc_m1           rmb     1               ; ... the last's, the bytes after
 tc_n            rmb     1               ; ... the first,

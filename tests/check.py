@@ -45,6 +45,10 @@ emulator (its tests/headless); make check runs it.
   kills    a Thug put each of 8 ways from Amos (room 043, its challenge
            done: an empty floor) and shot dead: the screen after as the
            room's model (no stray pixel of the shot or the Thug)
+  debris   a Thug shot: its box scrambled (orange pixels only) a moment,
+           no longer a robot; then floor
+  flash    Amos dead: seen and not each frame in time with the death's
+           bursts (AAA.. AAA.... four times), then gone till he's back
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -349,7 +353,8 @@ RB = f'mem:{at("robs")},{8*OS}'
 GO1 = ['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:40',
        f'until:{at("lp_end")}']
 def robots_of(m):
-    return [(m[i*OS], m[i*OS + 2], m[i*OS + 8]*256 + m[i*OS + 9]) for i in range(8) if m[i*OS + 8] or m[i*OS + 9]]
+    return [(m[i*OS], m[i*OS + 2], m[i*OS + 8]*256 + m[i*OS + 9]) for i in range(8)
+            if (m[i*OS + 8] or m[i*OS + 9]) and m[i*OS + 10] != 0xFF]      # (not one shot, scrambled)
 o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01',
               f'until:{at("lp_end")}', RB, 'frames:120', f'until:{at("lp_end")}', RB, f'mem:{at("dead")},1'],
              robots=True))      # (read as placed: the pass that entered the room)
@@ -396,6 +401,36 @@ for k, (sx, sy, d) in enumerate([(0, -1, 0x11), (1, -1, 0x19), (1, 0, 0x18), (1,
         bad.append(f'{["N","NE","E","SE","S","SW","W","NW"][k]}: {"shot" if dead_ else "NOT shot"}, '
                    f'{"clean" if clean else "STRAY PIXELS"}')
 check('kills', not bad, 'shot dead every way, nothing left behind' if not bad else '; '.join(bad))
+
+# debris: a Thug shot: its box scrambled (orange pixels, no other color)
+# a moment, then floor; the robot no longer a robot (not counted, no harm)
+o = mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+                    f'until:{at("lp_end")}', RB, f'mem:{at("rowtab")},2'], robots=True))
+row = o[1][0]*256 + o[1][1]
+box = mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+                      f'until:{at("lp_end")}', f'mem:{row + 0x4D*32 + 0x4F//4:04X},3'] +
+               [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(1, 14)], robots=True))
+px = [(b >> s_) & 3 for r in box for b in r for s_ in (6, 4, 2, 0)]
+messy = any(px) and all(p in (0, 2) for p in px)
+gone = mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:30',
+                       f'until:{at("lp_end")}', RB] +
+                [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(14)], robots=True))
+dying = [o[0][i*OS + 10] for i in range(8) if o[0][i*OS + 8] or o[0][i*OS + 9]]
+clear = not any(b for r in gone[1:] for b in r)
+check('debris', messy and 0xFF in dying and clear,
+      f'scrambled: {"yes" if messy else "NO"} ({sum(1 for p in px if p)} orange pixels), '
+      f'{"not a robot" if 0xFF in dying else "STILL A ROBOT"}; after: {"floor" if clear else "LEFT BEHIND"}')
+
+# flash: Amos into a wall (north from the start): he flashes, seen and not,
+# in time with the death's sound (die_flash), then gone till he's back
+AF_X = int(re.search(r'AF_X\s+equ\s+(\d+)', open(os.path.join(BUILD, 'amos_art.inc')).read())[1])
+cmds = ['frames:30', 'mpjoy:0,01']
+for i in range(110): cmds += ['frames:1', f'mem:{at("frame")},1', f'mem:{at("dead")},1']
+o = mems(run(cmds))
+seq = ''.join('.' if o[i][0] == AF_X else 'A' for i in range(0, len(o), 2) if o[i+1][0] and o[i+1][0] < 60)
+want = ('AAA..' 'AAA....') * 4
+check('flash', seq.startswith(want) and set(seq[len(want):]) <= {'.'},
+      f'seen/not each frame dead: {seq[:len(want)]}, then {"gone" if set(seq[len(want):]) <= {"."} else seq[len(want):]}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)
