@@ -93,6 +93,8 @@ R_DY            equ     O_USER+3
 RT_THUG         equ     1               ; (types)
 THUG_SPD        equ     $60             ; a Thug's speed (3/8 of a pixel a frame)
 RMARGIN         equ     6               ; robots keep this far from the screen's edges
+NPLACES         equ     11              ; a plus room's places (see nav_init)
+NEDGES          equ     14              ; ... their edges
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -1279,6 +1281,7 @@ enter:
                 jsr     obj_show        ; its object, its gate, the corners
                 jsr     gate_show
                 jsr     chal_show       ; (a challenge: its walls)
+                jsr     nav_init        ; (its ways round the barriers)
                 ldaa    ex              ; (Amos where he comes in: the robots
                 staa    ax              ; ... placed away from him)
                 ldaa    ey
@@ -2404,6 +2407,7 @@ rcl_no:         sec
 ; touching Amos: he's dead
 robots_move:
                 clr     ob_redraw
+                jsr     nav_plan        ; (Amos's place: the ways to him)
                 ldx     #robs
 rm_next:        stx     rp_
                 ldd     O_SPR,x
@@ -2431,36 +2435,39 @@ rm_next:        stx     rp_
                 bcc     rm_go
                 jsr     amos_dies       ; (caught)
                 ldx     rp_
-rm_go:          tst     R_TMR,x         ; stepping aside: its way kept
-                beq     rm_aim
-                dec     R_TMR,x
-                ldaa    R_DX,x
-                staa    rdx
-                ldaa    R_DY,x
-                staa    rdy
-                bra     rm_step
-rm_aim:         clr     rdx             ; Amos's way (2 pixels' slack)
+rm_go:
+                if      DEBUG
+                ldaa    rfreeze         ; (the tests: $A5, robots stand still)
+                cmpa    #$A5
+                bne     +
+                jmp     rm_anim
++
+                endif
+                jsr     rtarget         ; (where it heads: Amos, or the way to
+                clr     rdx             ; ... him round the barriers)
                 clr     rdy
-                ldaa    ax
+                ldaa    tgx             ; that way (a pixel's slack)
                 suba    rx
-                beq     +
-                bcs     rm_left
-                cmpa    #2
-                bcs     +
+                suba    #AW/2
+                beq     rm_ay
+                bmi     rm_left
+                cmpa    #1
+                bls     rm_ay
                 inc     rdx
-                bra     +
-rm_left:        cmpa    #-2
-                bcc     +
+                bra     rm_ay
+rm_left:        cmpa    #-1
+                bcc     rm_ay
                 dec     rdx
-+               ldaa    ay
+rm_ay:          ldaa    tgy
                 suba    ry
+                suba    #AH/2
                 beq     rm_step
-                bcs     rm_up
-                cmpa    #2
-                bcs     rm_step
+                bmi     rm_up
+                cmpa    #1
+                bls     rm_step
                 inc     rdy
                 bra     rm_step
-rm_up:          cmpa    #-2
+rm_up:          cmpa    #-1
                 bcc     rm_step
                 dec     rdy
 rm_step:        clr     rblk
@@ -2506,32 +2513,7 @@ rm_y:           ldx     rp_             ; down the same
                 staa    ry
                 bra     rm_anim
 rm_yb:          inc     rblk
-rm_anim:        ldx     rp_
-                tst     rblk            ; blocked: a step aside a while (across
-                beq     rm_frame        ; ... the way it was going)
-                tst     R_TMR,x
-                bne     rm_frame
-                jsr     rnd
-                anda    #31
-                adda    #20
-                ldx     rp_
-                staa    R_TMR,x
-                ldaa    rdy             ; (perpendicular: its dy for dx, and
-                staa    R_DX,x          ; ... a random way when that's 0)
-                bne     +
-                jsr     rnd
-                anda    #2
-                deca
-                ldx     rp_
-                staa    R_DX,x
-+               ldaa    rdx
-                staa    R_DY,x
-                bne     rm_frame
-                jsr     rnd
-                anda    #2
-                deca
-                ldx     rp_
-                staa    R_DY,x
+rm_anim:
 rm_frame:       ldx     rp_             ; its legs: a step every 8 frames, a
                 ldaa    rx              ; ... frame changed only when it hasn't
                 cmpa    rox             ; ... moved (no trail: see robots.spr)
@@ -2566,6 +2548,267 @@ rm_skip:        ldx     rp_
                 beq     +
                 jmp     rm_next
 +               rts
+
+; ---------------------------------------------------------------- the way
+; A plus room's places: the 9 boxes of its barriers' 3x3 grid (0-8: column
+; + 3 x row) and its two arms (9 west, 10 east); a barrier lies only on the
+; grid's lines, so two neighbouring boxes are joined unless the segment
+; between them is there (the room's barrier mask).  When Amos is in
+; another place, the next place on the way to him from each (nav_next:
+; the edge to cross); a robot heads for the middle of that edge, or, in
+; his place, for him.  (A hall: no grid, straight for him.)
+
+; nav_init: entering a room: its open edges
+nav_init:
+                clr     nav_on
+                ldaa    #$FF
+                staa    amos_node
+                ldx     rp
+                ldaa    R_FLAGS,x
+                bita    #F_HALL
+                bne     ni_done
+                inc     nav_on
+                ldd     R_SEGS,x
+                std     segw
+                clr     tmp             ; (each edge: open?)
+ni_edge:        ldab    tmp
+                ldaa    #5
+                mul
+                addd    #nav_edges
+                std     tmpx
+                ldx     tmpx
+                ldab    2,x             ; (its segment)
+                clra
+                cmpb    #$FF
+                beq     ni_open
+                ldx     #segw+1         ; (bit seg of the mask: the low byte
+                cmpb    #8              ; ... 0-7, the high 8-11)
+                bcs     +
+                subb    #8
+                ldx     #segw
++               ldaa    0,x
+-               tstb
+                beq     +
+                lsra
+                decb
+                bra     -
++               anda    #1
+                eora    #1              ; (a segment: shut)
+                bra     ni_set
+ni_open:        ldaa    #1
+ni_set:         ldx     #nav_open
+                ldab    tmp
+                abx
+                staa    0,x
+                inc     tmp
+                ldaa    tmp
+                cmpa    #NEDGES
+                bne     ni_edge
+ni_done:        rts
+
+; node_of: A = x, B = y (a point, pixels, lines) -> A its place
+node_of:
+                lsra                    ; (its cell across)
+                lsra
+                cmpa    #8
+                bcs     no_w
+                cmpa    #24
+                bcc     no_e
+                clr     tmp
+                cmpa    #13
+                bcs     +
+                inc     tmp
+                cmpa    #18
+                bcs     +
+                inc     tmp
++               ldaa    #171            ; (its cell down: y * 171 / 1024)
+                mul
+                lsra
+                lsra
+                ldab    tmp
+                cmpa    #9
+                bcs     +
+                addb    #3
+                cmpa    #19
+                bcs     +
+                addb    #3
++               tba
+                rts
+no_w:           ldaa    #9
+                rts
+no_e:           ldaa    #10
+                rts
+
+; nav_plan: Amos's place; when it's changed, every place's next edge on
+; the way to him (a breadth-first search from his place over the open
+; edges: each place once)
+nav_plan:
+                tst     nav_on
+                bne     +
+                rts
++               ldaa    ax
+                adda    #AW/2
+                ldab    ay
+                addb    #AH/2
+                jsr     node_of
+                cmpa    amos_node
+                bne     +
+                rts
++               staa    amos_node
+                ldx     #nav_dist       ; (none reached; his 0)
+                ldab    #NPLACES
+np_clr:         ldaa    #$7F
+                staa    0,x
+                ldaa    #$FF
+                staa    NPLACES,x       ; (nav_next)
+                inx
+                decb
+                bne     np_clr
+                ldx     #nav_dist
+                ldab    amos_node
+                abx
+                clr     0,x
+                ldaa    amos_node       ; (the queue: his place)
+                staa    nav_q
+                clr     nq_head
+                ldaa    #1
+                staa    nq_tail
+np_take:        ldab    nq_head         ; a place from the queue
+                cmpb    nq_tail
+                bne     np_have
+                rts
+np_have:        ldx     #nav_q
+                abx
+                ldaa    0,x
+                staa    nq_cur
+                inc     nq_head
+                clr     tmp             ; its open edges: the places beyond
+np_edge:        ldx     #nav_open
+                ldab    tmp
+                abx
+                tst     0,x
+                beq     np_next
+                ldaa    #5
+                mul
+                addd    #nav_edges
+                std     tmpx
+                ldx     tmpx
+                ldaa    0,x             ; (its other end)
+                cmpa    nq_cur
+                bne     np_b
+                ldaa    1,x
+                bra     np_other
+np_b:           ldab    1,x
+                cmpb    nq_cur
+                bne     np_next
+np_other:       ldx     #nav_dist       ; (not reached yet: one more step)
+                tab
+                abx
+                ldaa    0,x
+                cmpa    #$7F
+                bne     np_next
+                pshx
+                ldx     #nav_dist
+                ldab    nq_cur
+                abx
+                ldaa    0,x
+                inca
+                pulx
+                staa    0,x
+                ldaa    tmp
+                staa    NPLACES,x       ; (nav_next: this edge)
+                stx     tmpx            ; (queued: its number)
+                ldd     tmpx
+                subd    #nav_dist
+                ldx     #nav_q
+                pshb
+                ldab    nq_tail
+                abx
+                pulb
+                stab    0,x
+                inc     nq_tail
+np_next:        inc     tmp
+                ldaa    tmp
+                cmpa    #NEDGES
+                bne     np_edge
+                jmp     np_take
+
+; rtarget: the robot at (rx, ry) -> tgx, tgy: where it heads (a point)
+rtarget:
+                ldaa    ax              ; (Amos, unless the way's round)
+                adda    #AW/2
+                staa    tgx
+                ldaa    ay
+                adda    #AH/2
+                staa    tgy
+                tst     nav_on
+                beq     rt_done
+                ldaa    rx
+                adda    #AW/2
+                ldab    ry
+                addb    #AH/2
+                jsr     node_of
+                staa    rnode
+                cmpa    amos_node
+                beq     rt_done
+                ldx     #nav_next
+                tab
+                abx
+                ldab    0,x
+                cmpb    #$FF
+                beq     rt_done         ; (no way: straight for him)
+                stab    tmp             ; (the edge)
+                ldaa    #5
+                mul
+                addd    #nav_edges
+                std     tmpx
+                ldx     tmpx
+                ldaa    3,x             ; (the edge's middle, and a little past
+                staa    tgx             ; ... it into the next place, so it's
+                ldaa    4,x             ; ... crossed: its first place is left
+                staa    tgy             ; ... or above, its second right, below)
+                ldab    #1              ; (the way across: into the second
+                ldaa    0,x             ; ... place, or back into the first)
+                cmpa    rnode
+                beq     +
+                ldab    #-1
++               stab    t2
+                ldaa    tmp             ; (edges 0-5, 12, 13 across: x;
+                cmpa    #6              ; ... 6-11 down: y)
+                bcs     rt_x
+                cmpa    #12
+                bcc     rt_x
+                ldaa    #18
+                tst     t2
+                bpl     +
+                nega
++               adda    tgy
+                staa    tgy
+                rts
+rt_x:           ldaa    #12
+                tst     t2
+                bpl     +
+                nega
++               adda    tgx
+                staa    tgx
+rt_done:        rts
+
+nav_edges:      ; (a place, another, the barrier segment between them ($FF:
+                ; ... none), the middle of their shared edge: x, y)
+                fcb     0,1,$06,54,27
+                fcb     3,4,$07,54,84
+                fcb     6,7,$08,54,141
+                fcb     1,2,$09,74,27
+                fcb     4,5,$0A,74,84
+                fcb     7,8,$0B,74,141
+                fcb     0,3,$00,40,57
+                fcb     1,4,$01,62,57
+                fcb     2,5,$02,84,57
+                fcb     3,6,$03,40,117
+                fcb     4,7,$04,62,117
+                fcb     5,8,$05,84,117
+                fcb     9,3,$FF,30,84
+                fcb     5,10,$FF,98,84
 
 ; robot_hit: A = x, B = y, a shot's tip: carry set if it's in a robot's
 ; box: the robot gone, its points (a Thug 10)
@@ -3752,7 +3995,8 @@ ishift          rmb     1               ; (a corner's icon: its shift)
 robs            rmb     MAXR*OBJ_SIZE   ; the robots (the sprite manager's table)
 robs_end:
 gseed           rmb     1               ; the game's own number (its robots' counts)
-norobots        rmb     1               ; (the tests: $A5, rooms without robots)
+norobots        rmb     1               ; (the tests: $A5, rooms without robots,
+rfreeze         rmb     1               ; ... robots standing still)
 rp_             rmb     2               ; (robots: one,
 rx              rmb     1               ; ... its box's place,
 ry              rmb     1
@@ -3769,6 +4013,18 @@ hx              rmb     1               ; ... (a shot's tip),
 rox             rmb     1               ; ... where it was,
 roy             rmb     1
 ob_redraw       rmb     1               ; ... (on the object: draw it again)
+nav_on          rmb     1               ; the way: a plus room's (0: a hall),
+amos_node       rmb     1               ; ... Amos's place,
+nav_open        rmb     NEDGES          ; ... each edge open,
+nav_dist        rmb     NPLACES         ; ... each place's steps to him,
+nav_next        rmb     NPLACES         ; ... its edge on the way ($FF: none)
+nav_q           rmb     NPLACES         ; ... (the search's queue,
+nq_head         rmb     1               ; ... its head, tail,
+nq_tail         rmb     1
+nq_cur          rmb     1               ; ... the place taken)
+rnode           rmb     1               ; (a robot's place,
+tgx             rmb     1               ; ... its goal: x,
+tgy             rmb     1               ; ... y)
 hy              rmb     1
 chal_on         rmb     1               ; a challenge's walls up,
 chal_clr        rmb     1               ; ... cleared this frame (walls to go),

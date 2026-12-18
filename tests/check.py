@@ -39,6 +39,9 @@ emulator (its tests/headless); make check runs it.
   robots   room 001 entered: its Thugs placed (1-3, clear of the walls,
            48+ from Amos); standing still, they close in; one put east of
            him in his line: shot (gone, 10 points); one put on him: dead
+  pathing  room 049 (a barrier from the top wall down to row 19, open only
+           below it): a Thug top left, Amos top middle beyond the barrier:
+           it goes down, under and up, and gets him within 15 s
   kills    a Thug put each of 8 ways from Amos (room 043, its challenge
            done: an empty floor) and shot dead: the screen after as the
            room's model (no stray pixel of the shot or the Thug)
@@ -366,6 +369,14 @@ check('robots', placed and closer and shot and o[0][0] > 0,
       f'{"closing in" if closer else "NOT closing in"}; one in his line: {"shot" if shot else "NOT shot"}; '
       f'one on him: {"dead" if o[0][0] else "ALIVE"}')
 
+# pathing: room 049, the Thug top left of the barrier, Amos top middle
+o = mems(run(['frames:30', f'poke:{at("room")},31', f'poke:{at("ex")},3C18', f'poke:{at("goto")},01', 'frames:20',
+              f'poke:{at("robs")},2300170000000000{SYM["thug0_dsc"]:04X}0100', 'frames:400',
+              f'mem:{at("robs")},4', f'mem:{at("deaths")},1', 'frames:500', f'mem:{at("deaths")},1']))
+check('pathing', o[1][0] == 0 and o[0][0] + 1 >= 56 and o[2][0] >= 1,
+      f'after 6.7 s at ({o[0][0] + 1},{o[0][2] + 1}) (past the barrier, round its foot: {"yes" if o[0][0] + 1 >= 56 else "NO"}); '
+      f'Amos caught by 15 s: {"yes" if o[2][0] else "NO"}')
+
 # kills: room 043 cleared (its object taken), a Thug put 8 ways from Amos
 a43 = f'{SYM["objs"] + 43:04X}'
 thug = SYM["thug0_dsc"]
@@ -373,7 +384,7 @@ bad = []
 for k, (sx, sy, d) in enumerate([(0, -1, 0x11), (1, -1, 0x19), (1, 0, 0x18), (1, 1, 0x1A),
                                  (0, 1, 0x12), (-1, 1, 0x16), (-1, 0, 0x14), (-1, -1, 0x15)]):
     cx, cy = 64 + sx * 20, 84 + sy * 30
-    o = mems(run(['frames:30', f'poke:{a43},80', f'poke:{at("room")},2B', f'poke:{at("ex")},3C4E',
+    o = mems(run(['frames:30', f'poke:{a43},80', f'poke:{at("rfreeze")},A5', f'poke:{at("room")},2B', f'poke:{at("ex")},3C4E',
                   f'poke:{at("goto")},01', 'frames:30', f'poke:{at("robs")},{cx - 5:02X}00{cy - 7:02X}0000000000{thug:04X}0100',
                   'frames:2', 'mpjoy:0,10', 'frames:2', f'mpjoy:0,{d:02X}', 'frames:30', 'mpjoy:0,00', 'frames:4',
                   f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2',
