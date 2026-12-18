@@ -274,6 +274,7 @@ def wall_codes(w):
 
 
 NVAR = 64                       # placements a play picks from
+MAX_HELD = 6                    # keys a player may ever hold at once (the bar's room)
 
 
 def variants(w):
@@ -287,8 +288,8 @@ def variants(w):
         rng = random.Random(1000 + seed)
         seed += 1
         placed, _ = maps.place(w, rng)
-        if not maps.solve(w, placed):
-            continue
+        if not maps.solve(w, placed) or maps.most_held(w, placed) > MAX_HELD:
+            continue            # (the keys held: in the bar's MAX_HELD places)
         obj = maps.objects(w, placed, rng)
         start = w.find("S")
         free = sorted(n for n in obj if n != start)
@@ -340,6 +341,7 @@ def inc(w, out):
     V = variants(w)
     nfree = V[0][2]
     L.append(f"NVAR            equ     {NVAR}")
+    L.append(f"MAX_HELD        equ     {MAX_HELD}")
     L.append(f"NFREE           equ     {nfree}")
     L.append(f"VAR_SIZE        equ     {9 + (nfree + 7) // 8}")
     fcb("variants", [b for keys, bits, _ in V for b in keys + [(bits >> (8 * i)) & 255 for i in range((nfree + 7) // 8)]],

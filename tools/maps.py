@@ -318,6 +318,26 @@ def strategic(w, placed):
     return True
 
 
+def most_held(w, placed):
+    """the most keys a player could hold at once with these placements
+    (every order of opening keyholes tried: keys kept when they can be)"""
+    start = w.find("S")
+    reach = {}
+    seen, stack, top = {frozenset()}, [frozenset()], 0
+    while stack:
+        S = stack.pop()
+        if S not in reach:
+            reach[S] = set(w.reach(start, set(S)))
+        have = {k for k, n in placed.items() if n in reach[S]}
+        top = max(top, len(have) - len(S))
+        for k in have - S:
+            T = S | {k}
+            if T not in seen:
+                seen.add(T)
+                stack.append(T)
+    return top
+
+
 def keyhole_room(w, key):
     """the room a keyhole stands in: of the two its door joins, the one
     nearer the start (players come to it from there)"""

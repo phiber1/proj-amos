@@ -65,6 +65,8 @@ OB_SPOT         equ     $60             ; ... bits 5-6; its kind, bits 0-4)
 OB_KIND         equ     $1F
 OBJ_W           equ     8               ; an object: pixels across (2 bytes),
 OBJ_H           equ     12              ; ... lines
+KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them,
+KEYS_B          equ     10              ; ... their first byte across (pixel 40)
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -1150,6 +1152,7 @@ new_game:
                 staa    lives
                 clr     held
                 clr     held+1
+                clr     hcount
                 clr     opened
                 clr     opened+1
                 clr     over
@@ -1459,8 +1462,15 @@ th_stop:        sec
                 rts
 th_ok:          clc
                 rts
-th_key:         suba    #OB_KEY         ; a key: held
-                jsr     key_bit
+th_key:         suba    #OB_KEY         ; a key: held (at the end of the bar's line)
+                ldab    hcount
+                cmpb    #MAX_HELD
+                bcc     +
+                ldx     #hlist
+                abx
+                staa    0,x
+                inc     hcount
++               jsr     key_bit
                 oraa    held
                 staa    held
                 orab    held+1
@@ -1481,8 +1491,10 @@ th_hole:        suba    #OB_HOLE        ; a keyhole: its key held?
                 bne     +
                 andb    held+1
                 beq     th_stop         ; (no: it's solid)
-+               ldaa    tmp             ; yes: the key used up, the keyhole
-                jsr     key_bit         ; ... gone, its gate open
++               ldaa    tmp             ; yes: the key used up (out of the bar's
+                jsr     unhold          ; ... line, the rest closed up), the
+                ldaa    tmp             ; ... keyhole gone, its gate open
+                jsr     key_bit
                 coma
                 comb
                 anda    held
@@ -1541,6 +1553,27 @@ taken:
                 oraa    #OB_TAKEN
                 staa    0,x
                 jmp     obj_erase_cur
+
+; unhold: A = a key: out of the held list, the ones after it moved up
+unhold:
+                ldx     #hlist
+                ldab    hcount
+                beq     uh_done
+-               cmpa    0,x
+                beq     +
+                inx
+                decb
+                bne     -
+                rts                     ; (not in it)
++               decb                    ; (B: the ones after it)
+                beq     +
+-               ldaa    1,x
+                staa    0,x
+                inx
+                decb
+                bne     -
++               dec     hcount
+uh_done:        rts
 
 ; a_life: a life more (at most LIVES_MAX)
 a_life:
@@ -1755,30 +1788,55 @@ st_lives:
                 bra     -
 +               rts
 st_keys:
-                ldx     #SCREEN+128*32+25 ; keys held: black, then each key
-                jsr     st_clear
+                ldx     #SCREEN+KEYS_Y*32+KEYS_B ; the keys held: in the bar, between
+                ldab    #OBJ_H          ; ... the room's number and the area's,
+-               clr     0,x             ; ... in the order taken
+                clr     1,x
+                clr     2,x
+                clr     3,x
+                clr     4,x
+                clr     5,x
+                clr     6,x
+                clr     7,x
+                clr     8,x
+                clr     9,x
+                clr     10,x
+                clr     11,x
+                clr     12,x
+                clr     13,x
+                clr     14,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
                 clr     tmp
-                clr     t2
-st_key:         ldaa    t2              ; (key t2: held?)
-                jsr     key_bit
-                anda    held
-                bne     +
-                andb    held+1
-                beq     st_knext
-+               ldaa    tmp
-                jsr     st_place
-                addd    #SCREEN+130*32+25
-                std     tmpx
-                ldx     tmpx
-                ldaa    t2
+st_key:         ldaa    tmp
+                cmpa    hcount
+                bcc     +
+                asla                    ; (its place: byte, shift)
+                tab
+                ldx     #key_cols
+                abx
+                ldaa    1,x
+                staa    ishift
+                ldab    0,x
+                ldx     #SCREEN+KEYS_Y*32+KEYS_B
+                abx
+                pshx
+                ldx     #hlist
+                ldab    tmp
+                abx
+                ldaa    0,x
                 adda    #OB_KEY
+                pulx
                 jsr     pic_at
                 inc     tmp
-st_knext:       inc     t2
-                ldaa    t2
-                cmpa    #9
-                bne     st_key
-                rts
+                bra     st_key
++               rts
+key_cols:       fcb     0,0, 2,2, 5,0, 7,2, 10,0, 12,2  ; (10 pixels apart)
+
 ; st_clear: X = a corner's top-left byte: 7 bytes x 44 lines black
 st_clear:
                 ldab    #44
@@ -2800,6 +2858,8 @@ lives           rmb     1               ; ... lives,
 held            rmb     2               ; ... the keys held (a bit each: keys 0-7
                                         ; ... the second byte, 8 the first),
 opened          rmb     2               ; ... the keyholes opened (the same),
+hlist           rmb     MAX_HELD        ; ... the keys held, in the order taken,
+hcount          rmb     1               ; ... how many
 alarms          rmb     1               ; ... (HAZE's alarms raised: HAZE to come)
 over            rmb     1               ; GAME OVER: frames left (0: playing)
 seed            rmb     2               ; (the dice)
