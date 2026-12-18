@@ -91,7 +91,8 @@ R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
 R_DX            equ     O_USER+2        ; ... that way
 R_DY            equ     O_USER+3
 RT_THUG         equ     1               ; (types)
-THUG_SPD        equ     $60             ; a Thug's speed (3/8 of a pixel a frame)
+THUG_SPD        equ     $A0             ; a Thug's step (5/8 of a pixel a move: a
+                                        ; ... move every other frame, 5/16 a frame)
 RMARGIN         equ     6               ; robots keep this far from the screen's edges
 NPLACES         equ     11              ; a plus room's places (see nav_init)
 NEDGES          equ     14              ; ... their edges
@@ -2408,8 +2409,14 @@ rcl_no:         sec
 robots_move:
                 clr     ob_redraw
                 jsr     nav_plan        ; (Amos's place: the ways to him)
+                ldaa    frame_count     ; half the robots move each frame (the
+                anda    #1              ; ... rest only see if they touch him)
+                staa    rhalf
                 ldx     #robs
 rm_next:        stx     rp_
+                ldaa    rhalf           ; (this one's turn: every other frame,
+                eora    #1              ; ... its neighbour's the other)
+                staa    rhalf
                 ldd     O_SPR,x
                 bne     +
                 jmp     rm_skip
@@ -2435,7 +2442,10 @@ rm_next:        stx     rp_
                 bcc     rm_go
                 jsr     amos_dies       ; (caught)
                 ldx     rp_
-rm_go:
+rm_go:          tst     rhalf           ; not its turn: stands
+                beq     +
+                jmp     rm_anim
++
                 if      DEBUG
                 ldaa    rfreeze         ; (the tests: $A5, robots stand still)
                 cmpa    #$A5
@@ -4055,6 +4065,7 @@ ry              rmb     1
 rdx             rmb     1               ; ... its way,
 rdy             rmb     1
 rblk            rmb     1               ; ... (blocked),
+rhalf           rmb     1               ; ... (its turn to move: 0),
 rtry            rmb     1               ; ... (placing: tries),
 tmp2            rmb     1
 rc_c0           rmb     1               ; ... (rclear: cells),
