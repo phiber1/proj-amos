@@ -1759,14 +1759,14 @@ st_score:
                 staa    txt_col
                 ldaa    #3
                 staa    tx_n
-                ldx     #TXT_AT(4,0)
+                ldx     #TXT_AT(4,1)
                 ldd     #score
                 jsr     txt_bcd
                 ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldaa    #3
                 staa    tx_n
-                ldx     #TXT_AT(12,0)
+                ldx     #TXT_AT(12,1)
                 ldd     #hiscore
                 jmp     txt_bcd
 st_lives:
@@ -2722,7 +2722,7 @@ bar:
                 bne     -
                 ldaa    #TXT_ORANGE
                 staa    txt_col
-                ldx     #TXT_AT(BAR_Y,0)
+                ldx     #TXT_AT(BAR_Y,1)
                 ldd     #s_room
                 jsr     txt_str
                 ldab    room            ; three digits
@@ -2741,7 +2741,7 @@ bar:
                 staa    1,x
                 stab    2,x
                 clr     3,x
-                ldx     #TXT_AT(BAR_Y,5)
+                ldx     #TXT_AT(BAR_Y,6)
                 ldd     #numbuf
                 jsr     txt_str
                 ldx     #TXT_AT(BAR_Y,25)
