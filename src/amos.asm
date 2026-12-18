@@ -66,12 +66,6 @@ J_A equ N_A5
 J_B equ N_B5
 J_C2 equ N_C6
 #endif
-#ifndef STEP_MASK
-#define STEP_MASK 3                     /* a click every 4 frames he moves */
-#endif
-#ifndef STEP_HALF
-#define STEP_HALF 3000                  /* a footstep's tone (149 Hz) */
-#endif
 #ifndef ROBOT_HALF
 #define ROBOT_HALF 900                  /* "ew": from 497 Hz, */
 #endif
@@ -84,8 +78,18 @@ J_C2 equ N_C6
 #ifndef DIE_HALF2
 #define DIE_HALF2 400
 #endif
-SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
-SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
+#ifndef SPD_NORM
+#define SPD_NORM $80                    /* his speed: 1/2 a pixel a frame (256ths), */
+#endif
+#ifndef SPD_FAST
+#define SPD_FAST $FF                    /* ... fast step: a pixel (all but) */
+#endif
+#ifndef STRIDE
+#define STRIDE 3                        /* his legs change every 2^STRIDE pixels moved, a click each */
+#endif
+#ifndef CLICK_W
+#define CLICK_W 60                      /* a footstep's click: the speaker's pulse (loops of 4 cycles: 60, 0.27 ms) */
+#endif
 NSHOT           equ     2               ; Amos's shots in flight at most
 AIM_T           equ     4               ; frames a shot waits for its way (a
                                         ; ... diagonal's second key)
@@ -383,11 +387,9 @@ wk_move:        ldaa    ax              ; (where he was)
                 jmp     try_frame       ; (no move: his frame, if it fits)
 +               inc     steps           ; (his feet: a step every 4 pixels,
                 ldaa    steps           ; ... each a click: quicker as he
-                anda    #STEP_MASK      ; ... goes quicker)
+                anda    #(1<<STRIDE)-1  ; ... goes quicker)
                 bne     +
-                ldx     #fx_step
-                ldaa    #1
-                jsr     snd_play
+                jsr     click
 +
                 jsr     face            ; (and with them his frame)
                 ldaa    ax              ; on a wall?
@@ -439,12 +441,30 @@ try_frame:
                 staa    frame
 +               rts
 
+; click: a footstep: one short pulse of the speaker (a click, not a
+; tone), unless a sound is playing (the interrupt has the speaker then)
+click:
+                tst     snd_pri
+                bne     ck_r
+                ldaa    vdg_shadow      ; (flipped, a moment, flipped back)
+                eora    #VDG_SND
+                staa    vdg_shadow
+                staa    VDG
+                ldab    #CLICK_W
+ck_wait:        decb
+                bne     ck_wait
+                eora    #VDG_SND
+                staa    vdg_shadow
+                staa    VDG
+ck_r:           rts
+
 ; face: his frame: standing (facing us) still; walking, each way's two
 ; frames, changing every 4 pixels
 face:
                 ldab    steps
+                rept    STRIDE
                 lsrb
-                lsrb
+                endm
                 andb    #1              ; (which of the two)
                 ldaa    dx_
                 beq     fc_ud
@@ -4133,12 +4153,9 @@ s_room:         fcc     "ROOM "
 s_area:         fcc     "AREA "
                 fcb     0
 
-; The sounds (priorities: a step 1, a shot 2, a robot 3, an object 4,
+; The sounds (a footstep: click; priorities: a shot 2, a robot 3, an object 4,
 ; Amos's death 5: a higher one cuts a lower off; a tone's CPU cost is
 ; about 128 / HALF: kept low, in the game).
-fx_step:        fcb     1,SND_TONE      ; a footstep: a low click (a frame of
-                fdb     STEP_HALF,0     ; ... a low tone: a couple of waves)
-                fcb     0
 fx_zap:         fcb     5,SND_TONE      ; a shot: a quick falling zip
                 fdb     600,60
                 fcb     0

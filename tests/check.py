@@ -425,9 +425,11 @@ check('debris', messy and 0xFF in dying and clear,
 # in time with the death's sound (die_flash), then gone till he's back
 AF_X = int(re.search(r'AF_X\s+equ\s+(\d+)', open(os.path.join(BUILD, 'amos_art.inc')).read())[1])
 cmds = ['frames:30', 'mpjoy:0,01']
-for i in range(110): cmds += ['frames:1', f'mem:{at("frame")},1', f'mem:{at("dead")},1']
+for i in range(150): cmds += [f'until:{at("lp_draw")}', f'until:{at("lp_end")}',   # (every pass)
+                             f'mem:{at("frame")},1', f'mem:{at("dead")},1']
 o = mems(run(cmds))
-seq = ''.join('.' if o[i][0] == AF_X else 'A' for i in range(0, len(o), 2) if o[i+1][0] and o[i+1][0] < 60)
+by = {o[i+1][0]: o[i][0] for i in range(0, len(o), 2) if 0 < o[i+1][0] < 60}   # (each frame dead once:
+seq = ''.join('?' if d not in by else '.' if by[d] == AF_X else 'A' for d in range(59, 0, -1))  # ... by its count)
 want = ('AAA..' 'AAA....') * 4
 check('flash', seq.startswith(want) and set(seq[len(want):]) <= {'.'},
       f'seen/not each frame dead: {seq[:len(want)]}, then {"gone" if set(seq[len(want):]) <= {"."} else seq[len(want):]}')
