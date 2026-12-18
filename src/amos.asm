@@ -79,7 +79,16 @@ J_B equ N_B5
 J_C2 equ N_C6
 #endif
 #ifndef J_DECAY
-#define J_DECAY -24                     /* a pluck's width a frame (of 128) */
+#define J_DECAY -32                     /* a pluck's width a frame (of 128): to the floor in 4 */
+#endif
+#ifndef J_DECAY2
+#define J_DECAY2 -12                    /* ... the last note's (rings longer) */
+#endif
+#ifndef J_LEN
+#define J_LEN 5                         /* a note's frames (sounding one more) */
+#endif
+#ifndef J_LAST
+#define J_LAST 14                       /* ... the last note's */
 #endif
 #ifndef ZAP_HALF
 #define ZAP_HALF 750                    /* the shot: from 597 Hz, */
@@ -4268,18 +4277,18 @@ fx_robot:       fcb     4,SND_TONE      ; a robot gone: "ew-ew!", two quick
 ; the objects' jingle (Mark's): root, minor third, fifth, root, a key
 ; each: C a question mark, D a potion, E a key, F a keyhole opened
 JINGLE          macro   N1,N2,N3        ; (each note plucked: its width
-                fcb     3,SND_TONE|SND_PWM      ; ... falling, a string's decay)
-                fdb     N1,0
+                fcb     J_LEN,SND_TONE|SND_PWM  ; ... falling to the floor,
+                fdb     N1,0                    ; ... then silent: a string)
                 fcb     128,J_DECAY
-                fcb     3,SND_TONE|SND_PWM
+                fcb     J_LEN,SND_TONE|SND_PWM
                 fdb     N2,0
                 fcb     128,J_DECAY
-                fcb     3,SND_TONE|SND_PWM
+                fcb     J_LEN,SND_TONE|SND_PWM
                 fdb     N3,0
                 fcb     128,J_DECAY
-                fcb     12,SND_TONE|SND_PWM
+                fcb     J_LAST,SND_TONE|SND_PWM
                 fdb     N1,0
-                fcb     128,J_DECAY/2
+                fcb     128,J_DECAY2
                 fcb     0
                 endm
 fx_qmark:       JINGLE  J_C,J_DS,J_G
