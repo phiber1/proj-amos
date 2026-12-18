@@ -15,6 +15,8 @@ emulator (its tests/headless); make check runs it.
            start's exit, north into a wall: gone both, the screen as it
            was (the wall whole); taps fast: never more than two in flight
   diagonal a diagonal's two keys pressed a frame apart: one shot, diagonal
+  taps     fast taps changing way, fire held, each let go within the
+           gathering time: every one a shot (none lost)
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -122,6 +124,19 @@ o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'p
 on = [o[0][i*4:i*4+4] for i in range(2) if o[0][i*4]]
 check('diagonal', len(on) == 1 and on[0][3] == 1,
       f'{len(on)} shot(s), going {["N","NE","E","SE","S","SW","W","NW"][on[0][3]] if on else "-"}')
+
+# taps: in the start's arm (walls close above and below: each shot soon
+# gone, a slot free), fire held: N, S, N, S, N tapped two frames each, a
+# frame apart; then fire let go mid-gather (its shot goes)
+F = f'mem:{at("fired")},1'
+seq = ['frames:60', 'mpjoy:0,10', 'frames:2', F]
+for d in (0x11, 0x12, 0x11, 0x12, 0x11):
+    seq += [f'mpjoy:0,{d:02X}', 'frames:2', 'mpjoy:0,10', 'frames:1']
+seq += ['frames:8', F, 'mpjoy:0,18', 'frames:1', 'mpjoy:0,00', 'frames:3', F]
+o = mems(run(seq))
+n1, n2 = (o[1][0] - o[0][0]) % 256, (o[2][0] - o[1][0]) % 256
+check('taps', n1 == 5 and n2 == 1, f'{n1} shots from 5 quick taps, the way changing each time; '
+      f'fire let go mid-gather: {n2} shot')
 
 # contact: north from the start's arm into the wall above (row 9: lines
 # 56-58 its middle): the shot's last place drawn, tip just under it

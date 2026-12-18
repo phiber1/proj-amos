@@ -105,6 +105,8 @@ start:          sei
                 clr     steps
                 clr     prevjoy
                 clr     aiming
+                clr     aimdir
+                clr     aimrel
                 ldx     #shots          ; no shots
                 ldab    #NSHOT*SHREC
 -               clr     0,x
@@ -325,38 +327,62 @@ dying:
 
 ; control: fire held: Amos planted (facing us), a shot on each new press
 ; of fire or of a direction while the other is down; fire up: he walks.
-; A shot waits AIM_T frames after the press that starts it (more presses
-; meanwhile join it), then goes the way the stick points: a diagonal's
-; two keys, never quite pressed together, make one diagonal shot
+; A shot's way is gathered for AIM_T frames from the press that starts it
+; (a diagonal's two keys, never quite pressed together, make one diagonal
+; shot) and kept though the keys are let go; a new press after they were
+; let go sends it at once and starts the next; letting fire go sends it
+; too.  No tap is lost.
+DIRS            equ     J_UP|J_DOWN|J_LEFT|J_RIGHT
 control:
                 ldaa    joy
                 tab
                 eorb    prevjoy         ; (the new presses)
                 andb    joy
                 staa    prevjoy
+                stab    newkeys
                 bita    #J_FIRE
-                bne     +
+                bne     ct_fire
+                tst     aiming          ; fire let go: a shot gathering goes
+                beq     +
                 clr     aiming
-                jmp     walk
-+               stab    newkeys
-                ldaa    #AF_S
+                ldaa    aimdir
+                jsr     shoot
++               jmp     walk
+ct_fire:        ldaa    #AF_S
                 staa    nframe
                 jsr     try_frame
-                ldab    newkeys
-                tst     aiming          ; a shot waiting: its time up?
+                ldaa    joy
+                anda    #DIRS
+                staa    tmp             ; (the way held now)
+                tst     aiming
+                beq     ct_idle
+                tsta                    ; gathering: the keys let go?
+                bne     +
+                inc     aimrel
++               ldab    newkeys         ; a new press after they were: this
+                andb    #DIRS           ; ... one goes, the next starts
                 beq     +
+                tst     aimrel
+                beq     +
+                ldaa    aimdir
+                jsr     shoot
+                ldaa    joy
+                anda    #DIRS
+                bra     ct_start
++               ldaa    aimdir          ; (more keys: the same shot)
+                oraa    tmp
+                staa    aimdir
                 dec     aiming
                 bne     ct_done
-                ldaa    joy
-                anda    #J_UP|J_DOWN|J_LEFT|J_RIGHT
-                beq     ct_done         ; (let go meanwhile: none)
-                jmp     shoot
-+               andb    #J_FIRE|J_UP|J_DOWN|J_LEFT|J_RIGHT
+                jmp     shoot           ; (its time: it goes)
+ct_idle:        ldab    newkeys         ; a new press of fire or a way, the
+                andb    #J_FIRE|DIRS    ; ... other down too: a shot starts
                 beq     ct_done
-                ldaa    joy
-                anda    #J_UP|J_DOWN|J_LEFT|J_RIGHT
+                ldaa    tmp
                 beq     ct_done         ; (fire alone: nothing)
-                ldaa    #AIM_T          ; a shot: its way in a moment
+ct_start:       staa    aimdir
+                clr     aimrel
+                ldaa    #AIM_T
                 staa    aiming
 ct_done:        rts
 
@@ -414,6 +440,7 @@ sh_none:        rts                     ; (all in flight)
                 staa    SH_DIR,x
                 ldaa    #SH_NEW         ; (first drawn a step out: it starts
                 staa    SH_ON,x         ; ... over Amos)
+                inc     fired           ; (the tests: shots fired)
                 ldx     #fx_zap
                 ldaa    #1
                 jmp     snd_play
@@ -1796,6 +1823,7 @@ respawn         rmb     1               ; ... (back next frame)
 deaths          rmb     1               ; (deaths: for the tests)
 goto            rmb     1               ; (the tests: non-zero, enter room at ex, ey)
 loops           rmb     1               ; (the tests: the main loop's passes)
+fired           rmb     1               ; (the tests: shots fired)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
 tc_m1           rmb     1               ; ... the last's, the bytes after
 tc_n            rmb     1               ; ... the first,
@@ -1815,6 +1843,8 @@ numbuf          rmb     4               ; (the room's number, as text)
 prevjoy         rmb     1               ; the joystick last frame
 aiming          rmb     1               ; frames till a shot goes (0: none)
 newkeys         rmb     1               ; (the joystick's new presses)
+aimdir          rmb     1               ; a gathering shot's way (direction bits),
+aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
 shp             rmb     2               ; (a shot,
