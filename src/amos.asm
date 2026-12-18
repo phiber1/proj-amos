@@ -70,8 +70,10 @@ CW_BOT          equ     170             ; ... the line after their bottom (the
                                         ; ... room's bottom wall's from there),
 SLIT_H          equ     8               ; ... their slits' height (lines: a shot's
                                         ; ... through, never Amos: 12),
-CW_B1           equ     11              ; ... their bytes: pixels 44-47 and 48,
-CW_B2           equ     20              ; ... 80-83 and 84 (5 pixels each)
+CW_B1           equ     10              ; ... their bytes: 3 each, pixels 40-51
+CW_B2           equ     19              ; ... and 76-87 (12 pixels thick: a shot
+                                        ; ... is a while in a slit, which moves:
+                                        ; ... timing matters)
 KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them,
 KEYS_B          equ     10              ; ... their first byte across (pixel 40)
 
@@ -629,6 +631,8 @@ sv_step:        ldx     shp
                 stab    SH_Y,x
                 jsr     tip             ; (its tip: gone when that meets a wall)
                 jsr     on_screen
+                bcs     sv_wall
+                jsr     cw_body         ; (a challenge's walls: its whole height)
                 bcs     sv_wall
                 jsr     chal_hit        ; (a challenge's object: hit, cleared)
                 bcc     +
@@ -2153,13 +2157,11 @@ cw_line_on:
                 ldx     0,x
                 ldaa    #$FF
                 staa    CW_B1,x
-                staa    CW_B2,x
-                ldaa    CW_B1+1,x
-                oraa    #$C0
                 staa    CW_B1+1,x
-                ldaa    CW_B2+1,x
-                oraa    #$C0
+                staa    CW_B1+2,x
+                staa    CW_B2,x
                 staa    CW_B2+1,x
+                staa    CW_B2+2,x
                 rts
 cw_line_off:
                 tab
@@ -2168,13 +2170,11 @@ cw_line_off:
                 abx
                 ldx     0,x
                 clr     CW_B1,x
+                clr     CW_B1+1,x
+                clr     CW_B1+2,x
                 clr     CW_B2,x
-                ldaa    CW_B1+1,x
-                anda    #$3F
-                staa    CW_B1+1,x
-                ldaa    CW_B2+1,x
-                anda    #$3F
-                staa    CW_B2+1,x
+                clr     CW_B2+1,x
+                clr     CW_B2+2,x
                 rts
 
 ; cw_mask: A = a line, B = a byte across -> A the walls' pixels there (0:
@@ -2189,19 +2189,61 @@ cw_mask:
                 suba    slit_y          ; (in the slit: line - slit_y < SLIT_H)
                 cmpa    #SLIT_H
                 bcs     cm_none
-                cmpb    #CW_B1
-                beq     cm_full
-                cmpb    #CW_B2
-                beq     cm_full
-                cmpb    #CW_B1+1
-                beq     cm_edge
-                cmpb    #CW_B2+1
-                beq     cm_edge
+                subb    #CW_B1          ; (bytes CW_B1-CW_B1+2, CW_B2-CW_B2+2)
+                cmpb    #3
+                bcs     cm_full
+                subb    #CW_B2-CW_B1
+                cmpb    #3
+                bcs     cm_full
 cm_none:        clra
                 rts
 cm_full:        ldaa    #$FF
                 rts
-cm_edge:        ldaa    #$C0
+
+; cw_body: A = x, B = y, a shot's tip: carry set if the line above it or
+; below (the shot's whole height) is on a challenge's wall (A, B kept)
+cw_body:
+                tst     chal_on
+                beq     +
+                psha
+                pshb
+                decb
+                jsr     cw_pt
+                bcs     ++
+                tsx
+                ldab    0,x
+                incb
+                ldaa    1,x
+                jsr     cw_pt
+                bcs     ++
+                pulb
+                pula
++               clc
+                rts
++               pulb
+                pula
+                sec
+                rts
+; cw_pt: A = x, B = y: carry set if a challenge's wall is there
+cw_pt:
+                psha
+                tba                     ; (the line)
+                tsx
+                ldab    0,x
+                lsrb
+                lsrb                    ; (the byte)
+                jsr     cw_mask
+                tsx
+                ldab    0,x
+                andb    #3
+                ldx     #pix_bits
+                abx
+                anda    0,x
+                pula
+                beq     +
+                sec
+                rts
++               clc
                 rts
 
 ; chal_hit: A = x, B = y, a shot's tip: carry set if it's on a challenge's

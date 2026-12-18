@@ -97,8 +97,8 @@ def masked(scr, ob, gt, ch=b'\x00'):
     if ob[0]:
         a = ob[5]*256 + ob[6] - 0x4000
         clear(a % 32, a % 32 + 2, a // 32, a // 32 + 12)
-    if ch[0]:                           # (a challenge's walls: bytes 11-12, 20-21)
-        clear(11, 13, 11, 170); clear(20, 22, 11, 170)
+    if ch[0]:                           # (a challenge's walls: bytes 10-12, 19-21)
+        clear(10, 13, 11, 170); clear(19, 22, 11, 170)
     if gt[0]:
         if gt[1] & 1: clear(0, 1, 60, 114)
         if gt[1] & 4: clear(31, 32, 60, 114)
@@ -269,14 +269,21 @@ check('keyhole', o1[0][0] == 0 and o1[2][0] == 1 and o2[2][0] == 0 and o2[3][0] 
       f'without: alive {o1[0][0] == 0}, stopped at {o1[1][0]}, still there {o1[2][0] == 1}; with: '
       f'open {o2[2][0] == 0}, gate {"gone" if o2[3][0] == 0 else "shut"}, keys/opened {o2[4].hex()}')
 
-# challenge: room 017, Amos in its west arm, the arm's middle
+# challenge: room 017, Amos in its west arm, the arm's middle; the slit's
+# place when fired that lets the shot through: found by trying them
+def chal_try(sl):
+    o = mems(run(['frames:60', f'poke:{at("room")},11', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:40',
+                  f'until:{at("lp_end")}', f'poke:{at("slit_y")},{sl:02X}', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18',
+                  'frames:20', f'mem:{at("chal_on")},1']))
+    return o[0][0] == 0
+SLIT_OK = next((sl for sl in range(60, 100) if chal_try(sl)), 0)
 CH = f'mem:{at("chal_on")},2'
 SC = f'mem:{at("score")},3'
 go = ['frames:60', f'poke:{at("room")},11', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:40',
       f'until:{at("lp_end")}']
 o1 = mems(run(go + [CH, 'mpjoy:0,08', 'frames:60', f'mem:{at("deaths")},1']))
 o2 = mems(run(go + [f'poke:{at("slit_y")},10', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:20', CH, SC]))
-o3 = mems(run(go + [f'poke:{at("slit_y")},4A', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:20', CH, SC,
+o3 = mems(run(go + [f'poke:{at("slit_y")},{SLIT_OK:02X}', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:20', CH, SC,
                     f'mem:{at("fired")},1',
                     'mpjoy:0,04', 'frames:40', 'mpjoy:0,00', 'frames:5', f'poke:{at("room")},11',
                     f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:40', CH]))

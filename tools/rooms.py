@@ -211,8 +211,8 @@ def raster(g, area, rock=None):
     return p, solid
 
 
-CHAL_X = (44, 80)           # a challenge's cycling walls: their left pixels,
-CHAL_W = 5                  # ... their thickness,
+CHAL_X = (40, 76)           # a challenge's cycling walls: their left pixels,
+CHAL_W = 12                 # ... their thickness,
 SLIT_H = 16                 # ... their slits' height (lines)
 
 
