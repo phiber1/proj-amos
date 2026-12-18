@@ -128,8 +128,8 @@ J_C2 equ N_C6
 #ifndef SPD_FAST
 #define SPD_FAST $FF                    /* ... fast step: a pixel (all but) */
 #endif
-#ifndef STRIDE
-#define STRIDE 3                        /* his legs change every 2^STRIDE pixels moved, a click each */
+#ifndef STEP_T
+#define STEP_T 15                       /* his legs change every STEP_T frames walking, a click each */
 #endif
 #ifndef CLICK_W
 #define CLICK_W 60                      /* a footstep's click: the speaker's pulse (loops of 4 cycles: 60, 0.27 ms) */
@@ -242,6 +242,8 @@ start:          sei
                 clr     respawn
                 clr     goto
                 clr     steps
+                ldaa    #1              ; (his first step at once)
+                staa    step_t
                 clr     prevjoy
                 clr     aiming
                 clr     aimdir
@@ -400,7 +402,19 @@ wk_n:           ldab    ay
                 bne     wk_move
                 clrb                    ; (north)
                 jmp     leave
-wk_move:        ldaa    ax              ; (where he was)
+wk_move:        ldaa    dx_             ; his feet: walking, a step every
+                oraa    dy_             ; ... STEP_T frames, any way (a
+                bne     wk_feet         ; ... diagonal's no quicker), each a
+                ldaa    #1              ; ... click; standing: the next step
+                staa    step_t          ; ... at once
+                bra     wk_pos
+wk_feet:        dec     step_t
+                bne     wk_pos
+                ldaa    #STEP_T
+                staa    step_t
+                inc     steps
+                jsr     click
+wk_pos:         ldaa    ax              ; (where he was)
                 staa    ox
                 ldaa    ay
                 staa    oy
@@ -428,11 +442,6 @@ wk_move:        ldaa    ax              ; (where he was)
 +               tst     moved
                 bne     +
                 jmp     try_frame       ; (no move: his frame, if it fits)
-+               inc     steps           ; (his feet: a step every 4 pixels,
-                ldaa    steps           ; ... each a click: quicker as he
-                anda    #(1<<STRIDE)-1  ; ... goes quicker)
-                bne     +
-                jsr     click
 +
                 jsr     face            ; (and with them his frame)
                 ldaa    ax              ; on a wall?
@@ -502,12 +511,9 @@ ck_wait:        decb
 ck_r:           rts
 
 ; face: his frame: standing (facing us) still; walking, each way's two
-; frames, changing every 4 pixels
+; frames, changing each step (STEP_T frames)
 face:
                 ldab    steps
-                rept    STRIDE
-                lsrb
-                endm
                 andb    #1              ; (which of the two)
                 ldaa    dx_
                 beq     fc_ud
@@ -4433,7 +4439,8 @@ tline           rmb     1               ; (touch, the walls: a line,
 tbx             rmb     1               ; ... his first byte)
 py_             rmb     1               ; (point: its line)
 moved           rmb     1               ; ... (moved this frame),
-steps           rmb     1               ; ... frames he's moved (his feet),
+steps           rmb     1               ; ... his steps (his feet),
+step_t          rmb     1               ; ... frames till the next,
 dead            rmb     1               ; ... frames till he's back (0: alive),
 respawn         rmb     1               ; ... (back next frame)
 deaths          rmb     1               ; (deaths: for the tests)
