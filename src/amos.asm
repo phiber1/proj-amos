@@ -40,10 +40,6 @@ DEAD_T          equ     60              ; frames dead before he's back
 SPD_NORM        equ     $AB             ; his speed: 2/3 of a pixel a frame,
 SPD_FAST        equ     $FF             ; ... fast step: a pixel (all but)
 NSHOT           equ     2               ; Amos's shots in flight at most
-SHOT_OX         equ     AW/2+1          ; a new shot's point: from Amos's middle
-SHOT_OY         equ     AH/2+1          ; ... to just past his edge, his way
-                                        ; ... (its tail over him: his drawing,
-                                        ; ... after the shots', covers it)
 AIM_T           equ     4               ; frames a shot waits for its way (a
                                         ; ... diagonal's second key)
 SHOT_STEPS      equ     4               ; a shot's moves a frame (each a pixel
@@ -350,32 +346,30 @@ shoot:
                 bne     -
 sh_none:        rts                     ; (all in flight)
 +               stx     shp
-                ldx     #dir_dx         ; its point: at Amos's edge, his way
-                ldab    sdir
+                ldx     #shot_ox        ; its point: from Amos's middle, out
+                ldab    sdir            ; ... his way (shot_ox, shot_oy)
                 abx
                 ldaa    ax
                 adda    #AW/2
-                ldab    0,x
-                beq     ++
-                bmi     +
-                adda    #SHOT_OX
-                bra     ++
-+               suba    #SHOT_OX
-+               staa    t2              ; (x)
-                ldx     #dir_dy
-                ldab    sdir
-                abx
-                ldaa    ay
-                adda    #AH/2
-                ldab    0,x
-                beq     ++
-                bmi     +
-                adda    #SHOT_OY
-                bra     ++
-+               suba    #SHOT_OY
-+               tab                     ; (y)
+                adda    0,x
+                staa    t2              ; (x)
+                ldab    ay
+                addb    #AH/2
+                addb    8,x             ; (shot_oy; y)
                 ldaa    t2
+                pshb
+                psha
+                ldx     shp             ; (its tip, for the test)
+                ldaa    sdir
+                staa    SH_DIR,x
+                pula
+                pulb
+                pshb
+                psha
+                jsr     tip
                 jsr     on_screen       ; out of the play area, or in a wall: none
+                pula
+                pulb
                 bcs     sh_none
                 ldx     shp
                 staa    SH_X,x
@@ -388,6 +382,18 @@ sh_none:        rts                     ; (all in flight)
                 ldx     #fx_zap
                 ldaa    #1
                 jmp     snd_play
+
+; tip: A = x, B = y, a shot's point (shp: the shot) -> its tip's
+tip:
+                pshb
+                ldx     shp
+                ldab    SH_DIR,x
+                ldx     #tip_ox
+                abx
+                pulb
+                adda    0,x
+                addb    8,x
+                rts
 
 ; on_screen: A = x, B = y (a shot's point): carry set if it's off the play
 ; area (or too near its edge for the shot's shape) or on a wall or rock
@@ -478,6 +484,7 @@ sv_step:        ldx     shp
                 ldab    SH_Y,x
                 addb    sdy
                 stab    SH_Y,x
+                jsr     tip             ; (its tip: gone when that meets a wall)
                 jsr     on_screen
                 bcc     +
                 ldx     shp             ; gone
@@ -600,6 +607,14 @@ sx_row:         ldx     wptr
 dir_of:         fcb     $FF,0,4,$FF,6,7,5,$FF,2,1,3,$FF,$FF,$FF,$FF,$FF
 dir_dx:         fcb     0,1,1,1,0,-1,-1,-1      ; (a step across,
 dir_dy:         fcb     -2,-2,0,2,2,2,0,-2      ; ... down: lines)
+tip_ox:         fcb     0,2,3,2,0,-2,-3,-2      ; a shot's tip from its point (the
+tip_oy:         fcb     -3,-2,0,2,3,2,0,-2      ; ... wall test's: none of it in a wall)
+shot_ox:        fcb     0,1,5,1,0,-1,-5,-1      ; a new shot's point from Amos's
+shot_oy:        fcb     -2,-2,0,2,2,2,0,-2      ; ... middle (the part over him:
+                                                ; ... his drawing, after the
+                                                ; ... shots', covers it): its
+                                                ; ... first step brings it out
+                                                ; ... just clear of him
 
 ; amos_draw: Amos (frame `frame`) at (ax, ay): his box and the black
 ; pixel round it, 14 rows of 4 bytes from the frame's pre-shifted copy
