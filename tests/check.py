@@ -34,6 +34,8 @@ emulator (its tests/headless); make check runs it.
   clean    a shot fired at each place of the slit: after, the walls whole
            but for the slit (no hole), or (cleared) the room as the model
            (no stray pixel)
+  knockback a shot at a challenge's wall: no firing for CW_COOL frames,
+           then firing again; at a plain wall: no knock-back
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -317,6 +319,17 @@ for sl in range(60, 101, 2):
     elif masked(unfig(scr, *axy), ob, gt) != masked(unfig(model(17), *axy), ob, gt):
         bad.append(f'{sl}: stray pixels')
 check('clean', not bad, 'walls whole, no stray pixels, at every slit place' if not bad else '; '.join(bad[:5]))
+
+# knockback: in 017's arm (the slit elsewhere), a shot at the wall, then
+# another press at once (none), another after the knock-back (one)
+FC, FD = f'mem:{at("fire_cool")},1', f'mem:{at("fired")},1'
+o = mems(run(GO17 + [f'poke:{at("slit_y")},10', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12', FC, FD,
+                     'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8', FD, 'mpjoy:0,10', 'frames:30',
+                     'mpjoy:0,18', 'frames:8', FD]))
+p = mems(run(['frames:60', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:12', FC]))   # (a plain wall: the start's)
+check('knockback', o[0][0] > 0 and o[2][0] == o[1][0] and o[3][0] == o[1][0] + 1 and p[0][0] == 0,
+      f'after a shot at the wall: {o[0][0]} frames knocked back, a press then: '
+      f'{o[2][0] - o[1][0]} shots, after: {o[3][0] - o[2][0]}; at a plain wall: {p[0][0]}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)

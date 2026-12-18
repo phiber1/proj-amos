@@ -720,10 +720,10 @@ sv_step:        ldx     shp
                 staa    SH_ON,x
                 jmp     sv_draw
 sv_wall:        jsr     cw_column       ; (a challenge's wall: the knock-back,
-                bcc     +               ; ... no shot for a moment: no firing
+                bcc     sv_back         ; ... no shot for a moment: no firing
                 ldaa    #CW_COOL        ; ... blindly till one gets through)
                 staa    fire_cool
-+               ldx     shp             ; its tip at a wall (or the edge): back
+sv_back:        ldx     shp             ; its tip at a wall (or the edge): back
                 ldaa    SH_X,x          ; ... a step, drawn there against it
                 suba    sdx             ; ... this frame, gone the next
                 staa    SH_X,x
