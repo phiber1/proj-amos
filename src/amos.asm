@@ -32,6 +32,7 @@ NWALLS          equ     160             ; walls a room may list as it's built (t
                                         ; ... world's most: MAX_WALLS, checked)
 WALL_NEW        equ     $80             ; (a wall made, its slot to come)
 AW              equ     8               ; Amos's box: pixels across,
+AW_LINES        equ     13              ; (drawing him: lines a move covers)
 AH              equ     12              ; ... lines down
 AX_MAX          equ     128-AW          ; (his box's left at the east edge)
 AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
@@ -834,9 +835,10 @@ amos_draw:
                 ldaa    #12
                 staa    orows
                 staa    nrows
-                adda    oskip
-                adda    nskip
-                staa    cnt
+                ldaa    #AW_LINES       ; (always 13 lines: a still one's last
+                staa    cnt             ; ... line written back as it was)
+                ldx     #abuf
+                stx     abp
                 ldab    aline           ; the screen: the top line's window
                 ldx     #rowtab
                 abx
@@ -913,30 +915,120 @@ ad_n:           tst     nskip           ; his new row here: its place cleared,
 +               ldab    #6
                 abx
                 stx     nd_
-ad_put:         ldx     ascr            ; the line's 4 bytes, once each
+ad_put:         ldx     ascr            ; the line's 4 bytes as they'll be
                 ldaa    0,x
                 anda    akeep
                 oraa    arow
-                staa    0,x
-                ldaa    1,x
-                anda    akeep+1
-                oraa    arow+1
-                staa    1,x
+                ldab    1,x
+                andb    akeep+1
+                orab    arow+1
+                std     arow
                 ldaa    2,x
                 anda    akeep+2
                 oraa    arow+2
-                staa    2,x
-                ldaa    3,x
-                anda    akeep+3
-                oraa    arow+3
-                staa    3,x
+                ldab    3,x
+                andb    akeep+3
+                orab    arow+3
+                std     arow+2
                 ldab    #32
                 abx
                 stx     ascr
+                ldx     abp             ; (kept, written below at once)
+                ldd     arow
+                std     0,x
+                ldd     arow+2
+                std     2,x
+                ldab    #4
+                abx
+                stx     abp
                 dec     cnt
                 beq     +
                 jmp     ad_line
-+               ldaa    frame           ; (drawn so)
++               ldab    aline           ; then all 13 lines written in a burst,
+                ldx     #rowtab         ; ... faster than the beam (25 cycles a
+                                        ; ... line to its 57): the beam can
+                abx                     ; ... catch only one line of him half
+                abx                     ; ... way between two places
+                ldx     0,x
+                ldab    wbx
+                abx
+                ldd     abuf+0
+                std     0,x
+                ldd     abuf+2
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+4
+                std     0,x
+                ldd     abuf+6
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+8
+                std     0,x
+                ldd     abuf+10
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+12
+                std     0,x
+                ldd     abuf+14
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+16
+                std     0,x
+                ldd     abuf+18
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+20
+                std     0,x
+                ldd     abuf+22
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+24
+                std     0,x
+                ldd     abuf+26
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+28
+                std     0,x
+                ldd     abuf+30
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+32
+                std     0,x
+                ldd     abuf+34
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+36
+                std     0,x
+                ldd     abuf+38
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+40
+                std     0,x
+                ldd     abuf+42
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+44
+                std     0,x
+                ldd     abuf+46
+                std     2,x
+                ldab    #32
+                abx
+                ldd     abuf+48
+                std     0,x
+                ldd     abuf+50
+                std     2,x
+                ldaa    frame           ; (drawn so)
                 staa    dfr
                 ldaa    ax
                 staa    dax
@@ -2672,7 +2764,9 @@ ooff            rmb     1               ; ... the old one's byte in them,
 noff            rmb     1               ; ... the new one's,
 wbx             rmb     1               ; ... their first byte across,
 aline           rmb     1               ; ... the top line,
-ascr            rmb     2               ; ... a line's window's screen byte)
+ascr            rmb     2               ; ... a line's window's screen byte,
+abp             rmb     2               ; ... the lines as they'll be:
+abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... frames he's moved (his feet),
