@@ -260,6 +260,10 @@ start:          sei
                 staa    speed
                 ldaa    #SPD_NORMX
                 staa    speedx
+                ldaa    #SPD_NORM*181/256       ; (a diagonal: each way 1/sqrt 2
+                staa    speedd                  ; ... of its own: as fast as a
+                ldaa    #SPD_NORMX*181/256      ; ... straight line, no faster)
+                staa    speedxd
                 ldaa    #$FF            ; (nothing drawn yet: all of the first room)
                 staa    drawn_area
                 ldaa    #AF_X           ; (nothing of him drawn yet)
@@ -419,10 +423,17 @@ wk_pos:         ldaa    ax              ; (where he was)
                 ldaa    ay
                 staa    oy
                 clr     moved
+                ldd     speed           ; (straight: the speeds down, across;
+                tst     dx_             ; ... a diagonal: theirs)
+                beq     wk_sp
+                tst     dy_
+                beq     wk_sp
+                ldd     speedd
+wk_sp:          std     spd_y           ; (A down, B across)
                 ldaa    dx_             ; across: a pixel when the fraction
                 beq     +               ; ... carries
                 ldaa    axf
-                adda    speedx          ; (across: its own speed)
+                adda    spd_x           ; (across: its own speed)
                 staa    axf
                 bcc     +
                 ldaa    ax
@@ -432,7 +443,7 @@ wk_pos:         ldaa    ax              ; (where he was)
 +               ldaa    dy_             ; down the same
                 beq     +
                 ldaa    ayf
-                adda    speed
+                adda    spd_y
                 staa    ayf
                 bcc     +
                 ldaa    ay
@@ -4361,8 +4372,12 @@ room            rmb     1               ; the room we're in (out of the direct p
 area            rmb     1               ; ... its area (0-3)
 rp              rmb     2               ; ... its record
 dframe          rmb     1               ; ... his frame as he died,
-speed           rmb     1               ; ... his speed (a fraction a frame: down),
-speedx          rmb     1               ; ... (across),
+speed           rmb     1               ; ... his speed (a fraction a frame: down,
+speedx          rmb     1               ; ... across: these two in order),
+speedd          rmb     1               ; ... on a diagonal (down,
+speedxd         rmb     1               ; ... across),
+spd_y           rmb     1               ; ... this move's (down,
+spd_x           rmb     1               ; ... across),
 frame           rmb     1               ; ... his frame (AF_*),
 nframe          rmb     1               ; ... the frame he'd have,
 dfr             rmb     1               ; ... as drawn: frame, place,
