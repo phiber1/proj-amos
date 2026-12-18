@@ -56,8 +56,8 @@ SH_ENDING       equ     2               ; ... at a wall, its last frame,
 SH_NEW          equ     3               ; ... just fired: not drawn yet)
 
 ROOMS_N         equ     128             ; rooms (NROOMS, from world.inc: checked)
-LIVES0          equ     3               ; lives at the start,
-LIVES_MAX       equ     9               ; ... at most (as many as the corner shows)
+LIVES0          equ     4               ; lives at the start (Amos and 3 in reserve),
+LIVES_MAX       equ     10              ; ... at most (Amos and the 9 the corner shows)
 OVER_T          equ     180             ; GAME OVER: frames shown
 OB_TAKEN        equ     $80             ; (an object's byte: taken; its spot,
 OB_SPOT         equ     $60             ; ... bits 5-6; its kind, bits 0-4)
@@ -1584,12 +1584,14 @@ status:
                 ldx     #TXT_AT(12,0)
                 ldd     #hiscore
                 jsr     txt_bcd
-                ldx     #SCREEN+1*32+25 ; lives: black, then a little Amos each
-                jsr     st_clear
+                ldx     #SCREEN+1*32+25 ; lives in reserve (but the one playing):
+                jsr     st_clear        ; ... black, then a little Amos each
                 clr     tmp
 -               ldaa    tmp
+                inca
                 cmpa    lives
                 bcc     +
+                ldaa    tmp
                 jsr     st_place
                 addd    #SCREEN+3*32+25
                 std     tmpx
