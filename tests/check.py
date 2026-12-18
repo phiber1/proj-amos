@@ -7,6 +7,8 @@ emulator (its tests/headless); make check runs it.
            rooms tool's pictures), and the bar under it
   walk     Amos walked east out of the start: the room the map says
   wall     Amos walked into a wall: dead, and back where he came in
+  figure   Amos on the screen exactly his frame (nothing of an old one
+           left, none of him missing), read mid-walk each of 8 ways
   touch    dead only when one of his pixels would land on a wall's: north
            into the arm's wall (its lines 56-58), his hat stops on line
            59; west to the start's end wall (pixels 1-2), his hat's brim
@@ -96,6 +98,30 @@ o = mems(run(['frames:30', 'mpjoy:0,01', 'frames:60', f'mem:{at("deaths")},1', f
               'mpjoy:0,00', 'frames:80', f'mem:{at("ax")},2', f'mem:{at("ex")},2']))
 check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
       f'{o[0][0]} deaths, dying {o[1][0]}; back at {tuple(o[2])} (came in at {tuple(o[3])})')
+
+# figure: walking each way from a hall's or room's middle, read while moving
+import re as _re
+_art = open(os.path.join(BUILD, 'amos_art.inc')).read()
+ART = [int(v, 16) for v in _re.findall(r'\$([0-9A-F]{2})', _art.split('amos_pre:')[1])]
+def figure(scr, room, ax, ay, f):
+    """the screen as it should be: the room's model, Amos drawn in it"""
+    b = bytearray(model(room))
+    base = (f*4 + (ax & 3))*72
+    for r in range(12):
+        for k in range(3):
+            i = (ay + r)*32 + (ax >> 2) + k
+            if i < len(b):
+                b[i] = (b[i] & ART[base + r*6 + k]) | ART[base + r*6 + 3 + k]
+    return bytes(b) == scr
+bad = []
+for room, d in ((2, 0x02), (2, 0x01), (1, 0x08), (1, 0x04), (1, 0x0A), (1, 0x09), (1, 0x06), (1, 0x05)):
+    for n in (5, 9, 14):
+        o = mems(run(['frames:30', f'poke:{at("room")},{room:02X}', f'poke:{at("ex")},3C40', f'poke:{at("goto")},01',
+                      'frames:40', f'mpjoy:0,{d:02X}', f'frames:{n}', 'mem:4000,' + str(PLAY * 32),
+                      f'mem:{at("ax")},2', f'mem:{at("frame")},1', f'mem:{at("dead")},1']))
+        if o[3][0] == 0 and not figure(o[0], room, *o[1], o[2][0]):
+            bad.append(f'{d:02X}/{n}')
+check('figure', not bad, 'drawn exactly, every way' if not bad else 'wrong: ' + ' '.join(bad))
 
 # touch: north, then west, from the start's way in (16, 81)
 o = mems(run(['frames:60', 'mpjoy:0,01', 'frames:60', f'mem:{at("ax")},2', f'mem:{at("dead")},1']))

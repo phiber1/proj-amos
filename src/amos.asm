@@ -746,15 +746,15 @@ amos_draw:
                 stx     np_
                 ldd     wptr
                 std     nd_
-                ldaa    day             ; the rows: from the higher top, each
-                suba    ay              ; ... one's own from its top
-                bcs     +
-                staa    nskip           ; (he's higher now)
-                clr     oskip
+                ldaa    day             ; the rows: line by line from the
+                suba    ay              ; ... higher top, each from its own
+                bcs     +               ; ... (the lower one waits)
+                staa    oskip           ; (he's moved up: the old is lower)
+                clr     nskip
                 bra     ++
 +               nega
-                staa    oskip
-                clr     nskip
+                staa    nskip           ; (down: the new is lower)
+                clr     oskip
 +               ldaa    #12
                 staa    orows
                 staa    nrows
