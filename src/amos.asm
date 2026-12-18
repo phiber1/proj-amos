@@ -75,7 +75,7 @@ CW_BOT          equ     170             ; ... the line after their bottom (the
 #define CW_COOL 30                      /* frames Amos can't fire after a shot hits a challenge's wall */
 #endif
 #ifndef SLIT_SPD
-#define SLIT_SPD 4                      /* their slits' speed: quarter-lines a frame (4: a line) */
+#define SLIT_SPD 6                      /* their slits' speed: quarter-lines a frame (6: 1.5 lines; Mark's choice) */
 #endif
 CW_B1           equ     10              ; ... their bytes: 3 each, pixels 40-51
 CW_B2           equ     19              ; ... and 76-87 (12 pixels thick: a shot

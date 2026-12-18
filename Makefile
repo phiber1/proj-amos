@@ -8,8 +8,9 @@
 #                        headless (needs the VMC10 for Linux emulator)
 #   make map             build/world.png, the four areas' maps
 #   make DEBUG=0         release build: no debug-port writes
-#   make run CPPDEFS="-DSLIT_SPD=6"   the challenges' slits faster (quarter-
-#                        lines a frame; 4 normal); -DSLIT_H=n their height
+#   make run CPPDEFS="-DSLIT_SPD=7"   the challenges' slits faster (quarter-
+#                        lines a frame; 6 normal); -DSLIT_H=n their height,
+#                        -DCW_COOL=n the knock-back (frames)
 
 ENGINE  ?= engine
 VMC10   ?= $(HOME)/vmc10-linux
