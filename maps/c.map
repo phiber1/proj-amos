@@ -1,10 +1,11 @@
-# Area C: a web of tubes (T's, a cross) between chambers; d locks its back
-# street, where the key challenge waits and the challenge at f leads to D
-O-H-O-H-O-H-O-H-O
+# Area C (white): a web of tubes (T's, a cross) between chambers; the
+# challenge at e locks the top street's end; f locks the back street, where
+# the key challenge (the key h) waits and the door to D (g, solid orange)
+O-H-O-H-O-H-CeH-O
   |       |
   H-O   O-H-C
   |       |
-O-H-O-H-O-H-OdH
+O-H-O-H-O-H-OfH
               |
               H
               |

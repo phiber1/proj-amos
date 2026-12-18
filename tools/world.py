@@ -274,11 +274,10 @@ NVAR = 64                       # placements a play picks from
 
 
 def variants(w):
-    """NVAR plays' objects, each proven solvable: the keys' rooms (KEYS
-    but the fixed one), the free rooms' potions (bit set) and question
-    marks (in order of room number); and the free rooms' order"""
+    """NVAR plays' objects, each proven solvable (and every sub-area worth
+    opening): the keys' rooms (all of KEYS, the fixed ones too), the free
+    rooms' potions (bit set) and question marks (in order of room number)"""
     import random
-    fixed = set(w.fixed)
     out = []
     seed = 0
     while len(out) < NVAR:
@@ -290,7 +289,7 @@ def variants(w):
         obj = maps.objects(w, placed, rng)
         start = w.find("S")
         free = sorted(n for n in obj if n != start)
-        keys = [placed[k] for k in maps.KEYS if k not in fixed]
+        keys = [placed[k] for k in maps.KEYS]
         bits = 0
         for i, n in enumerate(free):
             if obj[n] == "p":
@@ -330,20 +329,17 @@ def inc(w, out):
     fcb("wall_col", [v for a in "ABCD" for v in wall_bytes(a)], 8)
     for a in "ABCD":
         fcb(f"rock_{a.lower()}", rock_tile(a), TILE_W)
-    # objects: each keyhole's room; the fixed key (the key challenge's);
-    # the plays' placements (keys' rooms, then the free rooms' potions:
+    # objects: each keyhole's room; the plays' placements (the nine keys'
+    # rooms, then the free rooms' potions:
     # a bit each, the free rooms in order of number)
     fcb("kh_room", [maps.keyhole_room(w, k) for k in maps.KEYS])
-    (fk, fr), = w.fixed.items()
-    L.append(f"FIXED_KEY       equ     {maps.KEYS.index(fk)}")
-    L.append(f"FIXED_ROOM      equ     {fr}")
     V = variants(w)
     nfree = V[0][2]
     L.append(f"NVAR            equ     {NVAR}")
     L.append(f"NFREE           equ     {nfree}")
-    L.append(f"VAR_SIZE        equ     {8 + (nfree + 7) // 8}")
+    L.append(f"VAR_SIZE        equ     {9 + (nfree + 7) // 8}")
     fcb("variants", [b for keys, bits, _ in V for b in keys + [(bits >> (8 * i)) & 255 for i in range((nfree + 7) // 8)]],
-        8 + (nfree + 7) // 8)
+        9 + (nfree + 7) // 8)
     L.append("rock_tab:       fdb     rock_a,rock_b,rock_c,rock_d")
     open(out, "w").write("\n".join(L) + "\n")
 

@@ -39,17 +39,22 @@ from collections import deque
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAPS = os.path.join(HERE, "..", "maps")
 AREAS = "ABCD"
-NAMES = {"A": "Black", "B": "Blue", "C": "Green", "D": "Red"}   # (working names)
+NAMES = {"A": "Dithered", "B": "Blue", "C": "White", "D": "Orange"}   # (its walls)
 KEYS = "abcdefghi"
 # each key's colors: its loop, then its stem (O orange, B blue, W white); its
-# keyhole's plate the same, top half and bottom.  Keyholes in one area must
-# differ in their pair of colors (no mirrors: OW and WO) and in their loops
+# keyhole's plate the same, top half and bottom.  Each area after A has a
+# color, its walls' (AREA_COLOR); its door (the one way in, from the area
+# before) opens with the solid key of that color; its two sub-area keys
+# (keyholes inside it, each opening a pocket worth having) have loops of
+# that color.  A has no sub-area keyholes: its challenge guards its pocket.
 POTIONS, MARKS = 22, 21     # a play's other objects: every plus room holds exactly one
                             # ... object (a key, a keyhole, a potion or a question mark), as
                             # ... does every challenge; the start's a question mark (points)
-CHALLENGE_KEYS = "cefgh"    # keyholes in challenge rooms (the rest: plain open rooms)
-COLORS = {"a": "OB", "b": "OO", "c": "BB", "d": "BW", "e": "WW",
-          "f": "OW", "g": "BO", "h": "WB", "i": "WO"}
+CHALLENGE_KEYS = "bdegh"    # keyholes in challenge rooms (the rest: plain open rooms)
+COLORS = {"a": "BB", "b": "BO", "c": "BW",          # B's door, B's sub-areas
+          "d": "WW", "e": "WB", "f": "WO",          # C's door, C's
+          "g": "OO", "h": "OB", "i": "OW"}          # D's door, D's
+AREA_COLOR = {"B": "B", "C": "W", "D": "O"}
 SIDES = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
 OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
 
@@ -216,13 +221,17 @@ def check_rules(w):
         errs.append(f"{len(chal)} challenge rooms (10 wanted, one of them the key's)")
     kr = {k: keyhole_room(w, k) for k in KEYS}
     reward = [n for n in chal if w.kind(n) == "C" and n not in kr.values()]
-    for a in AREAS:
-        here = [n for n in reward if w.at[n][0] == a]
-        if len(here) != 1:
+    for a in AREAS:         # (one reward challenge an area: A's on a way through,
+        here = [n for n in reward if w.at[n][0] == a]       # ... guarding its pocket;
+        if len(here) != 1:                                  # ... the others dead ends)
             errs.append(f"area {a}: {len(here)} reward challenge rooms, not one")
-    for n in reward + [n for n in chal if w.kind(n) == "K"]:
-        if len(w.exits[n]) != 1:
-            errs.append(f"challenge room {n:03d}: not a dead end (it would block a way through)")
+        for n in here:
+            if (len(w.exits[n]) == 2) != (a == "A"):
+                errs.append(f"challenge room {n:03d}: {len(w.exits[n])} exits "
+                            f"({'a way through' if a == 'A' else 'a dead end'} wanted)")
+    for n in chal:
+        if w.kind(n) == "K" and len(w.exits[n]) != 1:
+            errs.append(f"key challenge {n:03d}: not a dead end")
     for k in KEYS:
         r = kr[k]
         if r is None:
@@ -234,8 +243,10 @@ def check_rules(w):
         elif w.kind(r) != "O":
             errs.append(f"keyhole {k}: room {r:03d} not a plain open room")
     for k, r in w.fixed.items():
-        if w.kind(r) != "K":
-            errs.append(f"key {k} fixed in room {r:03d}, not the key challenge")
+        if w.kind(r) not in "KO":
+            errs.append(f"key {k} fixed in room {r:03d}, a {w.kind(r)}")
+    if sum(1 for r in w.fixed.values() if w.kind(r) == "K") != 1:
+        errs.append("the key challenge holds no fixed key")
     lk = w.locks()
     for key in KEYS:
         if key not in lk:
@@ -248,14 +259,33 @@ def check_rules(w):
     for key, c in cnt.items():
         if c != 2:
             errs.append(f"key {key}: {c // 2} keyholes, not one")
-    for a in AREAS:
-        here = sorted(k for k in KEYS if w.keyarea.get(k) == a)
-        for i, k in enumerate(here):
-            for j in here[i + 1:]:
-                if set(COLORS[k]) == set(COLORS[j]):
-                    errs.append(f"area {a}: keyholes {k} ({COLORS[k]}) and {j} ({COLORS[j]}): the same colors")
-                elif COLORS[k][0] == COLORS[j][0]:
-                    errs.append(f"area {a}: keyholes {k} ({COLORS[k]}) and {j} ({COLORS[j]}): the same loop color")
+    doors = {}              # one way into each area: its door, its solid key
+    for n, ex in w.exits.items():
+        for side, (m, key) in ex.items():
+            a, b = w.at[n][0], w.at[m][0]
+            if a != b and AREAS.index(b) > AREAS.index(a):
+                doors.setdefault(b, []).append((n, m, key))
+    for b in AREAS[1:]:
+        ds = doors.get(b, [])
+        if len(ds) != 1:
+            errs.append(f"area {b}: {len(ds)} ways in, not one")
+            continue
+        n, m, key = ds[0]
+        if AREAS.index(w.at[n][0]) != AREAS.index(b) - 1:
+            errs.append(f"area {b}: its door not from the area before it")
+        if key is None or COLORS[key] != AREA_COLOR[b] * 2:
+            errs.append(f"area {b}: its door ({n:03d}-{m:03d}) not locked by its solid key")
+    for key, rooms in lk.items():   # sub-area keyholes: inside an area after A,
+        a = {w.at[n][0] for n in rooms}                     # ... loops its color
+        if len(a) == 1:
+            a = a.pop()
+            if a == "A":
+                errs.append(f"keyhole {key}: a sub-area keyhole in area A")
+            elif COLORS[key][0] != AREA_COLOR[a] or COLORS[key][1] == COLORS[key][0]:
+                errs.append(f"keyhole {key} ({COLORS[key]}): in area {a}, its loop not {AREA_COLOR[a]} (or solid)")
+    for k in KEYS:
+        if not subarea(w, k) and len({w.at[n][0] for n in lk.get(k, ())}) == 1:
+            errs.append(f"keyhole {k}: opens nothing new")
     start, final = w.find("S"), w.find("F")
     for k in KEYS:          # (a keyhole: an object, so in an open room)
         r = keyhole_room(w, k)
@@ -266,6 +296,26 @@ def check_rules(w):
     if final in w.reach(start, set()):
         errs.append("the final room reachable with no keys")
     return errs
+
+
+def subarea(w, key):
+    """the rooms only that keyhole lets a player reach (every other key held)"""
+    start = w.find("S")
+    return set(w.reach(start, set(KEYS))) - set(w.reach(start, set(KEYS) - {key}))
+
+
+def strategic(w, placed):
+    """every sub-area keyhole's pocket holds a key (or the way to the
+    final room)"""
+    final = w.find("F")
+    lk = w.locks()
+    for k in KEYS:
+        if len({w.at[n][0] for n in lk[k]}) != 1:
+            continue        # (an area's door)
+        pocket = subarea(w, k)
+        if final not in pocket and not any(r in pocket for kk, r in placed.items() if kk != k):
+            return False
+    return True
 
 
 def keyhole_room(w, key):
@@ -281,6 +331,15 @@ def keyhole_room(w, key):
 
 
 def place(w, rng):
+    """one game's keys (place_once), tried till every sub-area's worth opening"""
+    for _ in range(500):
+        placed, order = place_once(w, rng)
+        if strategic(w, placed):
+            return placed, order
+    fail("no placement with every sub-area worth opening")
+
+
+def place_once(w, rng):
     """one game's keys, placed as a player could find them: each in a
     room reachable with the keys before it (deeper rooms likelier); a
     fixed key (the key challenge's) counts once its room is in reach"""
@@ -393,7 +452,7 @@ def main():
 def draw(w, out):
     from PIL import Image, ImageDraw
     CW, CH, M = 64, 44, 30
-    col = {"A": (130, 130, 130), "B": (60, 90, 210), "C": (40, 150, 60), "D": (190, 50, 50)}
+    col = {"A": (130, 130, 130), "B": (60, 90, 210), "C": (200, 200, 200), "D": (225, 120, 40)}
     rgb = {"O": (235, 130, 50), "B": (50, 110, 235), "W": (240, 240, 240)}
 
     def keyhole(cx, cy, key, r=7):

@@ -1,13 +1,14 @@
-# Area A (start): two streets of chambers, tubes between; a locks the way down
-# to the lower street, where the area's challenge waits
+# Area A (start): two streets of chambers, tubes between; the door to B (a,
+# solid blue) at the top street's east end (links.txt); the challenge 017
+# guards the lower street, at its end 031 with the blue/orange key (b)
 O-H S-H-O-H-O
   |       |
   H       H
   |       |
-O-H-O-H-O-H-O-H-OaH
+O-H-O-H-O-H-O-H-C-H
                   |
                   H
                   |
     O-H-O-H-O-H-O-H
       |   |
-    O-H   H-C
+    O-H   H-O

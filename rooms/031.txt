@@ -1,4 +1,4 @@
-; room 031: challenge room, area A, exits W
+; room 031: open room, area A, exits W, barriers: two H9:13-18 H9:18-24 V13:9-19
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -8,20 +8,20 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-########                ########
-                               #
-                               #
-                               #
-                               #
-                *              #
-                               #
-                               #
-                               #
-                               #
-########                ########
+########     ###################
+             #                 #
+             #                 #
+             #                 #
+      *      #                 #
+             #                 #
+             #                 #
+             #                 #
+             #                 #
+             #                 #
+########     #          ########
+RRRRRRR#            *   #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#       *        #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

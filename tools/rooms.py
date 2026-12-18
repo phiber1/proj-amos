@@ -53,13 +53,13 @@ def grain(x, y):
     return v ^ (v >> 16)
 
 
-# each area: its rock, its walls (paired for contrast; see the mockups)
+# each area: its rock, its walls.  A's walls an orange dither; the later
+# areas' walls solid, each its color (its door's key's: tools/maps.py)
 STYLE = {
     "A": (lambda x, y: B if grain(x, y) % 5 == 0 else K, lambda x, y: O if (x + y // 2) % 2 == 0 else K),
-    "B": (lambda x, y: O if grain(x, y) % 5 == 0 else K, lambda x, y: B if (x + y // 2) % 2 == 0 else K),
-    "C": (lambda x, y: W if grain(x, y) % 6 == 0 else K, lambda x, y: O if (x + y // 2) % 2 == 0 else K),
-    "D": (lambda x, y: (O if grain(x, y) % 2 else B) if grain(x, y) % 9 < 2 else K,
-          lambda x, y: B if (x + y // 2) % 2 == 0 else W),
+    "B": (lambda x, y: O if grain(x, y) % 5 == 0 else K, lambda x, y: B),
+    "C": (lambda x, y: W if grain(x, y) % 6 == 0 else K, lambda x, y: W),
+    "D": (lambda x, y: (O if grain(x, y) % 2 else B) if grain(x, y) % 9 < 2 else K, lambda x, y: O),
 }
 
 
@@ -487,20 +487,37 @@ def design_all(w, fresh=False):
     import random
     os.makedirs(ROOMS, exist_ok=True)
     opens = sorted((n for n in w.at if w.kind(n) in "OS"), key=lambda n: (w.at[n][0], w.at[n][2], w.at[n][1]))   # (reading order)
-    kinds = {}
-    step = len(opens) / 13
-    picks = [opens[int(i * step + step / 2)] for i in range(13)]
-    for i, n in enumerate(picks):
-        kinds[n] = "horiz" if i in (1, 4, 7, 10) else "vert"
-    for n in opens:
-        kinds.setdefault(n, "two")
     D = designs()
     shape = {es: (k, i) for k in D for i, g in enumerate(D[k]) for es in g}
-    keep = {}
+    keep, rewrite = {}, {}
+    kinds = {}
+    if not fresh:           # (rooms whose design still passes keep it and its kind;
+        for n in opens:     # ... one whose exits changed, redrawn with the same barriers)
+            k, es = parse(n)
+            if k is not None and shape.get(es, (None,))[0] == k:
+                kinds[n] = k
+                head = open(path(n)).readline()
+                if f"exits {''.join(sorted(w.exits[n]))}," in head:
+                    keep[n] = es
+                else:
+                    rewrite[n] = es
+    want = {"vert": 9, "horiz": 4}
+    have = {k: sum(1 for v in kinds.values() if v == k) for k in want}
+    new = [n for n in opens if n not in kinds]
+    if fresh or not kinds:  # (fresh: spread through the areas)
+        step = len(opens) / 13
+        picks = [opens[int(i * step + step / 2)] for i in range(13)]
+        for i, n in enumerate(picks):
+            kinds[n] = "horiz" if i in (1, 4, 7, 10) else "vert"
+    else:                   # (else the new rooms make up the counts)
+        for n in new:
+            for k in ("vert", "horiz"):
+                if have[k] < want[k]:
+                    kinds[n] = k
+                    have[k] += 1
+                    break
     for n in opens:
-        k, es = parse(n)
-        if not fresh and k == kinds[n] and shape.get(es, (None,))[0] == k:
-            keep[n] = es
+        kinds.setdefault(n, "two")
     used = {k: [0] * len(D[k]) for k in D}
     for n, es in keep.items():
         k, i = shape[es]
@@ -516,6 +533,11 @@ def design_all(w, fresh=False):
             continue
         k = kinds[n]
         rng = random.Random(n * 7919 + 17)
+        if n in rewrite:
+            if design(w, n, k, rewrite[n], rng):
+                sys.exit(f"rooms: {n:03d}: its barriers no longer pass")
+            redrawn.append(n)
+            continue
         order = sorted(range(len(D[k])), key=lambda i: (used[k][i], rng.random()))
         for i in order:
             es = rng.choice(D[k][i])

@@ -1,28 +1,28 @@
-; room 020: open room, area A, exits EW, barriers: vert V13:9-19 V18:9-19
+; room 020: open room, area A, exits E, barriers: vert V13:9-19 V18:9-19
 RRRRRRR##################RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#     *          #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 ########     #    #     ########
-             #    #
-             #    #
-             #    #
-             #    #
-             #    #
-             #    #
-             #    #    *
-             #    #
-             #    #
+#            #    #
+#            #    #
+#  *         #    #
+#            #    #
+#            #    #
+#            #    #
+#  *         #    #
+#            #    #
+#            #    #
 ########     #    #     ########
 RRRRRRR#                #RRRRRRR
-RRRRRRR#             *  #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#      *         #RRRRRRR
+RRRRRRR#                #RRRRRRR
+RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR

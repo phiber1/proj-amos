@@ -1023,20 +1023,15 @@ new_game:
                 inca
                 cmpa    #9
                 bne     -
-                ldaa    #OB_KEY+FIXED_KEY ; the key challenge's key
-                staa    objs+FIXED_ROOM
                 jsr     rnd             ; the placement
                 anda    #NVAR-1
                 ldab    #VAR_SIZE
                 mul
                 addd    #variants
                 std     vp
-                clra                    ; its keys (but the fixed one): A the
-                clrb                    ; ... key, B its place in the list
-ng_k:           cmpa    #FIXED_KEY
-                beq     ng_kn
-                pshb
-                psha
+                clra                    ; its keys' rooms (the fixed ones too)
+ng_k:           psha
+                tab
                 ldx     vp
                 abx
                 ldab    0,x             ; (the key's room)
@@ -1045,15 +1040,13 @@ ng_k:           cmpa    #FIXED_KEY
                 adda    #OB_KEY
                 staa    0,x
                 pula
-                pulb
-                incb
-ng_kn:          inca
+                inca
                 cmpa    #9
                 bne     ng_k
 ng_free:        ldaa    #OB_QMARK       ; the start's question mark (500)
                 staa    objs+START_ROOM
                 ldd     vp              ; the free rooms: a potion or a
-                addd    #8              ; ... question mark each (a bit each)
+                addd    #9              ; ... question mark each (a bit each)
                 std     vp
                 ldaa    #1
                 staa    vbit

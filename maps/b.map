@@ -1,15 +1,15 @@
-# Area B: highways: three streets; b locks the middle one, the challenge at c
-# the lowest, whose west end is the challenge at e
-O-H-O-H-O-H-O-H-O
+# Area B (blue): highways: three streets; the door to C (d, solid white) the
+# challenge 040; c locks the middle street, the challenge at b the lowest
+O-H-O-H-O-H-O-H-C
       |       |
       H       H
       |       |
-C-H-O-H-ObH O-H
+C-H-O-H-OcH O-H
           |
           H
           |
-        O-H-O-H-CcH
+        O-H-O-H-CbH
                   |
                   H
                   |
-          C-H-O-H-H
+          O-H-O-H-H
