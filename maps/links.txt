@@ -7,6 +7,11 @@ C 8,4 E  D 8,0 E  g     # C's door to D (solid orange): a challenge
 # lava tubes inside an area, doubling back on themselves
 D 2,2 W  D 1,0 N        # D's upper streets, round
 D 2,4 W  D 9,4 E        # D's lower street, round on itself
-# fixed keys: the key behind A's challenge; the key challenge's
-key b  A 6,5
-key h  C 2,4
+# fixed keys (six: the three doors' and three sub-areas'; the other three
+# placed at random each game, always solvably):
+key a  A 0,2            # A's door key: the west end of A's middle street
+key b  A 6,5            # behind A's challenge, for B
+key d  B 7,6            # B's door key: deep in B, behind both B's sub-areas
+key g  C 8,0            # C's door key: behind C's challenge at e
+key h  C 2,4            # the key challenge's: the lair's gate
+key i  D 0,0            # D's far west end: its lower street, the way on
