@@ -120,7 +120,10 @@ J_C2 equ N_C6
 #define DIE_HALF2 400
 #endif
 #ifndef SPD_NORM
-#define SPD_NORM $70                    /* his speed: 7/16 of a pixel a frame (256ths), */
+#define SPD_NORM $70                    /* his speed down: 7/16 of a line a frame (256ths), */
+#endif
+#ifndef SPD_NORMX
+#define SPD_NORMX $60                   /* ... across: 3/8 (a pixel's wider than a line) */
 #endif
 #ifndef SPD_FAST
 #define SPD_FAST $FF                    /* ... fast step: a pixel (all but) */
@@ -253,6 +256,8 @@ start:          sei
                 clr     ayf
                 ldaa    #SPD_NORM
                 staa    speed
+                ldaa    #SPD_NORMX
+                staa    speedx
                 ldaa    #$FF            ; (nothing drawn yet: all of the first room)
                 staa    drawn_area
                 ldaa    #AF_X           ; (nothing of him drawn yet)
@@ -403,7 +408,7 @@ wk_move:        ldaa    ax              ; (where he was)
                 ldaa    dx_             ; across: a pixel when the fraction
                 beq     +               ; ... carries
                 ldaa    axf
-                adda    speed
+                adda    speedx          ; (across: its own speed)
                 staa    axf
                 bcc     +
                 ldaa    ax
@@ -4350,7 +4355,8 @@ room            rmb     1               ; the room we're in (out of the direct p
 area            rmb     1               ; ... its area (0-3)
 rp              rmb     2               ; ... its record
 dframe          rmb     1               ; ... his frame as he died,
-speed           rmb     1               ; ... his speed (a fraction a frame),
+speed           rmb     1               ; ... his speed (a fraction a frame: down),
+speedx          rmb     1               ; ... (across),
 frame           rmb     1               ; ... his frame (AF_*),
 nframe          rmb     1               ; ... the frame he'd have,
 dfr             rmb     1               ; ... as drawn: frame, place,

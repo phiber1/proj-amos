@@ -151,7 +151,7 @@ check('rooms', not bad and not bars, f'{len(W.at)} rooms drawn as the model' if 
 # walk: east out of the start (the arm's middle), to the room the map says
 start = W.find('S')
 east = W.exits[start]['E'][0]
-o = mems(run(['mpjoy:0,08', 'frames:300', f'mem:{at("room")},1', f'mem:{at("deaths")},1']))
+o = mems(run(['mpjoy:0,08', 'frames:400', f'mem:{at("room")},1', f'mem:{at("deaths")},1']))
 check('walk', o[0][0] == east and o[1][0] == 0,
       f'east from {start:03d}: in room {o[0][0]:03d} (the map: {east:03d}), {o[1][0]} deaths')
 
