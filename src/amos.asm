@@ -2566,8 +2566,9 @@ nav_init:
                 ldx     rp
                 ldaa    R_FLAGS,x
                 bita    #F_HALL
-                bne     ni_done
-                inc     nav_on
+                beq     ni_plus
+                rts
+ni_plus:        inc     nav_on
                 ldd     R_SEGS,x
                 std     segw
                 clr     tmp             ; (each edge: open?)
@@ -2604,7 +2605,56 @@ ni_set:         ldx     #nav_open
                 ldaa    tmp
                 cmpa    #NEDGES
                 bne     ni_edge
+                ldx     #nav_adj        ; each place's neighbours (none yet:
+                ldab    #NPLACES*8      ; ... $FF)
+ni_clr:         ldaa    #$FF
+                staa    0,x
+                inx
+                decb
+                bne     ni_clr
+                clr     tmp             ; (each open edge: each end's list)
+ni_adj:         ldx     #nav_open
+                ldab    tmp
+                abx
+                tst     0,x
+                beq     ni_anext
+                ldaa    #5
+                mul
+                addd    #nav_edges
+                std     tmpx
+                ldx     tmpx
+                ldaa    0,x
+                ldab    1,x
+                jsr     ni_add
+                ldx     tmpx
+                ldaa    1,x
+                ldab    0,x
+                jsr     ni_add
+ni_anext:       inc     tmp
+                ldaa    tmp
+                cmpa    #NEDGES
+                bne     ni_adj
 ni_done:        rts
+; ni_add: A = a place, B = a neighbour (by edge tmp): in A's list (its
+; first free slot: 4 of them, each the neighbour and the edge)
+ni_add:
+                stab    t2
+                ldab    #8
+                mul                     ; (A * 8: D)
+                addd    #nav_adj
+                std     wptr
+                ldx     wptr
+ni_slot:        ldaa    0,x
+                cmpa    #$FF
+                beq     ni_put
+                inx
+                inx
+                bra     ni_slot
+ni_put:         ldaa    t2
+                staa    0,x
+                ldaa    tmp
+                staa    1,x
+                rts
 
 ; node_of: A = x, B = y (a point, pixels, lines) -> A its place
 node_of:
@@ -2655,6 +2705,10 @@ nav_plan:
                 bne     +
                 rts
 +               staa    amos_node
+                if      DEBUG
+                ldd     FRC             ; (the tests: the search's cycles)
+                std     nav_t0
+                endif
                 ldx     #nav_dist       ; (none reached; his 0)
                 ldab    #NPLACES
 np_clr:         ldaa    #$7F
@@ -2676,37 +2730,35 @@ np_clr:         ldaa    #$7F
 np_take:        ldab    nq_head         ; a place from the queue
                 cmpb    nq_tail
                 bne     np_have
+                if      DEBUG
+                ldd     FRC
+                subd    nav_t0
+                std     nav_cyc
+                endif
                 rts
 np_have:        ldx     #nav_q
                 abx
                 ldaa    0,x
                 staa    nq_cur
                 inc     nq_head
-                clr     tmp             ; its open edges: the places beyond
-np_edge:        ldx     #nav_open
-                ldab    tmp
-                abx
-                tst     0,x
-                beq     np_next
-                ldaa    #5
+                ldab    #8              ; its neighbours (its list)
                 mul
-                addd    #nav_edges
-                std     tmpx
-                ldx     tmpx
-                ldaa    0,x             ; (its other end)
-                cmpa    nq_cur
-                bne     np_b
-                ldaa    1,x
-                bra     np_other
-np_b:           ldab    1,x
-                cmpb    nq_cur
-                bne     np_next
-np_other:       ldx     #nav_dist       ; (not reached yet: one more step)
-                tab
+                addd    #nav_adj
+                std     wptr
+                ldx     wptr
+                ldab    #4
+                stab    tmp
+np_nb:          ldaa    0,x
+                cmpa    #$FF
+                beq     np_take
+                stx     wptr
+                tab                     ; (not reached yet: one more step)
+                ldx     #nav_dist
                 abx
                 ldaa    0,x
                 cmpa    #$7F
-                bne     np_next
+                bne     np_nnext
+                stab    t2              ; (its number)
                 pshx
                 ldx     #nav_dist
                 ldab    nq_cur
@@ -2715,22 +2767,22 @@ np_other:       ldx     #nav_dist       ; (not reached yet: one more step)
                 inca
                 pulx
                 staa    0,x
-                ldaa    tmp
-                staa    NPLACES,x       ; (nav_next: this edge)
-                stx     tmpx            ; (queued: its number)
-                ldd     tmpx
-                subd    #nav_dist
-                ldx     #nav_q
-                pshb
+                pshx
+                ldx     wptr
+                ldaa    1,x             ; (its edge)
+                pulx
+                staa    NPLACES,x       ; (nav_next)
+                ldx     #nav_q          ; (queued)
                 ldab    nq_tail
                 abx
-                pulb
-                stab    0,x
+                ldaa    t2
+                staa    0,x
                 inc     nq_tail
-np_next:        inc     tmp
-                ldaa    tmp
-                cmpa    #NEDGES
-                bne     np_edge
+np_nnext:       ldx     wptr
+                inx
+                inx
+                dec     tmp
+                bne     np_nb
                 jmp     np_take
 
 ; rtarget: the robot at (rx, ry) -> tgx, tgy: where it heads (a point)
@@ -4018,6 +4070,7 @@ amos_node       rmb     1               ; ... Amos's place,
 nav_open        rmb     NEDGES          ; ... each edge open,
 nav_dist        rmb     NPLACES         ; ... each place's steps to him,
 nav_next        rmb     NPLACES         ; ... its edge on the way ($FF: none)
+nav_adj         rmb     NPLACES*8       ; ... each place's neighbours (4: place, edge),
 nav_q           rmb     NPLACES         ; ... (the search's queue,
 nq_head         rmb     1               ; ... its head, tail,
 nq_tail         rmb     1
@@ -4042,6 +4095,8 @@ deaths          rmb     1               ; (deaths: for the tests)
 goto            rmb     1               ; (the tests: non-zero, enter room at ex, ey)
 loops           rmb     1               ; (the tests: the main loop's passes)
 fired           rmb     1               ; (the tests: shots fired)
+nav_t0          rmb     2               ; (the tests: the search's start,
+nav_cyc         rmb     2               ; ... its cycles)
 cyc0            rmb     2               ; (the tests: a pass's start,
 cycmax          rmb     2               ; ... the longest pass's cycles)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
