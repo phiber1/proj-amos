@@ -68,8 +68,12 @@ OBJ_H           equ     12              ; ... lines
 CW_TOP          equ     11              ; a challenge's walls: their top line,
 CW_BOT          equ     170             ; ... the line after their bottom (the
                                         ; ... room's bottom wall's from there),
-SLIT_H          equ     8               ; ... their slits' height (lines: a shot's
-                                        ; ... through, never Amos: 12),
+#ifndef SLIT_H
+#define SLIT_H 8                        /* their slits' height (lines: a shot's through, never Amos: 12) */
+#endif
+#ifndef SLIT_SPD
+#define SLIT_SPD 4                      /* their slits' speed: quarter-lines a frame (4: a line) */
+#endif
 CW_B1           equ     10              ; ... their bytes: 3 each, pixels 40-51
 CW_B2           equ     19              ; ... and 76-87 (12 pixels thick: a shot
                                         ; ... is a while in a slit, which moves:
@@ -2083,6 +2087,7 @@ chal_show:
                 bmi     +
                 ldaa    #1
                 staa    chal_on
+                clr     slit_acc
                 ldaa    #CW_TOP         ; the walls drawn, the slit at the top
                 staa    tline
 -               ldaa    tline
@@ -2137,7 +2142,17 @@ chal_erase:
 chal_step:
                 tst     chal_on
                 beq     cs_done
-                ldaa    slit_y
+                ldaa    slit_acc        ; (SLIT_SPD quarter-lines a frame: a
+                adda    #SLIT_SPD       ; ... line each whole one)
+                staa    slit_acc
+cs_more:        ldaa    slit_acc
+                cmpa    #4
+                bcs     cs_done
+                suba    #4
+                staa    slit_acc
+                jsr     cs_line
+                bra     cs_more
+cs_line:        ldaa    slit_y
                 adda    #SLIT_H
                 cmpa    #CW_BOT
                 bcc     cs_wrap
@@ -3119,7 +3134,8 @@ abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
 chal_on         rmb     1               ; a challenge's walls up,
 chal_clr        rmb     1               ; ... cleared this frame (walls to go),
-slit_y          rmb     1               ; ... their slit's top line
+slit_y          rmb     1               ; ... their slit's top line,
+slit_acc        rmb     1               ; ... its quarter-lines to go
 tline           rmb     1               ; (touch, the walls: a line,
 tbx             rmb     1               ; ... his first byte)
 py_             rmb     1               ; (point: its line)

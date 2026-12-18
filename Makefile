@@ -8,6 +8,8 @@
 #                        headless (needs the VMC10 for Linux emulator)
 #   make map             build/world.png, the four areas' maps
 #   make DEBUG=0         release build: no debug-port writes
+#   make run CPPDEFS="-DSLIT_SPD=6"   the challenges' slits faster (quarter-
+#                        lines a frame; 4 normal); -DSLIT_H=n their height
 
 ENGINE  ?= engine
 VMC10   ?= $(HOME)/vmc10-linux
@@ -50,8 +52,10 @@ build/world.inc: tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) 
 
 # cpp handles #include/#define, then ASL assembles and p2decb makes the
 # DECB binary, every byte checked to lie in the low or main segment
-# (build/flags-DEBUG: a build with other flags assembles again)
-FLAGS := build/flags-$(DEBUG)
+# (build/flags-DEBUG-...: a build with other flags or CPPDEFS assembles
+# again; e.g. make run CPPDEFS="-DSLIT_SPD=6 -DSLIT_H=8": the challenges'
+# slits at 1.5 lines a frame)
+FLAGS := build/flags-$(DEBUG)-$(shell echo '$(CPPDEFS)' | md5sum | cut -c1-8)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
