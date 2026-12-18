@@ -359,7 +359,7 @@ dying:
                 ldaa    #AF_X           ; (the blank: drawn this frame)
                 staa    frame
                 dec     lives           ; a life gone
-                jsr     status
+                jsr     st_lives
                 tst     lives
                 beq     dy_over
                 ldaa    #1
@@ -765,9 +765,12 @@ shot_oy:        fcb     -2,-2,0,2,2,2,0,-2      ; ... middle (the part over him:
                                                 ; ... just clear of him
 
 ; amos_draw: Amos as he is (frame `frame` at ax, ay) where he was drawn
-; (dfr at dax, day): row by row down the lines either covers, his old
-; pixels erased and his new ones drawn (each frame pre-shifted: tools/art.py:
-; a row's 3 bytes, the pixels kept, then his); nothing else touched
+; (dfr at dax, day): line by line down the lines either covers, 4 bytes
+; across from the leftmost byte either covers, each byte written once
+; with its final value: (screen & his old pixels cleared & his new ones'
+; place cleared) | his new pixels.  No byte is ever seen half done (the
+; beam never catches him missing).  His frames pre-shifted (tools/art.py):
+; a row's 3 bytes kept, then his 3.
 amos_draw:
                 ldaa    frame           ; (no change: nothing to do)
                 cmpa    dfr
@@ -779,12 +782,18 @@ amos_draw:
                 cmpa    day
                 bne     +
                 rts
-+               ldaa    dax             ; where he was: his data, screen byte
++               ldaa    dfr             ; (nothing of him drawn: as if he'd
+                cmpa    #AF_X           ; ... been drawn blank where he is now,
+                bne     +               ; ... so the window's his alone)
+                ldaa    ax
+                staa    dax
+                ldaa    ay
+                staa    day
++               ldaa    dax             ; where he was: his data
                 ldab    day
                 psha
                 ldaa    dfr
                 jsr     ad_where
-                stx     op_
                 ldd     wptr
                 std     od_
                 ldaa    ax              ; where he is
@@ -792,92 +801,142 @@ amos_draw:
                 psha
                 ldaa    frame
                 jsr     ad_where
-                stx     np_
                 ldd     wptr
                 std     nd_
-                ldaa    day             ; the rows: line by line from the
-                suba    ay              ; ... higher top, each from its own
-                bcs     +               ; ... (the lower one waits)
-                staa    oskip           ; (he's moved up: the old is lower)
+                ldaa    dax             ; the window's first byte: the lower
+                lsra                    ; ... of the two; each's offset in it
+                lsra
+                ldab    ax
+                lsrb
+                lsrb
+                clr     ooff
+                clr     noff
+                cba
+                bcs     +               ; (old < new: the new one's a byte in)
+                beq     ++
+                inc     ooff            ; (new < old: the old one's)
+                tba
+                bra     ++
++               inc     noff
++               staa    wbx
+                ldaa    day             ; the lines: from the higher top, each
+                suba    ay              ; ... figure from its own (the lower
+                bcs     +               ; ... one waits)
+                staa    oskip           ; (old lower or level: up)
                 clr     nskip
+                ldaa    ay
                 bra     ++
 +               nega
-                staa    nskip           ; (down: the new is lower)
+                staa    nskip           ; (new lower: down)
                 clr     oskip
-+               ldaa    #12
+                ldaa    day
++               staa    aline           ; (the top line)
+                ldaa    #12
                 staa    orows
                 staa    nrows
                 adda    oskip
                 adda    nskip
                 staa    cnt
-ad_row:         tst     oskip           ; his old row: erased
+                ldab    aline           ; the screen: the top line's window
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    wbx
+                abx
+                stx     ascr
+ad_line:        ldd     #$FFFF          ; this line's masks: all kept, nothing
+                std     akeep           ; ... new
+                std     akeep+2
+                ldd     #0
+                std     arow
+                std     arow+2
+                tst     oskip           ; his old row here: its kept pixels
                 beq     +
                 dec     oskip
-                bra     ad_new
+                bra     ad_n
 +               tst     orows
-                beq     ad_new
+                beq     ad_n
                 dec     orows
                 ldx     od_
+                tst     ooff
+                bne     +
                 ldd     0,x
-                std     arow
+                std     akeep
                 ldaa    2,x
-                staa    arow+2
-                ldab    #6
+                staa    akeep+2
+                bra     ++
++               ldd     0,x
+                std     akeep+1
+                ldaa    2,x
+                staa    akeep+3
++               ldab    #6
                 abx
                 stx     od_
-                ldx     op_
-                ldaa    0,x
-                anda    arow
-                staa    0,x
-                ldaa    1,x
-                anda    arow+1
-                staa    1,x
-                ldaa    2,x
-                anda    arow+2
-                staa    2,x
-                ldab    #32
-                abx
-                stx     op_
-ad_new:         tst     nskip           ; his new row: drawn
-                beq     +
+ad_n:           tst     nskip           ; his new row here: its place cleared,
+                beq     +               ; ... his pixels
                 dec     nskip
-                bra     ad_next
+                bra     ad_put
 +               tst     nrows
-                beq     ad_next
+                beq     ad_put
                 dec     nrows
                 ldx     nd_
-                ldd     0,x
-                std     arow
+                tst     noff
+                bne     +
+                ldaa    0,x
+                anda    akeep
+                staa    akeep
+                ldaa    1,x
+                anda    akeep+1
+                staa    akeep+1
                 ldaa    2,x
-                staa    arow+2
-                ldd     3,x
-                std     akeep
-                ldaa    5,x
+                anda    akeep+2
                 staa    akeep+2
-                ldab    #6
+                ldd     3,x
+                std     arow
+                ldaa    5,x
+                staa    arow+2
+                bra     ++
++               ldaa    0,x
+                anda    akeep+1
+                staa    akeep+1
+                ldaa    1,x
+                anda    akeep+2
+                staa    akeep+2
+                ldaa    2,x
+                anda    akeep+3
+                staa    akeep+3
+                ldaa    3,x
+                staa    arow+1
+                ldd     4,x
+                std     arow+2
++               ldab    #6
                 abx
                 stx     nd_
-                ldx     np_
+ad_put:         ldx     ascr            ; the line's 4 bytes, once each
                 ldaa    0,x
-                anda    arow
-                oraa    akeep
+                anda    akeep
+                oraa    arow
                 staa    0,x
                 ldaa    1,x
-                anda    arow+1
-                oraa    akeep+1
+                anda    akeep+1
+                oraa    arow+1
                 staa    1,x
                 ldaa    2,x
-                anda    arow+2
-                oraa    akeep+2
+                anda    akeep+2
+                oraa    arow+2
                 staa    2,x
+                ldaa    3,x
+                anda    akeep+3
+                oraa    arow+3
+                staa    3,x
                 ldab    #32
                 abx
-                stx     np_
-ad_next:        dec     cnt
+                stx     ascr
+                dec     cnt
                 beq     +
-                jmp     ad_row
-+
-                ldaa    frame           ; (drawn so)
+                jmp     ad_line
++               ldaa    frame           ; (drawn so)
                 staa    dfr
                 ldaa    ax
                 staa    dax
@@ -1315,10 +1374,12 @@ th_key:         suba    #OB_KEY         ; a key: held
                 orab    held+1
                 stab    held+1
                 jsr     taken
+                jsr     st_keys
                 ldx     #fx_pick
                 jmp     th_sound
 th_potion:      jsr     a_life          ; a potion: a life
                 jsr     taken
+                jsr     st_lives
                 ldx     #fx_pick
                 jmp     th_sound
 th_hole:        suba    #OB_HOLE        ; a keyhole: its key held?
@@ -1344,6 +1405,7 @@ th_hole:        suba    #OB_HOLE        ; a keyhole: its key held?
                 stab    opened+1
                 jsr     taken
                 jsr     gate_erase
+                jsr     st_keys
                 ldx     #fx_open
                 jmp     th_sound
 th_qmark:       ldab    room            ; a question mark: points (the start's:
@@ -1363,6 +1425,7 @@ th_roll:        jsr     rnd             ; (400-1500: 4-15 hundreds)
                 anda    #3
                 bne     +
                 jsr     a_life
+                jsr     st_lives
 +               jsr     rnd             ; (HAZE's alarm: 1 in 4; HAZE's to come)
                 anda    #3
                 bne     +
@@ -1370,10 +1433,10 @@ th_roll:        jsr     rnd             ; (400-1500: 4-15 hundreds)
 +               ldaa    tmp
 th_pts:         jsr     add_hundreds
                 jsr     taken
+                jsr     st_score
                 ldx     #fx_pick
 th_sound:       ldaa    #3
                 jsr     snd_play
-                jsr     status
                 clc
                 rts
 
@@ -1546,8 +1609,12 @@ gd_row:         ldab    #CY
                 rts
 
 ; status: the corners: score and high score (top left), lives (top
-; right), keys held (bottom right)
+; right), keys held (bottom right); st_score, st_lives, st_keys each alone
 status:
+                jsr     st_score
+                jsr     st_lives
+                jmp     st_keys
+st_score:
                 ldx     #SCREEN+1*32    ; the score's corner: black
                 ldab    #20
 -               clr     0,x
@@ -1576,7 +1643,8 @@ status:
                 staa    tx_n
                 ldx     #TXT_AT(12,0)
                 ldd     #hiscore
-                jsr     txt_bcd
+                jmp     txt_bcd
+st_lives:
                 ldx     #SCREEN+1*32+25 ; lives in reserve (but the one playing):
                 jsr     st_clear        ; ... black, then a little Amos each
                 clr     tmp
@@ -1593,7 +1661,9 @@ status:
                 jsr     pic
                 inc     tmp
                 bra     -
-+               ldx     #SCREEN+128*32+25 ; keys held: black, then each key
++               rts
+st_keys:
+                ldx     #SCREEN+128*32+25 ; keys held: black, then each key
                 jsr     st_clear
                 clr     tmp
                 clr     t2
@@ -2545,8 +2615,13 @@ oskip           rmb     1               ; ... rows to go, each,
 nskip           rmb     1
 orows           rmb     1
 nrows           rmb     1
-arow            rmb     4               ; ... a row: the pixels kept,
-akeep           rmb     4               ; ... his)
+akeep           rmb     4               ; ... a line's 4 bytes: kept pixels,
+arow            rmb     4               ; ... his new ones,
+ooff            rmb     1               ; ... the old one's byte in them,
+noff            rmb     1               ; ... the new one's,
+wbx             rmb     1               ; ... their first byte across,
+aline           rmb     1               ; ... the top line,
+ascr            rmb     2               ; ... a line's window's screen byte)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... frames he's moved (his feet),
 dead            rmb     1               ; ... frames till he's back (0: alive),
