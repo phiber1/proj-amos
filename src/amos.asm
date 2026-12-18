@@ -686,26 +686,6 @@ sv_skip:        ldx     shp
                 jmp     sv_next
 +               rts
 
-; shots_toggle: every shot drawn on the screen XORed (off, then on again)
-shots_toggle:
-                ldx     #shots
-                stx     shp
--               ldx     shp
-                ldaa    SH_ON,x
-                beq     +
-                cmpa    #SH_NEW         ; (just fired: not drawn)
-                beq     +
-                jsr     shot_xor_at
-+               ldx     shp
-                inx
-                inx
-                inx
-                inx
-                stx     shp
-                cpx     #shots+NSHOT*SHREC
-                bne     -
-                rts
-
 ; shots_clear: every shot in flight erased and gone (leaving a room)
 shots_clear:
                 ldx     #shots
@@ -2122,44 +2102,42 @@ chal_show:
                 bne     -
 +               rts
 
-; chal_after: a challenge just cleared: its walls gone (the shots off the
-; screen meanwhile, as in chal_step)
+; chal_after: a challenge just cleared: its walls gone
 chal_after:
                 tst     chal_clr
                 beq     +
                 clr     chal_clr
-                jsr     shots_toggle
-                jsr     chal_erase
-                jmp     shots_toggle
+                jmp     chal_erase
 +               rts
 
 ; chal_erase: the walls (if up) gone from the screen
 chal_erase:
                 tst     chal_on
-                beq     +
+                beq     ++
                 clr     chal_on
-                ldaa    #CW_TOP
+                ldaa    #CW_TOP         ; (the white lines: all but the slit's)
                 staa    tline
 -               ldaa    tline
+                suba    slit_y
+                cmpa    #SLIT_H
+                bcs     +
+                ldaa    tline
                 jsr     cw_line_off
-                inc     tline
++               inc     tline
                 ldaa    tline
                 cmpa    #CW_BOT
                 bne     -
 +               rts
 
-; chal_step: the slits a line down (at the bottom: back to the top); the
-; shots on the screen (XORed) taken off first and put back after, so a
-; wall's line changing under one never spoils it (a hole in the wall, a
-; stray pixel left)
+; chal_step: the slits a line down (at the bottom: back to the top).  A
+; wall's line changes only between all white and all black: XORed with
+; $FF (cw_line_on, cw_line_off), so a shot over it (XORed too) is never
+; spoiled (no hole in the wall, no stray pixel) and never taken off the
+; screen (the beam always sees it)
 chal_step:
                 tst     chal_on
-                beq     cs_out
-                jsr     shots_toggle
-                jsr     cs_move
-                jmp     shots_toggle
-cs_out:         rts
-cs_move:        ldaa    slit_y
+                beq     cs_done
+                ldaa    slit_y
                 adda    #SLIT_H
                 cmpa    #CW_BOT
                 bcc     cs_wrap
@@ -2188,33 +2166,32 @@ cs_wrap:        ldaa    slit_y          ; (the slit at the bottom shut, a new on
                 rts
 
 ; cw_line_on, cw_line_off: A = a line: the walls' pixels on it drawn
-; (white) or gone (black), the rest of their bytes kept
+; (white) or gone (black): XORed (it's always the other way: see chal_step)
 cw_line_on:
-                tab
-                ldx     #rowtab
-                abx
-                abx
-                ldx     0,x
-                ldaa    #$FF
-                staa    CW_B1,x
-                staa    CW_B1+1,x
-                staa    CW_B1+2,x
-                staa    CW_B2,x
-                staa    CW_B2+1,x
-                staa    CW_B2+2,x
-                rts
 cw_line_off:
-                tab
+                tab                     ; (either: the walls' bytes XORed)
                 ldx     #rowtab
                 abx
                 abx
                 ldx     0,x
-                clr     CW_B1,x
-                clr     CW_B1+1,x
-                clr     CW_B1+2,x
-                clr     CW_B2,x
-                clr     CW_B2+1,x
-                clr     CW_B2+2,x
+                ldaa    CW_B1,x
+                coma
+                staa    CW_B1,x
+                ldaa    CW_B1+1,x
+                coma
+                staa    CW_B1+1,x
+                ldaa    CW_B1+2,x
+                coma
+                staa    CW_B1+2,x
+                ldaa    CW_B2,x
+                coma
+                staa    CW_B2,x
+                ldaa    CW_B2+1,x
+                coma
+                staa    CW_B2+1,x
+                ldaa    CW_B2+2,x
+                coma
+                staa    CW_B2+2,x
                 rts
 
 ; cw_mask: A = a line, B = a byte across -> A the walls' pixels there (0:
