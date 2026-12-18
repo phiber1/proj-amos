@@ -1658,7 +1658,7 @@ st_lives:
                 std     tmpx
                 ldx     tmpx
                 ldaa    #OB_LIFE
-                jsr     pic
+                jsr     pic_at
                 inc     tmp
                 bra     -
 +               rts
@@ -1680,7 +1680,7 @@ st_key:         ldaa    t2              ; (key t2: held?)
                 ldx     tmpx
                 ldaa    t2
                 adda    #OB_KEY
-                jsr     pic
+                jsr     pic_at
                 inc     tmp
 st_knext:       inc     t2
                 ldaa    t2
@@ -1704,8 +1704,9 @@ st_clear:
                 decb
                 bne     -
                 rts
-; st_place: A = an icon's number (0-8) -> D its offset in a corner (3 a
-; row, 2 bytes apart; rows 14 lines apart)
+; st_place: A = an icon's number (0-8) -> D its byte's offset in a corner
+; (3 a row, 10 pixels apart: a black gap between; rows 14 lines apart),
+; ishift its pixels past that byte (0 or 2)
 st_place:
                 clrb
 -               cmpa    #3
@@ -1713,14 +1714,64 @@ st_place:
                 suba    #3
                 addb    #14
                 bra     -
-+               psha                    ; (its column)
++               asla                    ; (its column: its byte, its shift)
+                psha
                 ldaa    #32             ; (its row's lines * 32)
                 mul
                 std     tmpx
                 pulb
-                aslb                    ; (+ 2 bytes a column)
+                ldx     #st_cols
+                abx
+                ldaa    1,x
+                staa    ishift
+                ldab    0,x
                 clra
                 addd    tmpx
+                rts
+st_cols:        fcb     0,0, 2,2, 5,0   ; (pixels 0, 10, 20 across: byte, shift)
+
+; pic_at: A = a picture, X = a byte of a black panel, ishift = pixels past
+; it (0-3): drawn there (ORed in, its rows shifted)
+pic_at:
+                tst     ishift
+                bne     +
+                jmp     pic
++               stx     dst
+                ldab    #OBJ_H*2
+                mul
+                addd    #obj_art
+                std     wptr
+                ldaa    #OBJ_H
+                staa    cnt
+pa_row:         ldx     wptr
+                ldd     0,x
+                inx
+                inx
+                stx     wptr
+                std     arow            ; (the row, 3 bytes: shifted right)
+                clr     arow+2
+                ldab    ishift
+                aslb
+-               lsr     arow
+                ror     arow+1
+                ror     arow+2
+                decb
+                bne     -
+                ldx     dst
+                ldaa    0,x
+                oraa    arow
+                staa    0,x
+                ldaa    1,x
+                oraa    arow+1
+                staa    1,x
+                ldaa    2,x
+                oraa    arow+2
+                staa    2,x
+                ldab    #32
+                abx
+                stx     dst
+                dec     cnt
+                bne     pa_row
                 rts
 
 ; touch: carry set if Amos in frame tf at (tx, ty) would have a pixel on a
@@ -2622,6 +2673,7 @@ noff            rmb     1               ; ... the new one's,
 wbx             rmb     1               ; ... their first byte across,
 aline           rmb     1               ; ... the top line,
 ascr            rmb     2               ; ... a line's window's screen byte)
+ishift          rmb     1               ; (a corner's icon: its shift)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... frames he's moved (his feet),
 dead            rmb     1               ; ... frames till he's back (0: alive),
