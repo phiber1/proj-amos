@@ -4,18 +4,18 @@ compiled sprites: ten frames of those would take 8K).
 
     art.py SPR OUT          OUT: amos_pre, every frame of SPR (sprites
                             named amos_*, 8 x 12, artifact) at each of
-                            the 4 pixel shifts; amask, the box's pixels
+                            the 4 pixel shifts, his pixels and the rest
     art.py shots SPR OUT    OUT: shot_pre, the shots' shapes (shot_n,
                             shot_ne ... shot_nw: at most 6 x 6), each at
                             the 4 shifts, 6 rows of 3 bytes (XORed on and
                             off); shot_half, each shape's half width, height
 
-Amos is drawn as a solid box: his 8 x 12 pixels and a black pixel round
-them (10 x 14), so a move of a pixel, or a new frame, leaves nothing
-behind.  A frame at shift s (the box's left pixel's place in its byte):
-14 rows of 4 bytes, the box's 10 pixels from pixel s of the first byte
-on (FRAME_SIZE = 4 x 56 bytes).  amask: for each shift, the 4 bytes'
-pixels outside the box (kept: AND), the box's own written.
+Amos is drawn pixel by pixel: his old frame's pixels erased and his new
+one's drawn, row by row (never missing to the beam), nothing else on the
+screen touched; he dies when one of his pixels would land on a wall's.
+A frame at shift s (his left pixel's place in its byte): 12 rows of 6
+bytes, the 3 bytes he covers: their pixels NOT his (kept: AND), then his
+pixels (OR) (AF_SIZE = 4 x 72 bytes).
 
 Public domain (Unlicense)."""
 import sys
@@ -39,17 +39,18 @@ def frames(path):
 
 
 def shifted(rows, s):
-    """14 rows of 4 bytes: the box (a black pixel round the art) at shift s"""
+    """12 rows of 6 bytes at shift s: 3 bytes kept (not his pixels), 3 his"""
     out = []
-    for r in range(14):
-        px = [0] * 10
-        if 1 <= r <= 12:
-            art = rows[r - 1].ljust(8, ".")
-            px[1:9] = [VAL.get(c, 0) for c in art[:8]]
-        v = 0
-        for i, p in enumerate(px):
-            v |= p << (30 - 2 * (s + i))
-        out += [(v >> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255]
+    for r in range(12):
+        art = rows[r].ljust(8, "K")
+        keep, data = 0xFFFFFF, 0
+        for i, c in enumerate(art[:8]):
+            if c in "OBW":
+                sh = 22 - 2 * (s + i)
+                keep &= ~(3 << sh)
+                data |= VAL[c] << sh
+        out += [(keep >> 16) & 255, (keep >> 8) & 255, keep & 255,
+                (data >> 16) & 255, (data >> 8) & 255, data & 255]
     return out
 
 
@@ -91,16 +92,9 @@ def main():
     spr, out = sys.argv[1], sys.argv[2]
     f = frames(spr)
     L = ["; amos_art.inc: made by tools/art.py from " + spr + " (don't edit)",
-         "AF_SIZE         equ     4*14*4"]
+         "AF_SIZE         equ     4*12*6"]
     for i, k in enumerate(ORDER):
         L.append(f"AF_{k.upper():<12}equ     {i}")
-    L.append("amask:")
-    for s in range(4):
-        m = 0
-        for i in range(10):
-            m |= 3 << (30 - 2 * (s + i))
-        k = ~m & 0xFFFFFFFF
-        L.append("                fcb     " + ",".join(f"${(k >> sh) & 255:02X}" for sh in (24, 16, 8, 0)))
     L.append("amos_pre:")
     for k in ORDER:
         rows = f["amos_" + k]
@@ -108,8 +102,8 @@ def main():
             sys.exit(f"art: amos_{k}: not 8 x 12")
         for s in range(4):
             b = shifted(rows, s)
-            for i in range(0, len(b), 16):
-                L.append("                fcb     " + ",".join(f"${v:02X}" for v in b[i:i + 16]))
+            for i in range(0, len(b), 18):
+                L.append("                fcb     " + ",".join(f"${v:02X}" for v in b[i:i + 18]))
     open(out, "w").write("\n".join(L) + "\n")
 
 

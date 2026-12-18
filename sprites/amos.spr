@@ -1,10 +1,12 @@
 # AMOS's figures (artifact: O orange, B blue, W white, K black).
 # Amos: 8 x 12, drawn by the game itself, pre-shifted by tools/art.py
-# (not compiled: ten frames would take 8K), as a solid box with a black
-# pixel round it, so a move or a new frame leaves nothing behind (the
-# "artifact halo 1 noerase" below is only for spritec's viewer).  s standing (facing us; also shooting); d0/d1 walking
-# down (feet alternating), u0/u1 up (his back: no eyes), r0/r1 right
-# (stride, legs together), l0/l1 left; x blank (wipes him).
+# (not compiled: ten frames would take 8K): his old pixels erased and his
+# new ones drawn, nothing else touched (K and . alike: not him); he dies
+# when one of his pixels would land on a wall's.  ("artifact halo 1
+# noerase" below is only for spritec's viewer.)  s standing (facing us;
+# also shooting); d0/d1 walking down (feet alternating), u0/u1 up (his
+# back: no eyes), r0/r1 right (stride, legs together), l0/l1 left; x
+# blank (wipes him).
 
 sprite amos_s artifact halo 1 noerase
 KKWWWWKK

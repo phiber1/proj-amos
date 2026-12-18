@@ -51,7 +51,8 @@ SH_X            equ     1
 SH_Y            equ     2
 SH_DIR          equ     3
 SH_FLYING       equ     1               ; (SH_ON: flying,
-SH_ENDING       equ     2               ; ... at a wall, its last frame)
+SH_ENDING       equ     2               ; ... at a wall, its last frame,
+SH_NEW          equ     3               ; ... just fired: not drawn yet)
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -116,6 +117,9 @@ start:          sei
                 staa    speed
                 ldaa    #$FF            ; (nothing drawn yet: all of the first room)
                 staa    drawn_area
+                ldaa    #AF_X           ; (nothing of him drawn yet)
+                staa    dfr
+                staa    frame
                 ldaa    #START_ROOM
                 staa    room
                 ldaa    #START_X        ; in the west arm, the arm's middle (the
@@ -155,13 +159,16 @@ loop:           jsr     frame_wait
 +               jsr     control
 lp_draw:        jsr     shots_move
                 jsr     amos_draw       ; (the sprite manager: none yet)
+                if      DEBUG
+                inc     loops           ; (the tests: passes made)
+                endif
 lp_end:         bra     loop
 
 ; ---------------------------------------------------------------- Amos
 ; walk: the joystick's way at his speed (a fraction of a pixel a frame,
 ; each axis on its own: diagonals too); his frame by the way he goes;
-; through an exit, the next room; touching a wall (his outline on one:
-; the pixel round his box): dead, where he stood
+; through an exit, the next room; a move that would put one of his pixels
+; on a wall's: dead, where he stood
 walk:
                 clr     dx_
                 clr     dy_
@@ -178,17 +185,16 @@ walk:
 +               bita    #J_DOWN
                 beq     +
                 inc     dy_
-+               jsr     face            ; his frame
++               jsr     face            ; his frame (nframe)
                 ldaa    dx_             ; out through an exit?
                 beq     wk_y
                 bmi     wk_w
                 ldab    ax
-                cmpb    #AX_MAX-1
+                cmpb    #AX_MAX
                 bne     wk_y
                 ldab    #1              ; (east)
                 jmp     leave
 wk_w:           ldab    ax
-                cmpb    #1
                 bne     wk_y
                 ldab    #3              ; (west)
                 jmp     leave
@@ -196,12 +202,11 @@ wk_y:           ldaa    dy_
                 beq     wk_move
                 bmi     wk_n
                 ldab    ay
-                cmpb    #AY_MAX-1
+                cmpb    #AY_MAX
                 bne     wk_move
                 ldab    #2              ; (south)
                 jmp     leave
 wk_n:           ldab    ay
-                cmpb    #1
                 bne     wk_move
                 clrb                    ; (north)
                 jmp     leave
@@ -231,9 +236,17 @@ wk_move:        ldaa    ax              ; (where he was)
                 staa    ay
                 inc     moved
 +               tst     moved
-                beq     wk_done
-                inc     steps           ; (his feet: a step every 4 pixels)
-                jsr     touch           ; on a wall?
+                bne     +
+                jmp     try_frame       ; (no move: his frame, if it fits)
++               inc     steps           ; (his feet: a step every 4 pixels)
+                jsr     face            ; (and with them his frame)
+                ldaa    ax              ; on a wall?
+                staa    tx
+                ldaa    ay
+                staa    ty
+                ldaa    nframe
+                staa    tf
+                jsr     touch
                 bcc     wk_place
                 ldaa    ox              ; dead: where he stood
                 staa    ax
@@ -246,8 +259,26 @@ wk_move:        ldaa    ax              ; (where he was)
                 ldaa    #2
                 jsr     snd_play
                 rts
-wk_place:
+wk_place:       ldaa    nframe
+                staa    frame
 wk_done:        rts
+
+; try_frame: his frame nframe, if it fits where he is (a new frame never
+; kills him: if it would touch a wall, he keeps the one he has)
+try_frame:
+                ldaa    nframe
+                cmpa    frame
+                beq     +
+                staa    tf
+                ldaa    ax
+                staa    tx
+                ldaa    ay
+                staa    ty
+                jsr     touch
+                bcs     +
+                ldaa    nframe
+                staa    frame
++               rts
 
 ; face: his frame: standing (facing us) still; walking, each way's two
 ; frames, changing every 4 pixels
@@ -271,10 +302,10 @@ fc_ud:          ldaa    dy_
 +               ldx     #fr_up
 fc_set:         abx
                 ldaa    0,x
-                staa    frame
+                staa    nframe
                 rts
 fc_still:       ldaa    #AF_S
-                staa    frame
+                staa    nframe
                 rts
 fr_down:        fcb     AF_D0,AF_D1
 fr_up:          fcb     AF_U0,AF_U1
@@ -307,8 +338,11 @@ control:
                 bne     +
                 clr     aiming
                 jmp     walk
-+               ldaa    #AF_S
-                staa    frame
++               stab    newkeys
+                ldaa    #AF_S
+                staa    nframe
+                jsr     try_frame
+                ldab    newkeys
                 tst     aiming          ; a shot waiting: its time up?
                 beq     +
                 dec     aiming
@@ -378,9 +412,8 @@ sh_none:        rts                     ; (all in flight)
                 stab    SH_Y,x
                 ldaa    sdir
                 staa    SH_DIR,x
-                ldaa    #1
-                staa    SH_ON,x
-                jsr     shot_xor_at     ; (drawn)
+                ldaa    #SH_NEW         ; (first drawn a step out: it starts
+                staa    SH_ON,x         ; ... over Amos)
                 ldx     #fx_zap
                 ldaa    #1
                 jmp     snd_play
@@ -472,7 +505,11 @@ sv_next:        ldx     shp
                 ldx     shp
                 clr     SH_ON,x
                 jmp     sv_skip
-+               ldaa    SH_X,x          ; (where it was)
++               ldab    SH_ON,x         ; (where it was: just fired, not
+                stab    sv_new          ; ... drawn there)
+                ldab    #SH_FLYING
+                stab    SH_ON,x
+                ldaa    SH_X,x
                 staa    sv_ox
                 ldaa    SH_Y,x
                 staa    sv_oy
@@ -522,7 +559,10 @@ sv_drawj:       jmp     sv_draw
 +               dec     sstep
                 bne     sv_step
 sv_draw:        jsr     shot_xor_at     ; drawn where it is, then erased
-sv_old:         ldaa    sv_ox           ; ... where it was (never missing
+sv_old:         ldaa    sv_new          ; (just fired: nothing to erase)
+                cmpa    #SH_NEW
+                beq     sv_skip
+                ldaa    sv_ox           ; ... where it was (never missing
                 staa    sx_x            ; ... in between: the beam always
                 ldaa    sv_oy           ; ... sees it somewhere)
                 staa    sx_y
@@ -543,10 +583,12 @@ shots_clear:
                 ldx     #shots
                 stx     shp
 -               ldx     shp
-                tst     SH_ON,x
+                ldaa    SH_ON,x
                 beq     +
+                cmpa    #SH_NEW         ; (just fired: not drawn)
+                beq     ++
                 jsr     shot_xor_at
-                ldx     shp
++               ldx     shp
                 clr     SH_ON,x
 +               ldx     shp
                 inx
@@ -646,77 +688,160 @@ shot_oy:        fcb     -2,-2,0,2,2,2,0,-2      ; ... middle (the part over him:
                                                 ; ... first step brings it out
                                                 ; ... just clear of him
 
-; amos_draw: Amos (frame `frame`) at (ax, ay): his box and the black
-; pixel round it, 14 rows of 4 bytes from the frame's pre-shifted copy
-; (tools/art.py), the pixels outside the box kept
+; amos_draw: Amos as he is (frame `frame` at ax, ay) where he was drawn
+; (dfr at dax, day): row by row down the lines either covers, his old
+; pixels erased and his new ones drawn (each frame pre-shifted: tools/art.py:
+; a row's 3 bytes, the pixels kept, then his); nothing else touched
 amos_draw:
-                ldab    ax              ; the box's left pixel: its byte, shift
-                decb
-                pshb
-                andb    #3
-                stab    sft
-                pulb
-                lsrb
-                lsrb
-                stab    tmp
-                ldab    ay              ; its top line's address
-                decb
+                ldaa    frame           ; (no change: nothing to do)
+                cmpa    dfr
+                bne     +
+                ldaa    ax
+                cmpa    dax
+                bne     +
+                ldaa    ay
+                cmpa    day
+                bne     +
+                rts
++               ldaa    dax             ; where he was: his data, screen byte
+                ldab    day
+                psha
+                ldaa    dfr
+                jsr     ad_where
+                stx     op_
+                ldd     wptr
+                std     od_
+                ldaa    ax              ; where he is
+                ldab    ay
+                psha
+                ldaa    frame
+                jsr     ad_where
+                stx     np_
+                ldd     wptr
+                std     nd_
+                ldaa    day             ; the rows: from the higher top, each
+                suba    ay              ; ... one's own from its top
+                bcs     +
+                staa    nskip           ; (he's higher now)
+                clr     oskip
+                bra     ++
++               nega
+                staa    oskip
+                clr     nskip
++               ldaa    #12
+                staa    orows
+                staa    nrows
+                adda    oskip
+                adda    nskip
+                staa    cnt
+ad_row:         tst     oskip           ; his old row: erased
+                beq     +
+                dec     oskip
+                bra     ad_new
++               tst     orows
+                beq     ad_new
+                dec     orows
+                ldx     od_
+                ldd     0,x
+                std     arow
+                ldaa    2,x
+                staa    arow+2
+                ldab    #6
+                abx
+                stx     od_
+                ldx     op_
+                ldaa    0,x
+                anda    arow
+                staa    0,x
+                ldaa    1,x
+                anda    arow+1
+                staa    1,x
+                ldaa    2,x
+                anda    arow+2
+                staa    2,x
+                ldab    #32
+                abx
+                stx     op_
+ad_new:         tst     nskip           ; his new row: drawn
+                beq     +
+                dec     nskip
+                bra     ad_next
++               tst     nrows
+                beq     ad_next
+                dec     nrows
+                ldx     nd_
+                ldd     0,x
+                std     arow
+                ldaa    2,x
+                staa    arow+2
+                ldd     3,x
+                std     akeep
+                ldaa    5,x
+                staa    akeep+2
+                ldab    #6
+                abx
+                stx     nd_
+                ldx     np_
+                ldaa    0,x
+                anda    arow
+                oraa    akeep
+                staa    0,x
+                ldaa    1,x
+                anda    arow+1
+                oraa    akeep+1
+                staa    1,x
+                ldaa    2,x
+                anda    arow+2
+                oraa    akeep+2
+                staa    2,x
+                ldab    #32
+                abx
+                stx     np_
+ad_next:        dec     cnt
+                beq     +
+                jmp     ad_row
++
+                ldaa    frame           ; (drawn so)
+                staa    dfr
+                ldaa    ax
+                staa    dax
+                ldaa    ay
+                staa    day
+                rts
+
+; ad_where: A = a frame, B = his top line, his left pixel on the stack
+; (pulled) -> X his top row's first screen byte, wptr the frame's data
+; at his shift
+ad_where:
+                staa    tmp             ; (the frame)
+                tsx
+                ldaa    2,x             ; (the left pixel, under the return)
+                staa    t2
                 ldx     #rowtab
                 abx
                 abx
                 ldx     0,x
-                ldab    tmp
+                ldab    t2
+                lsrb
+                lsrb
                 abx
                 stx     dst
-                ldaa    frame           ; the frame at that shift:
-                asla                    ; ... (frame*4 + shift) * 56
+                ldaa    tmp             ; (frame*4 + shift) * 72
                 asla
-                adda    sft
+                asla
+                ldab    t2
+                andb    #3
+                aba
                 ldab    #AF_SIZE/4
                 mul
                 addd    #amos_pre
                 std     wptr
-                ldab    sft             ; the kept pixels at that shift
-                aslb
-                aslb
-                ldx     #amask
-                abx
-                ldd     0,x
-                std     akeep
-                ldd     2,x
-                std     akeep+2
-                ldaa    #14
-                staa    cnt
-ad_row:         ldx     wptr
-                ldd     0,x
-                std     arow
-                ldd     2,x
-                std     arow+2
-                ldab    #4
-                abx
-                stx     wptr
                 ldx     dst
-                ldaa    0,x
-                anda    akeep
-                oraa    arow
-                staa    0,x
-                ldaa    1,x
-                anda    akeep+1
-                oraa    arow+1
-                staa    1,x
-                ldaa    2,x
-                anda    akeep+2
-                oraa    arow+2
-                staa    2,x
-                ldaa    3,x
-                anda    akeep+3
-                oraa    arow+3
-                staa    3,x
-                ldab    #32
-                abx
-                stx     dst
-                dec     cnt
-                bne     ad_row
+                pula                    ; (the return; the pixel off the stack)
+                pulb
+                ins
+                pshb
+                psha
                 rts
 
 ; leave: B = the side he goes out by: the room that exit leads to, in by
@@ -782,12 +907,11 @@ enter:
                 DBGA
                 rts
 
-; touch: carry set if any pixel of Amos's outline box (his box and the
-; pixel round it: ax-1 .. ax+AW, ay-1 .. ay+AH) is on a wall or rock:
-; each of its lines, each byte it covers, against the cells' solid masks
+; touch: carry set if Amos in frame tf at (tx, ty) would have a pixel on a
+; wall's or rock's: each of his 12 rows, each of the 3 bytes it covers,
+; his pixels there against the cells' solid ones
 touch:
-                ldab    ay              ; its top line: the cell row, the line in it
-                decb
+                ldab    ty              ; his top line: its cell row, its line
                 clra
 -               cmpb    #CY
                 bcs     +
@@ -801,67 +925,52 @@ touch:
                 mul
                 addd    #cells+1
                 std     cp
-                ldab    ax              ; its left pixel: the byte, the mask
-                decb
-                pshb
+                ldab    tx
                 lsrb
                 lsrb
                 ldx     cp
                 abx
                 stx     cp
-                pulb
+                ldaa    tf              ; his pixels: (frame*4 + shift) * 72
+                asla
+                asla
+                ldab    tx
                 andb    #3
-                ldx     #tc_first
-                abx
-                ldaa    0,x
-                staa    tc_m0           ; (the first byte's pixels)
-                ldab    ax              ; its right pixel ax+AW: bytes across
-                addb    #AW
-                lsrb
-                lsrb
-                pshb
-                ldab    ax
-                decb
-                lsrb
-                lsrb
-                stab    tmp
-                pulb
-                subb    tmp             ; (bytes after the first: 2 or 3)
-                stab    tc_n
-                ldab    ax
-                addb    #AW
-                andb    #3
-                ldx     #tc_last
-                abx
-                ldaa    0,x
-                staa    tc_m1           ; (the last byte's pixels)
-                ldaa    #AH+2
+                aba
+                ldab    #AF_SIZE/4
+                mul
+                addd    #amos_pre
+                std     wptr
+                ldaa    #AH
                 staa    cnt
 tc_line:        ldx     cp
-                ldab    0,x             ; the first byte
-                jsr     solid
-                anda    tc_m0
-                bne     tc_hit
-                ldab    tc_n            ; the middle ones: all of them
-                decb
-                stab    tmp
-                ldx     cp
--               inx
-                tst     tmp
-                beq     +
-                stx     tcx
                 ldab    0,x
                 jsr     solid
-                ldx     tcx
-                tsta
+                ldx     wptr
+                tab
+                andb    0,x             ; (solid & ~kept: his)
+                cba
                 bne     tc_hit
-                dec     tmp
-                bra     -
-+               ldab    0,x             ; the last
+                ldx     cp
+                ldab    1,x
                 jsr     solid
-                anda    tc_m1
+                ldx     wptr
+                tab
+                andb    1,x
+                cba
                 bne     tc_hit
-                inc     cl              ; the next line
+                ldx     cp
+                ldab    2,x
+                jsr     solid
+                ldx     wptr
+                tab
+                andb    2,x
+                cba
+                bne     tc_hit
+                ldd     wptr            ; the next row
+                addd    #6
+                std     wptr
+                inc     cl
                 ldaa    cl
                 cmpa    #CY
                 bne     +
@@ -875,8 +984,6 @@ tc_line:        ldx     cp
                 rts
 tc_hit:         sec
                 rts
-tc_first:       fcb     $FF,$3F,$0F,$03 ; (a byte's pixels from the left one on,
-tc_last:        fcb     $C0,$F0,$FC,$FF ; ... up to the right one)
 
 ; solid: B = a cell's code -> A = its solid pixels on line cl
 solid:
@@ -891,9 +998,9 @@ solid:
 +               ldaa    #12             ; a wall: its slot's masks on line
                 mul                     ; ... cl (rock & ~wall, wall: OR'd
                 addd    #wents-12       ; ... the solid pixels)
-                std     wptr
+                std     sl_ptr
                 ldab    cl
-                ldx     wptr
+                ldx     sl_ptr
                 abx
                 ldaa    0,x
                 oraa    6,x
@@ -1637,8 +1744,9 @@ s_room:         fcc     "ROOM "
 s_area:         fcc     "AREA "
                 fcb     0
 
-fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip
-                fdb     300,-40
+fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip (a
+                fdb     900,-60         ; ... placeholder; a tone's CPU cost is
+                                        ; ... about 128 / HALF: keep HALF high)
                 fcb     0
 
 fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
@@ -1664,15 +1772,30 @@ axf             rmb     1               ; ... his place's fractions,
 ayf             rmb     1
 speed           rmb     1               ; ... his speed (a fraction a frame),
 frame           rmb     1               ; ... his frame (AF_*),
-sft             rmb     1               ; ... (drawing him: the shift,
-akeep           rmb     4               ; ... the pixels kept round him,
-arow            rmb     4               ; ... a row of him)
+nframe          rmb     1               ; ... the frame he'd have,
+dfr             rmb     1               ; ... as drawn: frame, place,
+dax             rmb     1
+day             rmb     1
+tx              rmb     1               ; (touch: where, which frame,
+ty              rmb     1
+tf              rmb     1
+op_             rmb     2               ; ... drawing him: where he was,
+od_             rmb     2               ; ... his data there,
+np_             rmb     2               ; ... where he is,
+nd_             rmb     2               ; ... his data,
+oskip           rmb     1               ; ... rows to go, each,
+nskip           rmb     1
+orows           rmb     1
+nrows           rmb     1
+arow            rmb     4               ; ... a row: the pixels kept,
+akeep           rmb     4               ; ... his)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... frames he's moved (his feet),
 dead            rmb     1               ; ... frames till he's back (0: alive),
 respawn         rmb     1               ; ... (back next frame)
 deaths          rmb     1               ; (deaths: for the tests)
 goto            rmb     1               ; (the tests: non-zero, enter room at ex, ey)
+loops           rmb     1               ; (the tests: the main loop's passes)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
 tc_m1           rmb     1               ; ... the last's, the bytes after
 tc_n            rmb     1               ; ... the first,
@@ -1691,6 +1814,8 @@ drawn_area      rmb     1               ; the area drawn ($FF: none)
 numbuf          rmb     4               ; (the room's number, as text)
 prevjoy         rmb     1               ; the joystick last frame
 aiming          rmb     1               ; frames till a shot goes (0: none)
+newkeys         rmb     1               ; (the joystick's new presses)
+sl_ptr          rmb     2               ; (solid: a wall's masks)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
 shp             rmb     2               ; (a shot,
 sdx             rmb     1               ; ... its step across,
@@ -1698,6 +1823,7 @@ sdy             rmb     1               ; ... down,
 sstep           rmb     1               ; ... steps left this frame,
 sdir            rmb     1               ; ... a new one's direction,
 sv_ox           rmb     1               ; ... where one was,
+sv_new          rmb     1               ; ... (just fired),
 sv_oy           rmb     1
 sx_x            rmb     1               ; ... where one's drawn)
 sx_y            rmb     1

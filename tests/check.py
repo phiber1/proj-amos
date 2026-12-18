@@ -7,6 +7,10 @@ emulator (its tests/headless); make check runs it.
            rooms tool's pictures), and the bar under it
   walk     Amos walked east out of the start: the room the map says
   wall     Amos walked into a wall: dead, and back where he came in
+  touch    dead only when one of his pixels would land on a wall's: north
+           into the arm's wall (its lines 56-58), his hat stops on line
+           59; west to the start's end wall (pixels 1-2), his hat's brim
+           on pixel 3
   shoot    fire held and a direction pressed: a shot; east out the
            start's exit, north into a wall: gone both, the screen as it
            was (the wall whole); taps fast: never more than two in flight
@@ -90,6 +94,13 @@ o = mems(run(['frames:30', 'mpjoy:0,01', 'frames:60', f'mem:{at("deaths")},1', f
               'mpjoy:0,00', 'frames:80', f'mem:{at("ax")},2', f'mem:{at("ex")},2']))
 check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
       f'{o[0][0]} deaths, dying {o[1][0]}; back at {tuple(o[2])} (came in at {tuple(o[3])})')
+
+# touch: north, then west, from the start's way in (16, 81)
+o = mems(run(['frames:60', 'mpjoy:0,01', 'frames:60', f'mem:{at("ax")},2', f'mem:{at("dead")},1']))
+o2 = mems(run(['frames:60', 'mpjoy:0,04', 'frames:60', f'mem:{at("ax")},2', f'mem:{at("dead")},1']))
+check('touch', o[1][0] > 0 and o[0][1] == 59 and o2[1][0] > 0 and o2[0][0] == 2,
+      f'north: dead with his top at line {o[0][1]} (59 wanted); west: dead with his box at pixel {o2[0][0]} '
+      f'(his brim at {o2[0][0] + 1}; 2 wanted)')
 
 # shoot: from the start's way in
 SH = f'mem:{at("shots")},8'
