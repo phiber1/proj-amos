@@ -42,9 +42,20 @@ INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
-#define J_OCT 3                         /* the jingles' octave (3: C3 up) */
+#define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
 #endif
-#if J_OCT == 3
+#if J_OCT == 2                          /* (C2 up: not in notes.inc) */
+J_C equ 6841
+J_D equ 6095
+J_DS equ 5753
+J_E equ 5430
+J_F equ 5125
+J_G equ 4566
+J_GS equ 4310
+J_A equ 4068
+J_B equ 3624
+J_C2 equ 3420
+#elif J_OCT == 3
 J_C equ N_C3
 J_D equ N_D3
 J_DS equ N_DS3
@@ -79,13 +90,13 @@ J_B equ N_B5
 J_C2 equ N_C6
 #endif
 #ifndef J_DECAY
-#define J_DECAY -32                     /* a pluck's width a frame (of 128): to the floor in 4 */
+#define J_DECAY -12                     /* a pluck's width a frame (of 128): never to the floor, no gap between notes */
 #endif
 #ifndef J_DECAY2
 #define J_DECAY2 -12                    /* ... the last note's (rings longer) */
 #endif
 #ifndef J_LEN
-#define J_LEN 5                         /* a note's frames (sounding one more) */
+#define J_LEN 7                         /* a note's frames (sounding one more) */
 #endif
 #ifndef J_LAST
 #define J_LAST 14                       /* ... the last note's */
