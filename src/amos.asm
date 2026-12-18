@@ -18,6 +18,7 @@
 ;   make run
 
 #define GFX_MODE GFX_ARTIFACT
+#define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
 #include "layout.inc"
 
 COLS            equ     32              ; a room: cells across,
@@ -83,6 +84,15 @@ CW_B2           equ     19              ; ... and 76-87 (12 pixels thick: a shot
                                         ; ... timing matters)
 KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them,
 KEYS_B          equ     10              ; ... their first byte across (pixel 40)
+
+MAXR            equ     8               ; robots in a room at most
+R_TYPE          equ     O_USER          ; a robot's own bytes: its type,
+R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
+R_DX            equ     O_USER+2        ; ... that way
+R_DY            equ     O_USER+3
+RT_THUG         equ     1               ; (types)
+THUG_SPD        equ     $60             ; a Thug's speed (3/8 of a pixel a frame)
+RMARGIN         equ     6               ; robots keep this far from the screen's edges
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -157,6 +167,15 @@ start:          sei
                 ldaa    #AF_X           ; (nothing of him drawn yet)
                 staa    dfr
                 staa    frame
+                ldx     #robs           ; the robots' table: all free
+-               clr     0,x
+                inx
+                cpx     #robs_end
+                bne     -
+                ldx     #robs
+                stx     obj_first
+                ldx     #robs_end
+                stx     obj_end
                 ldd     FRC             ; (the dice: never zero)
                 orab    #1
                 std     seed
@@ -190,7 +209,10 @@ loop:           jsr     frame_wait
                 staa    ay
                 ldaa    #AF_S
                 staa    frame
-                bra     lp_draw
+                jsr     shots_clear     ; (the room afresh: its robots placed
+                jsr     robots_off      ; ... again, away from him)
+                jsr     robots_on
+                jmp     lp_draw
 +               tst     over            ; GAME OVER showing: then a new game
                 beq     +
                 dec     over
@@ -202,10 +224,20 @@ loop:           jsr     frame_wait
                 jsr     dying
                 bra     lp_draw
 +               jsr     control
+                jsr     robots_move     ; (the robots: their moves, Amos caught)
 lp_draw:        jsr     chal_step       ; (the slits down a line)
+                jsr     spr_update_all  ; (the robots drawn)
+                tst     ob_redraw       ; (a robot on the object: it again)
+                beq     +
+                tst     ob_on
+                beq     +
+                ldaa    ob_kind
+                ldx     ob_scr
+                jsr     pic
++
                 jsr     shots_move
                 jsr     chal_after      ; (a challenge cleared: its walls gone)
-                jsr     amos_draw       ; (the sprite manager: none yet)
+                jsr     amos_draw
                 if      DEBUG
                 inc     loops           ; (the tests: passes made, the
                 ldd     FRC             ; ... longest's cycles)
@@ -215,7 +247,7 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 std     cycmax
 +
                 endif
-lp_end:         bra     loop
+lp_end:         jmp     loop
 
 ; ---------------------------------------------------------------- Amos
 ; walk: the joystick's way at his speed (a fraction of a pixel a frame,
@@ -312,7 +344,7 @@ wk_dead:        ldaa    ox              ; dead: where he stood
                 staa    ax
                 ldaa    oy
                 staa    ay
-                ldaa    #DEAD_T
+amos_dies:      ldaa    #DEAD_T
                 staa    dead
                 inc     deaths
                 ldx     #fx_die
@@ -714,8 +746,10 @@ sv_step:        ldx     shp
                 jsr     cw_body         ; (a challenge's walls: its whole height)
                 bcs     sv_wall
                 jsr     chal_hit        ; (a challenge's object: hit, cleared)
+                bcs     sv_absorb
+                jsr     robot_hit       ; (a robot: hit, gone)
                 bcc     +
-                ldx     shp             ; (absorbed: gone)
+sv_absorb:      ldx     shp             ; (absorbed: gone)
                 ldaa    #SH_ENDING
                 staa    SH_ON,x
                 jmp     sv_draw
@@ -1231,6 +1265,7 @@ lv_go:          jmp     enter
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
                 clr     fire_cool
+                jsr     robots_off      ; (the last room's robots gone)
                 jsr     shots_clear
                 jsr     obj_erase_cur   ; (the room's object and gate off: they're
                 jsr     gate_erase      ; ... over floor the new room may keep)
@@ -1244,6 +1279,11 @@ enter:
                 jsr     obj_show        ; its object, its gate, the corners
                 jsr     gate_show
                 jsr     chal_show       ; (a challenge: its walls)
+                ldaa    ex              ; (Amos where he comes in: the robots
+                staa    ax              ; ... placed away from him)
+                ldaa    ey
+                staa    ay
+                jsr     robots_on       ; (its robots)
                 jsr     status
                 ldaa    ex
                 staa    ax
@@ -1267,6 +1307,8 @@ new_game:
                 clr     held
                 clr     held+1
                 clr     hcount
+                jsr     rnd             ; (the game's own number)
+                staa    gseed
                 clr     opened
                 clr     opened+1
                 clr     over
@@ -1732,7 +1774,8 @@ to_bcd:
 ; add_hundreds: A = hundreds in BCD (two digits): added to the score; the
 ; high score kept
 add_hundreds:
-                adda    score+1         ; (score: 3 BCD bytes, the hundreds
+                clc
+add_hcarry:     adca    score+1         ; (score: 3 BCD bytes, the hundreds
                 daa                     ; ... and thousands the middle one)
                 staa    score+1
                 ldaa    score
@@ -2142,6 +2185,437 @@ tc_solid:
                 oraa    0,x
                 ins
                 rts
+
+; ---------------------------------------------------------------- robots
+; HAZE's guard robots.  A room's robots: as many each time it's entered
+; (fixed for the game: rcount), placed at random clear of the walls and
+; away from Amos.  A Thug heads for Amos (slowly), sliding along a wall in
+; its way, stepping aside a while when it can't; robots stop at walls (only
+; Amos dies on them).  Amos's shots kill them; one touching Amos kills him.
+; Drawn by the engine's sprite manager (compiled halo sprites: never
+; flicker), the table robs: MAXR robots.
+
+; robots_off: every robot erased and gone
+robots_off:
+                ldx     #robs
+ro_next:        stx     rp_
+                ldd     O_SPR,x
+                beq     ro_skip
+                jsr     obj_erase
+                ldx     rp_
+                ldd     #0
+                std     O_SPR,x
+ro_skip:        ldx     rp_
+                ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     ro_next
+                rts
+
+; robots_on: the room's robots, placed
+robots_on:
+                jsr     rcount
+                staa    tmp2
+                bne     rn_some
+                rts
+rn_some:        ldx     #robs
+                stx     rp_
+rn_one:         ldaa    #20             ; (tries for a clear place)
+                staa    rtry
+rn_try:         jsr     rnd             ; a place: x 8-119, y 8-157
+                anda    #$7F
+                cmpa    #8
+                bcs     rn_bad
+                cmpa    #128-AW-1
+                bcc     rn_bad
+                staa    rx
+                jsr     rnd
+                cmpa    #8
+                bcs     rn_bad
+                cmpa    #PLAY-AH-8
+                bcc     rn_bad
+                staa    ry
+                ldaa    rx              ; (away from Amos: 48 pixels, lines)
+                suba    ax
+                bcc     +
+                nega
++               staa    tmp
+                ldaa    ry
+                suba    ay
+                bcc     +
+                nega
++               adda    tmp
+                bcs     rn_far
+                cmpa    #48
+                bcs     rn_bad
+rn_far:         ldaa    rx
+                ldab    ry
+                jsr     rclear          ; (clear of the walls)
+                bcs     rn_bad
+                ldx     rp_             ; placed: a Thug
+                ldaa    rx
+                suba    #thug0_PADX
+                staa    O_X,x
+                ldaa    ry
+                suba    #thug0_PADY
+                staa    O_Y,x
+                clr     O_XF,x
+                clr     O_YF,x
+                ldd     #0
+                std     O_DX,x
+                std     O_DY,x
+                ldd     #thug0_dsc
+                std     O_SPR,x
+                ldaa    #RT_THUG
+                staa    R_TYPE,x
+                clr     R_TMR,x
+                ldab    #OBJ_SIZE
+                abx
+                stx     rp_
+                dec     tmp2
+                beq     rn_done
+                cpx     #robs_end
+                beq     rn_done
+                jmp     rn_one
+rn_done:        rts
+rn_bad:         dec     rtry
+                beq     rn_done         ; (no place found: fewer robots)
+                jmp     rn_try
+
+; rcount: A = the room's robots (fixed for the game: from the room's
+; number and the game's own number); none in the start, challenges (till
+; cleared: their guards to come), the lair
+rcount:
+                if      DEBUG
+                ldaa    norobots        ; (the tests: $A5, no robots)
+                cmpa    #$A5
+                beq     rc_none
+                endif
+                ldab    room
+                beq     rc_none
+                jsr     kind_of
+                cmpa    #1
+                beq     rc_none
+                cmpa    #2
+                beq     rc_none
+                cmpa    #3
+                beq     rc_none
+                cmpa    #4
+                beq     rc_none
+                staa    tmp             ; (5: a hall)
+                ldab    room            ; (a hash: the room, the game)
+                ldaa    #37
+                mul
+                addb    gseed
+                ldaa    #13
+                mul
+                tba
+                lsra
+                lsra
+                lsra
+                staa    tmp2
+                ldaa    tmp
+                cmpa    #5
+                bne     rc_open
+                ldaa    tmp2            ; a hall: none or one
+                anda    #1
+                rts
+rc_open:        ldaa    tmp2            ; an open room: its area's few
+                anda    #3
+                cmpa    #3              ; (0-2, +1 + the area: A 1-3 ... D 4-6)
+                bne     +
+                clra
++               inca
+                adda    area
+                cmpa    #MAXR
+                bls     +
+                ldaa    #MAXR
++               rts
+rc_none:        clra
+                rts
+
+; rclear: A = x, B = y (a robot's box's top-left): carry set if it'd be on
+; a wall, rock or the edge (its box and a pixel round it, by cells)
+rclear:
+                cmpa    #RMARGIN        ; (clear of the screen's edges too: the
+                bcs     rcl_no          ; ... exits, their gates)
+                cmpa    #128-AW-RMARGIN
+                bcc     rcl_no
+                cmpb    #RMARGIN+2
+                bcs     rcl_no
+                cmpb    #PLAY-AH-RMARGIN-2
+                bcc     rcl_no
+                staa    t2              ; (the cells: columns (x-1)/4 .. (x+8)/4,
+                deca                    ; ... rows (y-1)/6 .. (y+12)/6)
+                lsra
+                lsra
+                staa    rc_c0
+                ldaa    t2
+                adda    #AW
+                lsra
+                lsra
+                suba    rc_c0
+                inca
+                staa    rc_nc
+                decb
+                pshb
+                ldaa    #171
+                mul
+                lsra
+                lsra
+                staa    rc_r0           ; (row of y-1)
+                pulb
+                addb    #AH+1
+                ldaa    #171
+                mul
+                lsra
+                lsra
+                suba    rc_r0
+                inca
+                staa    rc_nr
+                ldab    rc_r0           ; the first row's first cell
+                incb
+                ldaa    #CROW
+                mul
+                addd    #cells+1
+                std     cp
+                ldab    rc_c0
+                ldx     cp
+                abx
+                stx     cp
+rcl_row:        ldx     cp
+                ldab    rc_nc
+rcl_cell:       tst     0,x
+                bne     rcl_no
+                inx
+                decb
+                bne     rcl_cell
+                ldd     cp
+                addd    #CROW
+                std     cp
+                dec     rc_nr
+                bne     rcl_row
+                clc
+                rts
+rcl_no:         sec
+                rts
+
+; robots_move: each robot its move (a Thug: toward Amos, round walls); any
+; touching Amos: he's dead
+robots_move:
+                clr     ob_redraw
+                ldx     #robs
+rm_next:        stx     rp_
+                ldd     O_SPR,x
+                bne     +
+                jmp     rm_skip
++               ldaa    O_X,x           ; its box (and where it was)
+                adda    #thug0_PADX
+                staa    rx
+                staa    rox
+                ldaa    O_Y,x
+                adda    #thug0_PADY
+                staa    ry
+                staa    roy
+                tst     dead            ; touching Amos?
+                bne     rm_go
+                ldaa    rx
+                suba    ax
+                adda    #AW-1
+                cmpa    #2*AW-1
+                bcc     rm_go
+                ldaa    ry
+                suba    ay
+                adda    #AH-1
+                cmpa    #2*AH-1
+                bcc     rm_go
+                jsr     amos_dies       ; (caught)
+                ldx     rp_
+rm_go:          tst     R_TMR,x         ; stepping aside: its way kept
+                beq     rm_aim
+                dec     R_TMR,x
+                ldaa    R_DX,x
+                staa    rdx
+                ldaa    R_DY,x
+                staa    rdy
+                bra     rm_step
+rm_aim:         clr     rdx             ; Amos's way (2 pixels' slack)
+                clr     rdy
+                ldaa    ax
+                suba    rx
+                beq     +
+                bcs     rm_left
+                cmpa    #2
+                bcs     +
+                inc     rdx
+                bra     +
+rm_left:        cmpa    #-2
+                bcc     +
+                dec     rdx
++               ldaa    ay
+                suba    ry
+                beq     rm_step
+                bcs     rm_up
+                cmpa    #2
+                bcs     rm_step
+                inc     rdy
+                bra     rm_step
+rm_up:          cmpa    #-2
+                bcc     rm_step
+                dec     rdy
+rm_step:        clr     rblk
+                ldx     rp_             ; across: a pixel when the fraction carries
+                ldaa    rdx
+                beq     rm_y
+                ldaa    O_XF,x
+                adda    #THUG_SPD
+                staa    O_XF,x
+                bcc     rm_y
+                ldaa    rx
+                adda    rdx
+                ldab    ry
+                jsr     rclear
+                bcs     rm_xb
+                ldx     rp_
+                ldaa    O_X,x
+                adda    rdx
+                staa    O_X,x
+                ldaa    rx
+                adda    rdx
+                staa    rx
+                bra     rm_y
+rm_xb:          inc     rblk
+rm_y:           ldx     rp_             ; down the same
+                ldaa    rdy
+                beq     rm_anim
+                ldaa    O_YF,x
+                adda    #THUG_SPD
+                staa    O_YF,x
+                bcc     rm_anim
+                ldaa    rx
+                ldab    ry
+                addb    rdy
+                jsr     rclear
+                bcs     rm_yb
+                ldx     rp_
+                ldaa    O_Y,x
+                adda    rdy
+                staa    O_Y,x
+                ldaa    ry
+                adda    rdy
+                staa    ry
+                bra     rm_anim
+rm_yb:          inc     rblk
+rm_anim:        ldx     rp_
+                tst     rblk            ; blocked: a step aside a while (across
+                beq     rm_frame        ; ... the way it was going)
+                tst     R_TMR,x
+                bne     rm_frame
+                jsr     rnd
+                anda    #31
+                adda    #20
+                ldx     rp_
+                staa    R_TMR,x
+                ldaa    rdy             ; (perpendicular: its dy for dx, and
+                staa    R_DX,x          ; ... a random way when that's 0)
+                bne     +
+                jsr     rnd
+                anda    #2
+                deca
+                ldx     rp_
+                staa    R_DX,x
++               ldaa    rdx
+                staa    R_DY,x
+                bne     rm_frame
+                jsr     rnd
+                anda    #2
+                deca
+                ldx     rp_
+                staa    R_DY,x
+rm_frame:       ldx     rp_             ; its legs: a step every 8 frames, a
+                ldaa    rx              ; ... frame changed only when it hasn't
+                cmpa    rox             ; ... moved (no trail: see robots.spr)
+                bne     rm_obj
+                ldaa    ry
+                cmpa    roy
+                bne     rm_obj
+                ldaa    frame_count
+                anda    #8
+                bne     rm_f1
+                ldd     #thug0_dsc
+                bra     rm_fset
+rm_f1:          ldd     #thug1_dsc
+rm_fset:        std     O_SPR,x
+rm_obj:         tst     ob_on           ; on the room's object: it's drawn again
+                beq     rm_skip         ; ... after the robots
+                ldaa    rx
+                suba    ob_x
+                adda    #AW
+                cmpa    #2*AW+1
+                bcc     rm_skip
+                ldaa    ry
+                suba    ob_y
+                adda    #AH
+                cmpa    #2*AH+1
+                bcc     rm_skip
+                inc     ob_redraw
+rm_skip:        ldx     rp_
+                ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                beq     +
+                jmp     rm_next
++               rts
+
+; robot_hit: A = x, B = y, a shot's tip: carry set if it's in a robot's
+; box: the robot gone, its points (a Thug 10)
+robot_hit:
+                staa    hx
+                stab    hy
+                ldx     #robs
+rh_next:        ldd     O_SPR,x
+                beq     rh_skip
+                ldaa    hx
+                suba    O_X,x
+                suba    #thug0_PADX
+                cmpa    #AW
+                bcc     rh_skip
+                ldaa    hy
+                suba    O_Y,x
+                suba    #thug0_PADY
+                cmpa    #AH
+                bcc     rh_skip
+                stx     rp_             ; hit
+                jsr     obj_erase
+                ldx     rp_
+                ldd     #0
+                std     O_SPR,x
+                ldaa    #$10            ; (10 points: BCD, the tens)
+                jsr     add_tens
+                jsr     st_score
+                ldx     #fx_robot
+                ldaa    #2
+                jsr     snd_play
+                ldaa    hx
+                ldab    hy
+                sec
+                rts
+rh_skip:        ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     rh_next
+                ldaa    hx
+                ldab    hy
+                clc
+                rts
+
+; add_tens: A = tens and units in BCD: added to the score
+add_tens:
+                adda    score+2
+                daa
+                staa    score+2
+                ldaa    #0
+                jmp     add_hcarry      ; (the carry on, the high score kept)
 
 ; ---------------------------------------------------------------- challenges
 ; A challenge room (not cleared, its object not taken): two walls across
@@ -3153,6 +3627,9 @@ fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip (a
 fx_clear:       fcb     10,SND_TONE     ; a challenge cleared (a placeholder)
                 fdb     1200,-60
                 fcb     0
+fx_robot:       fcb     6,SND_NOISE     ; a robot gone (a placeholder)
+                fdb     300,40
+                fcb     0
 fx_pick:        fcb     3,SND_TONE      ; an object taken (placeholders)
                 fdb     700,-60
                 fcb     0
@@ -3173,6 +3650,7 @@ fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
 #include "text.asm"
 #include "sprite.asm"
 #include "sprman.asm"
+#include "robots_spr.inc"
 #include "world.inc"
                 if      NROOMS <> ROOMS_N
                 error   "the world's rooms aren't ROOMS_N"
@@ -3216,6 +3694,27 @@ ascr            rmb     2               ; ... a line's window's screen byte,
 abp             rmb     2               ; ... the lines as they'll be:
 abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
+robs            rmb     MAXR*OBJ_SIZE   ; the robots (the sprite manager's table)
+robs_end:
+gseed           rmb     1               ; the game's own number (its robots' counts)
+norobots        rmb     1               ; (the tests: $A5, rooms without robots)
+rp_             rmb     2               ; (robots: one,
+rx              rmb     1               ; ... its box's place,
+ry              rmb     1
+rdx             rmb     1               ; ... its way,
+rdy             rmb     1
+rblk            rmb     1               ; ... (blocked),
+rtry            rmb     1               ; ... (placing: tries),
+tmp2            rmb     1
+rc_c0           rmb     1               ; ... (rclear: cells),
+rc_nc           rmb     1
+rc_r0           rmb     1
+rc_nr           rmb     1
+hx              rmb     1               ; ... (a shot's tip),
+rox             rmb     1               ; ... where it was,
+roy             rmb     1
+ob_redraw       rmb     1               ; ... (on the object: draw it again)
+hy              rmb     1
 chal_on         rmb     1               ; a challenge's walls up,
 chal_clr        rmb     1               ; ... cleared this frame (walls to go),
 fire_cool       rmb     1               ; ... frames Amos can't fire (knocked back),

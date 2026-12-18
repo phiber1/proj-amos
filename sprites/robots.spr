@@ -1,0 +1,36 @@
+# AMOS's robots, HAZE's guards (artifact: O orange, B blue, W white, K
+# black; . clear): compiled halo sprites (tools: the engine's spritec),
+# 8 x 12, a halo of 1 (they move a pixel a frame at most).  thug0/thug1:
+# a Thug walking (its legs).  A robot's two frames differ by single pixels
+# a pixel apart, and it changes frame only when it doesn't move: its halo
+# always clears what the old frame leaves (no trail).
+
+sprite thug0 artifact halo 1
+..OOOO..
+.OOOOOO.
+.OWOOWO.
+.OOOOOO.
+..OOOO..
+OOOOOOOO
+OOOOOOOO
+O.OOOO.O
+..OOOO..
+..O..O..
+..O..O..
+.OO..OO.
+end
+
+sprite thug1 artifact halo 1
+..OOOO..
+.OOOOOO.
+.OWOOWO.
+.OOOOOO.
+..OOOO..
+OOOOOOOO
+OOOOOOOO
+O.OOOO.O
+..OOOO..
+..O..O..
+.O....O.
+.O....O.
+end

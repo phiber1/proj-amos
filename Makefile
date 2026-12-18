@@ -60,7 +60,7 @@ FLAGS := build/flags-$(DEBUG)-$(shell echo '$(CPPDEFS)' | md5sum | cut -c1-8)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
-build/amos.s: src/amos.asm build/world.inc build/amos_art.inc build/shots_art.inc build/objects_art.inc $(ENGSRC) $(FLAGS) | build
+build/amos.s: src/amos.asm build/world.inc build/amos_art.inc build/shots_art.inc build/objects_art.inc build/robots_spr.inc $(ENGSRC) $(FLAGS) | build
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/amos.p: build/amos.s
 	cd build && asl -q -L -U amos.s

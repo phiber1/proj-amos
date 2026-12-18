@@ -36,6 +36,9 @@ emulator (its tests/headless); make check runs it.
            (no stray pixel)
   knockback a shot at a challenge's wall: no firing for CW_COOL frames,
            then firing again; at a plain wall: no knock-back
+  robots   room 001 entered: its Thugs placed (1-3, clear of the walls,
+           48+ from Amos); standing still, they close in; one put east of
+           him in his line: shot (gone, 10 points); one put on him: dead
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -65,9 +68,12 @@ def segments():
         i += 5 + n
     return out
 
-def run(cmds):
+def run(cmds, robots=False):
+    """the game from its start, then cmds (robots off unless asked for: the
+    room checks see the rooms alone)"""
     pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'), 'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'),
-           '8k', 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}']
+           '8k', 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}'] + \
+          ([] if robots else [f'poke:{SYM["norobots"]:04X},A5'])
     return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
 
 # (reading the game: after "until:lp_end", a pass done: the emulator's
@@ -330,6 +336,32 @@ p = mems(run(['frames:60', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:12', 
 check('knockback', o[0][0] > 0 and o[2][0] == o[1][0] and o[3][0] == o[1][0] + 1 and p[0][0] == 0,
       f'after a shot at the wall: {o[0][0]} frames knocked back, a press then: '
       f'{o[2][0] - o[1][0]} shots, after: {o[3][0] - o[2][0]}; at a plain wall: {p[0][0]}')
+
+# robots: room 001, Amos in its middle
+OS = 14
+RB = f'mem:{at("robs")},{8*OS}'
+GO1 = ['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:40',
+       f'until:{at("lp_end")}']
+def robots_of(m):
+    return [(m[i*OS], m[i*OS + 2], m[i*OS + 8]*256 + m[i*OS + 9]) for i in range(8) if m[i*OS + 8] or m[i*OS + 9]]
+o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01',
+              f'until:{at("lp_end")}', RB, 'frames:120', f'until:{at("lp_end")}', RB, f'mem:{at("dead")},1'],
+             robots=True))      # (read as placed: the pass that entered the room)
+r0, r1 = robots_of(o[0]), robots_of(o[1])
+dist = lambda r: abs(r[0] + 1 - 60) + abs(r[1] + 1 - 78)
+placed = 1 <= len(r0) <= 3 and all(dist(r) >= 48 for r in r0)
+closer = len(r1) == len(r0) and sum(map(dist, r1)) < sum(map(dist, r0)) or o[2][0] > 0
+a0 = at("robs")
+o = mems(run(GO1 + [f'poke:{a0},5F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12',
+                    f'until:{at("lp_end")}', f'mem:{a0}+8', RB, f'mem:{at("score")},3'], robots=True)) \
+    if False else mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12',
+                                  f'until:{at("lp_end")}', RB, f'mem:{at("score")},3'], robots=True))
+shot = len(robots_of(o[0])) == len(r0) - 1 and o[1].hex() == '000010'
+o = mems(run(GO1 + [f'poke:{a0},3F004D00', 'frames:3', f'mem:{at("dead")},1'], robots=True))
+check('robots', placed and closer and shot and o[0][0] > 0,
+      f'{len(r0)} placed {"well" if placed else "BADLY"} ({", ".join(str(dist(r)) for r in r0)} from Amos); '
+      f'{"closing in" if closer else "NOT closing in"}; one in his line: {"shot" if shot else "NOT shot"}; '
+      f'one on him: {"dead" if o[0][0] else "ALIVE"}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)
