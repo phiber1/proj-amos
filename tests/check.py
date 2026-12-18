@@ -31,6 +31,9 @@ emulator (its tests/headless); make check runs it.
            wall (the slit elsewhere): stopped; a shot through the slit onto
            the object: cleared (walls gone, 100 points); left and come
            back (the object not taken): walls up again
+  clean    a shot fired at each place of the slit: after, the walls whole
+           but for the slit (no hole), or (cleared) the room as the model
+           (no stray pixel)
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -292,6 +295,28 @@ check('challenge', o1[0][0] == 1 and o1[1][0] >= 1 and o2[0][0] == 1 and o2[1].h
       f'walls {"up" if o1[0][0] else "DOWN"}; into one: {o1[1][0]} deaths; a shot at the wall: walls '
       f'{"up" if o2[0][0] else "DOWN"}, score {o2[1].hex()}; through the slit: walls '
       f'{"up" if o3[0][0] else "gone"}, score {o3[1].hex()}; back again: walls {"up" if o3[3][0] else "DOWN"}')
+
+# clean: fired at every slit place from 60 to 100 (the slit let move on its
+# own to it: the walls on the screen as drawn)
+GO17 = ['frames:60', f'poke:{at("room")},11', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:40',
+        f'until:{at("lp_end")}']
+cur = mems(run(GO17 + [f'mem:{at("slit_y")},1']))[0][0]
+PERIOD = 170 - 8 - 11 + 1
+bad = []
+for sl in range(60, 101, 2):
+    wait = (sl - cur) % PERIOD
+    o = mems(run(GO17 + [f'frames:{wait}' if wait else 'frames:0', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18',
+                         'frames:2', 'mpjoy:0,10', 'frames:24', f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32),
+                         CHI, f'mem:{at("slit_y")},1', f'mem:{at("ax")},2', OBI, GTI]))
+    scr, ch, (sy,), axy, ob, gt = o
+    if ch[0]:
+        for y in range(11, 170):
+            want = 0 if sy <= y < sy + 8 else 0xFF
+            if any(scr[y*32 + b] != want for b in (10, 11, 12, 19, 20, 21)):
+                bad.append(f'{sl}: wall line {y}'); break
+    elif masked(unfig(scr, *axy), ob, gt) != masked(unfig(model(17), *axy), ob, gt):
+        bad.append(f'{sl}: stray pixels')
+check('clean', not bad, 'walls whole, no stray pixels, at every slit place' if not bad else '; '.join(bad[:5]))
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)

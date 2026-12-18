@@ -197,6 +197,7 @@ loop:           jsr     frame_wait
 +               jsr     control
 lp_draw:        jsr     chal_step       ; (the slits down a line)
                 jsr     shots_move
+                jsr     chal_after      ; (a challenge cleared: its walls gone)
                 jsr     amos_draw       ; (the sprite manager: none yet)
                 if      DEBUG
                 inc     loops           ; (the tests: passes made, the
@@ -684,6 +685,26 @@ sv_skip:        ldx     shp
                 beq     +
                 jmp     sv_next
 +               rts
+
+; shots_toggle: every shot drawn on the screen XORed (off, then on again)
+shots_toggle:
+                ldx     #shots
+                stx     shp
+-               ldx     shp
+                ldaa    SH_ON,x
+                beq     +
+                cmpa    #SH_NEW         ; (just fired: not drawn)
+                beq     +
+                jsr     shot_xor_at
++               ldx     shp
+                inx
+                inx
+                inx
+                inx
+                stx     shp
+                cpx     #shots+NSHOT*SHREC
+                bne     -
+                rts
 
 ; shots_clear: every shot in flight erased and gone (leaving a room)
 shots_clear:
@@ -1314,6 +1335,7 @@ ng_snext:       inc     cx
                 clr     ob_on
                 clr     gate_on
                 clr     chal_on
+                clr     chal_clr
                 jsr     enter
                 rts
 
@@ -2100,6 +2122,17 @@ chal_show:
                 bne     -
 +               rts
 
+; chal_after: a challenge just cleared: its walls gone (the shots off the
+; screen meanwhile, as in chal_step)
+chal_after:
+                tst     chal_clr
+                beq     +
+                clr     chal_clr
+                jsr     shots_toggle
+                jsr     chal_erase
+                jmp     shots_toggle
++               rts
+
 ; chal_erase: the walls (if up) gone from the screen
 chal_erase:
                 tst     chal_on
@@ -2115,11 +2148,18 @@ chal_erase:
                 bne     -
 +               rts
 
-; chal_step: the slits a line down (at the bottom: back to the top)
+; chal_step: the slits a line down (at the bottom: back to the top); the
+; shots on the screen (XORed) taken off first and put back after, so a
+; wall's line changing under one never spoils it (a hole in the wall, a
+; stray pixel left)
 chal_step:
                 tst     chal_on
-                beq     cs_done
-                ldaa    slit_y
+                beq     cs_out
+                jsr     shots_toggle
+                jsr     cs_move
+                jmp     shots_toggle
+cs_out:         rts
+cs_move:        ldaa    slit_y
                 adda    #SLIT_H
                 cmpa    #CW_BOT
                 bcc     cs_wrap
@@ -2251,6 +2291,8 @@ cw_pt:
 chal_hit:
                 tst     chal_on
                 beq     ch_no
+                tst     chal_clr        ; (already cleared this frame)
+                bne     ch_no
                 tst     ob_on
                 beq     ch_no
                 suba    ob_x            ; (in its box?)
@@ -2259,8 +2301,8 @@ chal_hit:
                 subb    ob_y
                 cmpb    #OBJ_H
                 bcc     ch_no
-                jsr     chal_erase      ; cleared
-                ldaa    #1              ; (100: 1 hundred)
+                inc     chal_clr        ; cleared (the walls gone once the shots
+                ldaa    #1              ; ... have moved: chal_after) (100)
                 jsr     add_hundreds
                 jsr     st_score
                 ldx     #fx_clear
@@ -3099,6 +3141,7 @@ abp             rmb     2               ; ... the lines as they'll be:
 abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
 chal_on         rmb     1               ; a challenge's walls up,
+chal_clr        rmb     1               ; ... cleared this frame (walls to go),
 slit_y          rmb     1               ; ... their slit's top line
 tline           rmb     1               ; (touch, the walls: a line,
 tbx             rmb     1               ; ... his first byte)
