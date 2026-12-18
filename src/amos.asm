@@ -71,6 +71,9 @@ CW_BOT          equ     170             ; ... the line after their bottom (the
 #ifndef SLIT_H
 #define SLIT_H 8                        /* their slits' height (lines: a shot's through, never Amos: 12) */
 #endif
+#ifndef CW_COOL
+#define CW_COOL 30                      /* frames Amos can't fire after a shot hits a challenge's wall */
+#endif
 #ifndef SLIT_SPD
 #define SLIT_SPD 4                      /* their slits' speed: quarter-lines a frame (4: a line) */
 #endif
@@ -376,6 +379,7 @@ dying:
                 bne     +
                 ldaa    #AF_X           ; (the blank: drawn this frame)
                 staa    frame
+                clr     fire_cool
                 dec     lives           ; a life gone
                 jsr     st_lives
                 tst     lives
@@ -456,7 +460,10 @@ ct_done:        rts
 ; shoot: a shot the joystick's way (A: its direction bits), if one's free
 ; and its start (just past Amos's outline) is clear
 shoot:
-                ldx     #dir_of
+                tst     fire_cool       ; (knocked back: no shot)
+                beq     +
+                rts
++               ldx     #dir_of
                 tab
                 abx
                 ldab    0,x
@@ -712,7 +719,11 @@ sv_step:        ldx     shp
                 ldaa    #SH_ENDING
                 staa    SH_ON,x
                 jmp     sv_draw
-sv_wall:        ldx     shp             ; its tip at a wall (or the edge): back
+sv_wall:        jsr     cw_column       ; (a challenge's wall: the knock-back,
+                bcc     +               ; ... no shot for a moment: no firing
+                ldaa    #CW_COOL        ; ... blindly till one gets through)
+                staa    fire_cool
++               ldx     shp             ; its tip at a wall (or the edge): back
                 ldaa    SH_X,x          ; ... a step, drawn there against it
                 suba    sdx             ; ... this frame, gone the next
                 staa    SH_X,x
@@ -1219,6 +1230,7 @@ lv_go:          jmp     enter
 
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
+                clr     fire_cool
                 jsr     shots_clear
                 jsr     obj_erase_cur   ; (the room's object and gate off: they're
                 jsr     gate_erase      ; ... over floor the new room may keep)
@@ -1387,6 +1399,7 @@ ng_snext:       inc     cx
                 clr     gate_on
                 clr     chal_on
                 clr     chal_clr
+                clr     fire_cool
                 jsr     enter
                 rts
 
@@ -2207,7 +2220,10 @@ chal_erase:
 ; spoiled (no hole in the wall, no stray pixel) and never taken off the
 ; screen (the beam always sees it)
 chal_step:
-                tst     chal_on
+                tst     fire_cool       ; (the knock-back wearing off)
+                beq     +
+                dec     fire_cool
++               tst     chal_on
                 beq     cs_done
                 ldaa    slit_acc        ; (SLIT_SPD quarter-lines a frame: a
                 adda    #SLIT_SPD       ; ... line each whole one)
@@ -2360,6 +2376,7 @@ chal_hit:
                 subb    ob_y
                 cmpb    #OBJ_H
                 bcc     ch_no
+                clr     fire_cool       ; (the guards: full fire at once)
                 inc     chal_clr        ; cleared (the walls gone once the shots
                 ldaa    #1              ; ... have moved: chal_after) (100)
                 jsr     add_hundreds
@@ -3201,6 +3218,7 @@ abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
 chal_on         rmb     1               ; a challenge's walls up,
 chal_clr        rmb     1               ; ... cleared this frame (walls to go),
+fire_cool       rmb     1               ; ... frames Amos can't fire (knocked back),
 slit_y          rmb     1               ; ... their slit's top line,
 slit_acc        rmb     1               ; ... its quarter-lines to go
 tline           rmb     1               ; (touch, the walls: a line,
