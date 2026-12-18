@@ -4,7 +4,7 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
-RRRRRRR#                #RRRRRRR
+RRRRRRR#   *       *    #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
 RRRRRRR#                #RRRRRRR
@@ -12,8 +12,8 @@ RRRRRRR#                #RRRRRRR
 
 
 
-                          *
-                  *
+
+
 
 
 
@@ -22,8 +22,8 @@ RRRRRRR#                #RRRRRRR
 RRRRRRR#     #          #RRRRRRR
 RRRRRRR#     #          #RRRRRRR
 RRRRRRR#     #          #RRRRRRR
-RRRRRRR#     #    *     #RRRRRRR
 RRRRRRR#     #          #RRRRRRR
+RRRRRRR#     #  *       #RRRRRRR
 RRRRRRR#     #          #RRRRRRR
 RRRRRRR#     #          #RRRRRRR
 RRRRRRR#     #          #RRRRRRR

@@ -267,6 +267,13 @@ FIXED = {0: "?"}            # rooms whose object is set: the start's is always a
                             # ... question mark giving 500 points, nothing else (Mark)
 
 
+def in_grid(cx, cy):
+    """an object spot inside the plus's upright part, the barriers' 3x3 grid
+    (its picture, the spot's cell and the one left of it, 12 lines round
+    its middle, between the side walls: never out in an arm by an exit)"""
+    return CORNER_C + 3 <= cx <= COLS - 1 - CORNER_C - 3 and 3 <= cy <= ROWS - 4
+
+
 def edge_open(solid, side):
     """the floor's pixels along a screen edge (an exit there)"""
     if side == "N": return [x for x in range(128) if not solid[0][x]]
@@ -329,6 +336,8 @@ def check_room(w, n):
             if w.kind(n) in "OSFCK" and not spots:
                 errs.append(f"{n:03d}: no object spot (*)")
             for cx, cy in spots:
+                if not in_grid(cx, cy):
+                    errs.append(f"{n:03d}: object spot at column {cx + 1}, line {cy + 1} out of the 3x3 grid")
                 x, y = cx * CX + CX // 2 - bw // 2, cy * CY + CY // 2 - bh // 2
                 if not any((x + dx, y + dy) in seen for dx in range(-4, 5) for dy in range(-6, 7)):
                     errs.append(f"{n:03d}: object spot at column {cx + 1}, line {cy + 1} out of Amos's reach")
@@ -454,8 +463,8 @@ def design(w, n, kind, es, rng):
     for e in es:
         for x, y in seg_cells(e):
             g[y][x] = "#"
-    free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2)
-            if all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
+    free = [(x, y) for y in range(2, ROWS - 2) for x in range(2, COLS - 2) if in_grid(x, y)
+            and all(g[y + dy][x + dx] == " " for dy in range(-2, 3) for dx in range(-2, 3))]
     for i, (x, y) in enumerate(rng.sample(free, 3)):
         g[y][x] = "?" if i == 0 and n in FIXED else "*"
     lines = ["".join(r).rstrip() for r in g]
@@ -501,7 +510,8 @@ def design_all(w, fresh=False):
             if k is not None and shape.get(es, (None,))[0] == k:
                 kinds[n] = k
                 head = open(path(n)).readline()
-                if f"exits {''.join(sorted(w.exits[n]))}," in head:
+                spots_ok = all(in_grid(x, y) for y, r in enumerate(read(n)) for x, c in enumerate(r) if c in "*?")
+                if f"exits {''.join(sorted(w.exits[n]))}," in head and spots_ok:
                     keep[n] = es
                 else:
                     rewrite[n] = es
