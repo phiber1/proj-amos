@@ -65,6 +65,13 @@ OB_SPOT         equ     $60             ; ... bits 5-6; its kind, bits 0-4)
 OB_KIND         equ     $1F
 OBJ_W           equ     8               ; an object: pixels across (2 bytes),
 OBJ_H           equ     12              ; ... lines
+CW_TOP          equ     11              ; a challenge's walls: their top line,
+CW_BOT          equ     170             ; ... the line after their bottom (the
+                                        ; ... room's bottom wall's from there),
+SLIT_H          equ     8               ; ... their slits' height (lines: a shot's
+                                        ; ... through, never Amos: 12),
+CW_B1           equ     11              ; ... their bytes: pixels 44-47 and 48,
+CW_B2           equ     20              ; ... 80-83 and 84 (5 pixels each)
 KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them,
 KEYS_B          equ     10              ; ... their first byte across (pixel 40)
 
@@ -186,7 +193,8 @@ loop:           jsr     frame_wait
                 jsr     dying
                 bra     lp_draw
 +               jsr     control
-lp_draw:        jsr     shots_move
+lp_draw:        jsr     chal_step       ; (the slits down a line)
+                jsr     shots_move
                 jsr     amos_draw       ; (the sprite manager: none yet)
                 if      DEBUG
                 inc     loops           ; (the tests: passes made, the
@@ -532,6 +540,7 @@ os_no:          sec
 ; point: A = x, B = y: carry set if that pixel is a wall's or rock's
 point:
                 staa    t2
+                stab    py_
                 pshb                    ; the cell row: y * 171 / 1024
                 ldaa    #171
                 mul
@@ -556,7 +565,16 @@ point:
                 ldx     cp
                 abx
                 ldab    0,x
-                jsr     solid           ; (the cell's solid pixels on that line)
+                jsr     solid           ; (the cell's solid pixels on that line,
+                psha                    ; ... a challenge's walls' too)
+                ldab    t2
+                lsrb
+                lsrb
+                ldaa    py_
+                jsr     cw_mask
+                tsx
+                oraa    0,x
+                ins
                 ldab    t2
                 andb    #3
                 ldx     #pix_bits
@@ -611,8 +629,14 @@ sv_step:        ldx     shp
                 stab    SH_Y,x
                 jsr     tip             ; (its tip: gone when that meets a wall)
                 jsr     on_screen
+                bcs     sv_wall
+                jsr     chal_hit        ; (a challenge's object: hit, cleared)
                 bcc     +
-                ldx     shp             ; its tip at a wall (or the edge): back
+                ldx     shp             ; (absorbed: gone)
+                ldaa    #SH_ENDING
+                staa    SH_ON,x
+                jmp     sv_draw
+sv_wall:        ldx     shp             ; its tip at a wall (or the edge): back
                 ldaa    SH_X,x          ; ... a step, drawn there against it
                 suba    sdx             ; ... this frame, gone the next
                 staa    SH_X,x
@@ -1122,6 +1146,7 @@ enter:
                 jsr     shots_clear
                 jsr     obj_erase_cur   ; (the room's object and gate off: they're
                 jsr     gate_erase      ; ... over floor the new room may keep)
+                jsr     chal_erase
                 ldaa    #AF_X           ; (his blank where he is: the new room
                 staa    frame           ; ... draws over it where it differs,
                 jsr     amos_draw       ; ... the rest stays floor)
@@ -1130,6 +1155,7 @@ enter:
                 jsr     bar
                 jsr     obj_show        ; its object, its gate, the corners
                 jsr     gate_show
+                jsr     chal_show       ; (a challenge: its walls)
                 jsr     status
                 ldaa    ex
                 staa    ax
@@ -1283,6 +1309,7 @@ ng_snext:       inc     cx
                 staa    frame
                 clr     ob_on
                 clr     gate_on
+                clr     chal_on
                 jsr     enter
                 rts
 
@@ -1960,9 +1987,16 @@ touch:
                 std     wptr
                 ldaa    #AH
                 staa    cnt
+                ldaa    ty              ; (his lines, his bytes: a challenge's
+                staa    tline           ; ... walls)
+                ldab    tx
+                lsrb
+                lsrb
+                stab    tbx
 tc_line:        ldx     cp
                 ldab    0,x
-                jsr     solid
+                ldaa    #0
+                jsr     tc_solid
                 ldx     wptr
                 tab
                 andb    0,x             ; (solid & ~kept: his)
@@ -1970,7 +2004,8 @@ tc_line:        ldx     cp
                 bne     tc_hit
                 ldx     cp
                 ldab    1,x
-                jsr     solid
+                ldaa    #1
+                jsr     tc_solid
                 ldx     wptr
                 tab
                 andb    1,x
@@ -1978,7 +2013,8 @@ tc_line:        ldx     cp
                 bne     tc_hit
                 ldx     cp
                 ldab    2,x
-                jsr     solid
+                ldaa    #2
+                jsr     tc_solid
                 ldx     wptr
                 tab
                 andb    2,x
@@ -1987,6 +2023,7 @@ tc_line:        ldx     cp
                 ldd     wptr            ; the next row
                 addd    #6
                 std     wptr
+                inc     tline
                 inc     cl
                 ldaa    cl
                 cmpa    #CY
@@ -2000,6 +2037,196 @@ tc_line:        ldx     cp
                 clc
                 rts
 tc_hit:         sec
+                rts
+; tc_solid: B = a cell's code, A = his byte (0-2): the solid pixels there
+; on line cl (tline), a challenge's walls' too
+tc_solid:
+                staa    t2
+                jsr     solid
+                psha
+                ldab    tbx
+                addb    t2
+                ldaa    tline
+                jsr     cw_mask
+                tsx
+                oraa    0,x
+                ins
+                rts
+
+; ---------------------------------------------------------------- challenges
+; A challenge room (not cleared, its object not taken): two walls across
+; it, one each side of its object, electrified (deadly; shots stop at
+; them), each with a slit at the same height, moving down a line a frame
+; and round again.  A shot through a slit that hits the object clears it:
+; the walls gone, 100 points.  Left without the object taken (a keyhole:
+; opened), the walls are back next time.
+
+; chal_show: entering a room: a challenge's walls up, if it has them
+chal_show:
+                clr     chal_on
+                ldab    room
+                jsr     kind_of
+                cmpa    #3              ; (a challenge or the key's)
+                bcs     +
+                cmpa    #5
+                bcc     +
+                ldx     #objs           ; (its object taken: no walls)
+                ldab    room
+                abx
+                tst     0,x
+                bmi     +
+                ldaa    #1
+                staa    chal_on
+                ldaa    #CW_TOP         ; the walls drawn, the slit at the top
+                staa    tline
+-               ldaa    tline
+                jsr     cw_line_on
+                inc     tline
+                ldaa    tline
+                cmpa    #CW_BOT
+                bne     -
+                ldaa    #CW_TOP
+                staa    slit_y
+                staa    tline
+-               ldaa    tline
+                jsr     cw_line_off
+                inc     tline
+                ldaa    tline
+                cmpa    #CW_TOP+SLIT_H
+                bne     -
++               rts
+
+; chal_erase: the walls (if up) gone from the screen
+chal_erase:
+                tst     chal_on
+                beq     +
+                clr     chal_on
+                ldaa    #CW_TOP
+                staa    tline
+-               ldaa    tline
+                jsr     cw_line_off
+                inc     tline
+                ldaa    tline
+                cmpa    #CW_BOT
+                bne     -
++               rts
+
+; chal_step: the slits a line down (at the bottom: back to the top)
+chal_step:
+                tst     chal_on
+                beq     cs_done
+                ldaa    slit_y
+                adda    #SLIT_H
+                cmpa    #CW_BOT
+                bcc     cs_wrap
+                jsr     cw_line_off     ; (its new bottom line open,
+                ldaa    slit_y          ; ... its top line shut)
+                jsr     cw_line_on
+                inc     slit_y
+cs_done:        rts
+cs_wrap:        ldaa    slit_y          ; (the slit at the bottom shut, a new one
+                staa    tline           ; ... at the top)
+-               ldaa    tline
+                jsr     cw_line_on
+                inc     tline
+                ldaa    tline
+                cmpa    #CW_BOT
+                bne     -
+                ldaa    #CW_TOP
+                staa    slit_y
+                staa    tline
+-               ldaa    tline
+                jsr     cw_line_off
+                inc     tline
+                ldaa    tline
+                cmpa    #CW_TOP+SLIT_H
+                bne     -
+                rts
+
+; cw_line_on, cw_line_off: A = a line: the walls' pixels on it drawn
+; (white) or gone (black), the rest of their bytes kept
+cw_line_on:
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldaa    #$FF
+                staa    CW_B1,x
+                staa    CW_B2,x
+                ldaa    CW_B1+1,x
+                oraa    #$C0
+                staa    CW_B1+1,x
+                ldaa    CW_B2+1,x
+                oraa    #$C0
+                staa    CW_B2+1,x
+                rts
+cw_line_off:
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                clr     CW_B1,x
+                clr     CW_B2,x
+                ldaa    CW_B1+1,x
+                anda    #$3F
+                staa    CW_B1+1,x
+                ldaa    CW_B2+1,x
+                anda    #$3F
+                staa    CW_B2+1,x
+                rts
+
+; cw_mask: A = a line, B = a byte across -> A the walls' pixels there (0:
+; none, or no walls, or in the slit)
+cw_mask:
+                tst     chal_on
+                beq     cm_none
+                cmpa    #CW_TOP
+                bcs     cm_none
+                cmpa    #CW_BOT
+                bcc     cm_none
+                suba    slit_y          ; (in the slit: line - slit_y < SLIT_H)
+                cmpa    #SLIT_H
+                bcs     cm_none
+                cmpb    #CW_B1
+                beq     cm_full
+                cmpb    #CW_B2
+                beq     cm_full
+                cmpb    #CW_B1+1
+                beq     cm_edge
+                cmpb    #CW_B2+1
+                beq     cm_edge
+cm_none:        clra
+                rts
+cm_full:        ldaa    #$FF
+                rts
+cm_edge:        ldaa    #$C0
+                rts
+
+; chal_hit: A = x, B = y, a shot's tip: carry set if it's on a challenge's
+; object (walls up): cleared, the walls gone, 100 points
+chal_hit:
+                tst     chal_on
+                beq     ch_no
+                tst     ob_on
+                beq     ch_no
+                suba    ob_x            ; (in its box?)
+                cmpa    #OBJ_W
+                bcc     ch_no
+                subb    ob_y
+                cmpb    #OBJ_H
+                bcc     ch_no
+                jsr     chal_erase      ; cleared
+                ldaa    #1              ; (100: 1 hundred)
+                jsr     add_hundreds
+                jsr     st_score
+                ldx     #fx_clear
+                ldaa    #3
+                jsr     snd_play
+                sec
+                rts
+ch_no:          clc
                 rts
 
 ; solid: B = a cell's code -> A = its solid pixels on line cl
@@ -2763,6 +2990,9 @@ fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip (a
                                         ; ... about 128 / HALF: keep HALF high)
                 fcb     0
 
+fx_clear:       fcb     10,SND_TONE     ; a challenge cleared (a placeholder)
+                fdb     1200,-60
+                fcb     0
 fx_pick:        fcb     3,SND_TONE      ; an object taken (placeholders)
                 fdb     700,-60
                 fcb     0
@@ -2826,6 +3056,11 @@ ascr            rmb     2               ; ... a line's window's screen byte,
 abp             rmb     2               ; ... the lines as they'll be:
 abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
+chal_on         rmb     1               ; a challenge's walls up,
+slit_y          rmb     1               ; ... their slit's top line
+tline           rmb     1               ; (touch, the walls: a line,
+tbx             rmb     1               ; ... his first byte)
+py_             rmb     1               ; (point: its line)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... frames he's moved (his feet),
 dead            rmb     1               ; ... frames till he's back (0: alive),

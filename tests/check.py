@@ -27,6 +27,10 @@ emulator (its tests/headless); make check runs it.
            corner's score 000500
   keyhole  keyhole a walked into without its key: Amos stops (alive);
            with it: open, the key used, the gate gone
+  challenge  room 017 (A's): walls up; Amos into one: dead; a shot at a
+           wall (the slit elsewhere): stopped; a shot through the slit onto
+           the object: cleared (walls gone, 100 points); left and come
+           back (the object not taken): walls up again
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -80,7 +84,8 @@ def model(n):
 PLAY = 29 * 6
 OBI = f'mem:{at("ob_on")},7'            # (the room's object: shown, kind, byte, x, y, screen)
 GTI = f'mem:{at("gate_on")},4'          # (its gate: shut, sides, key, bars)
-def masked(scr, ob, gt):
+CHI = f'mem:{at("chal_on")},1'          # (a challenge's walls up)
+def masked(scr, ob, gt, ch=b'\x00'):
     """the play area without what's laid over the room: the corners' panels,
     the object shown, the gate shut"""
     b = bytearray(scr)
@@ -92,6 +97,8 @@ def masked(scr, ob, gt):
     if ob[0]:
         a = ob[5]*256 + ob[6] - 0x4000
         clear(a % 32, a % 32 + 2, a // 32, a // 32 + 12)
+    if ch[0]:                           # (a challenge's walls: bytes 11-12, 20-21)
+        clear(11, 13, 11, 170); clear(20, 22, 11, 170)
     if gt[0]:
         if gt[1] & 1: clear(0, 1, 60, 114)
         if gt[1] & 4: clear(31, 32, 60, 114)
@@ -104,7 +111,7 @@ cmds = ['frames:60']
 for n in sorted(W.at):
     cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:50',
              f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32),
-             f'mem:{0x4000 + 180*32:04X},96', f'mem:{at("ax")},2', OBI, GTI]
+             f'mem:{0x4000 + 180*32:04X},96', f'mem:{at("ax")},2', OBI, GTI, CHI]
 out = mems(run(cmds))
 def unfig(scr, ax, ay):
     """the screen without Amos: his box and its halo (2 pixels) cleared"""
@@ -113,9 +120,9 @@ def unfig(scr, ax, ay):
         for x in range(max(0, ax - 2) // 4, min(127, ax + 9) // 4 + 1):
             b[y*32 + x] = 0
     return bytes(b)
-R = 5
-bad = [n for n in sorted(W.at) if masked(unfig(out[R*n], *out[R*n + 2]), out[R*n + 3], out[R*n + 4])
-       != masked(unfig(model(n), *out[R*n + 2]), out[R*n + 3], out[R*n + 4])]
+R = 6
+bad = [n for n in sorted(W.at) if masked(unfig(out[R*n], *out[R*n + 2]), out[R*n + 3], out[R*n + 4], out[R*n + 5])
+       != masked(unfig(model(n), *out[R*n + 2]), out[R*n + 3], out[R*n + 4], out[R*n + 5])]
 bars = [n for n in sorted(W.at) if not any(out[R*n + 1])]
 check('rooms', not bad and not bars, f'{len(W.at)} rooms drawn as the model' if not bad and not bars
       else f'differ: {" ".join(f"{n:03d}" for n in bad[:12])}; no bar: {" ".join(f"{n:03d}" for n in bars[:12])}')
@@ -261,6 +268,23 @@ o1, o2 = kh('0000'), kh('0001')
 check('keyhole', o1[0][0] == 0 and o1[2][0] == 1 and o2[2][0] == 0 and o2[3][0] == 0 and o2[4].hex() == '00000001',
       f'without: alive {o1[0][0] == 0}, stopped at {o1[1][0]}, still there {o1[2][0] == 1}; with: '
       f'open {o2[2][0] == 0}, gate {"gone" if o2[3][0] == 0 else "shut"}, keys/opened {o2[4].hex()}')
+
+# challenge: room 017, Amos in its west arm, the arm's middle
+CH = f'mem:{at("chal_on")},2'
+SC = f'mem:{at("score")},3'
+go = ['frames:60', f'poke:{at("room")},11', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:40',
+      f'until:{at("lp_end")}']
+o1 = mems(run(go + [CH, 'mpjoy:0,08', 'frames:60', f'mem:{at("deaths")},1']))
+o2 = mems(run(go + [f'poke:{at("slit_y")},10', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:20', CH, SC]))
+o3 = mems(run(go + [f'poke:{at("slit_y")},4A', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:20', CH, SC,
+                    f'mem:{at("fired")},1',
+                    'mpjoy:0,04', 'frames:40', 'mpjoy:0,00', 'frames:5', f'poke:{at("room")},11',
+                    f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:40', CH]))
+check('challenge', o1[0][0] == 1 and o1[1][0] >= 1 and o2[0][0] == 1 and o2[1].hex() == '000000'
+      and o3[0][0] == 0 and o3[1].hex() == '000100' and o3[3][0] == 1,
+      f'walls {"up" if o1[0][0] else "DOWN"}; into one: {o1[1][0]} deaths; a shot at the wall: walls '
+      f'{"up" if o2[0][0] else "DOWN"}, score {o2[1].hex()}; through the slit: walls '
+      f'{"up" if o3[0][0] else "gone"}, score {o3[1].hex()}; back again: walls {"up" if o3[3][0] else "DOWN"}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)
