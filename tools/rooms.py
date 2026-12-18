@@ -53,10 +53,14 @@ def grain(x, y):
     return v ^ (v >> 16)
 
 
-# each area: its rock, its walls.  A's walls an orange dither; the later
-# areas' walls solid, each its color (its door's key's: tools/maps.py)
+# each area: its rock, its walls.  A's walls a dither of blue, orange and
+# white (a diagonal checker, 3 pixels across, 3 line pairs down); the later
+# areas' walls solid, each its color (its door's key's: tools/maps.py).  (A
+# wall's color may repeat only every 3 pixels across, and 2 or 3 line pairs
+# down: the game keeps 36 bytes an area, tools/world.py)
+DITHER = [B, O, W]
 STYLE = {
-    "A": (lambda x, y: B if grain(x, y) % 5 == 0 else K, lambda x, y: O if (x + y // 2) % 2 == 0 else K),
+    "A": (lambda x, y: B if grain(x, y) % 5 == 0 else K, lambda x, y: DITHER[(x + y // 2) % 3]),
     "B": (lambda x, y: O if grain(x, y) % 5 == 0 else K, lambda x, y: B),
     "C": (lambda x, y: W if grain(x, y) % 6 == 0 else K, lambda x, y: W),
     "D": (lambda x, y: (O if grain(x, y) % 2 else B) if grain(x, y) % 9 < 2 else K, lambda x, y: O),

@@ -94,7 +94,7 @@ dst             rmb     2               ; ... a cell's screen byte,
 wptr            rmb     2               ; ... a wall's slot,
 rowscr          rmb     2               ; ... its row's screen line,
 rockh           rmb     2               ; ... the row's half of the rock tile,
-wcur            rmb     6               ; ... the row's lines' wall colors)
+wcur            rmb     6               ; ... a wall cell's lines' colors)
                 DP_CHECK
 
                 org     LOW
@@ -2164,24 +2164,11 @@ dw_same:        ldab    area            ; the area's rock and wall colors
                 abx
                 ldx     0,x
                 stx     rock0
-                ldab    area
-                aslb
-                ldx     #wall_col
-                abx
-                ldaa    0,x             ; the lines' wall colors: a row of
-                ldab    1,x             ; ... cells starting an even pair
-                staa    wce             ; ... of lines (even rows), and odd
-                staa    wce+1
-                stab    wce+2
-                stab    wce+3
-                staa    wce+4
-                staa    wce+5
-                stab    wco
-                stab    wco+1
-                staa    wco+2
-                staa    wco+3
-                stab    wco+4
-                stab    wco+5
+                ldaa    area            ; ... its walls' colors (36 bytes:
+                ldab    #36             ; ... by column mod 3, row mod 2, line)
+                mul
+                addd    #wall_col
+                std     wbase
                 ldx     #SCREEN
                 stx     rowscr
                 ldx     #cells+CROW+1
@@ -2193,17 +2180,13 @@ dw_row:         stx     cp
                 ldd     rock0
                 addd    #6*TILE_W
                 std     rockh
-                ldx     #wco
+                ldd     wbase
+                addd    #6
                 bra     ++
 +               ldd     rock0
                 std     rockh
-                ldx     #wce
-+               ldd     0,x
-                std     wcur
-                ldd     2,x
-                std     wcur+2
-                ldd     4,x
-                std     wcur+4
+                ldd     wbase
++               std     wrow
                 ldx     cp
                 ldd     0,x
                 subd    34,x
@@ -2390,6 +2373,18 @@ cl_wall:        ldaa    5*TILE_W,x      ; a wall: (rock & rock mask & ~wall
                 psha
                 ldaa    0,x
                 psha
+                ldab    cx              ; (its walls' colors, its column's)
+                ldx     #mod3x12
+                abx
+                ldab    0,x
+                ldx     wrow
+                abx
+                ldd     0,x
+                std     wcur
+                ldd     2,x
+                std     wcur+2
+                ldd     4,x
+                std     wcur+4
                 ldx     cl_x
                 ldaa    0,x             ; (its slot)
                 ldab    #12
@@ -2572,8 +2567,8 @@ wl_end          rmb     2               ; ... the walls' list's end,
 segw            rmb     2               ; ... the barrier mask, shifted out)
 cy_             rmb     1               ; (drawing: the row,
 rock0           rmb     2               ; ... the area's rock tile,
-wce             rmb     6               ; ... wall colors, a row's lines: even
-wco             rmb     6               ; ... rows, odd,
+wbase           rmb     2               ; ... the area's wall colors,
+wrow            rmb     2               ; ... the row's,
 pr_x            rmb     2               ; ... scratch)
 cl_x            rmb     2
 drawn_area      rmb     1               ; the area drawn ($FF: none)

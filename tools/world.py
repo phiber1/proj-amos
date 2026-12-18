@@ -174,14 +174,17 @@ def rock_tile(area):
 
 
 def wall_bytes(area):
-    """the walls' color: a byte for lines whose (y // 2) is even, odd"""
+    """the walls' color: 36 bytes, a cell's 6 lines by its column (mod 3)
+    and its row (mod 2): [col % 3][row % 2][line]"""
     _, wall = rooms.STYLE[area]
     out = []
-    for y in (0, 2):
-        b = 0
-        for p in range(4):
-            b |= wall(p, y) << (6 - 2 * p)
-        out.append(b)
+    for k in range(3):
+        for ph in range(2):
+            for l in range(6):
+                b = 0
+                for p in range(4):
+                    b |= wall(4 * k + p, 6 * ph + l) << (6 - 2 * p)
+                out.append(b)
     return out
 
 
@@ -202,7 +205,7 @@ def draw(codes, area):
                 b = rk
             else:
                 wm, rm = W[c & 15][l], R[c >> 4][l]
-                b = (rk & rm & ~wm) | (wc[(line // 2) & 1] & wm)
+                b = (rk & rm & ~wm) | (wc[(cx % 3) * 12 + (cy & 1) * 6 + l] & wm)
             for q in range(4):
                 row.append((b >> (6 - 2 * q)) & 3)
         p.append(row)
@@ -326,7 +329,8 @@ def inc(w, out):
         W, R = wmask(c & 15), rmask(c >> 4) # ... mask, line by line; the wall mask)
         ents += [R[l] & ~W[l] & 0xFF for l in range(6)] + W
     fcb("wents", ents, 12)
-    fcb("wall_col", [v for a in "ABCD" for v in wall_bytes(a)], 8)
+    fcb("wall_col", [v for a in "ABCD" for v in wall_bytes(a)], 12)
+    fcb("mod3x12", [(x % 3) * 12 for x in range(COLS)])
     for a in "ABCD":
         fcb(f"rock_{a.lower()}", rock_tile(a), TILE_W)
     # objects: each keyhole's room; the plays' placements (the nine keys'
