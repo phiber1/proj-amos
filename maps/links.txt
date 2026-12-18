@@ -7,11 +7,14 @@ C 8,4 E  D 8,0 E  g     # C's door to D (solid orange): a challenge
 # lava tubes inside an area, doubling back on themselves
 D 2,2 W  D 1,0 N        # D's upper streets, round
 D 2,4 W  D 9,4 E        # D's lower street, round on itself
-# fixed keys (six: the three doors' and three sub-areas'; the other three
-# placed at random each game, always solvably):
+# fixed keys (six: the doors' and three sub-areas'; the other three placed
+# at random each game, each within its area (RANDOM_AREA: all in C),
+# always solvably).  One trip back is forced: D's lower street's key (i)
+# lies deep in B, behind B's sub-area doors, one of whose keys (c) is
+# found only in C; the other (b) is A's challenge's, fetched early or not
 key a  A 0,2            # A's door key: the west end of A's middle street
 key b  A 6,5            # behind A's challenge, for B
-key d  B 7,6            # B's door key: deep in B, behind both B's sub-areas
-key g  C 8,0            # C's door key: behind C's challenge at e
-key h  C 2,4            # the key challenge's: the lair's gate
-key i  D 0,0            # D's far west end: its lower street, the way on
+key d  B 6,2            # B's door key: B's middle street
+key g  C 2,4            # C's door key: the key challenge's
+key h  D 4,2            # the lair's gate's: D's upper street
+key i  B 7,6            # D's lower street's: deep in B (the trip back)

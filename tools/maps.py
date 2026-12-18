@@ -55,6 +55,7 @@ COLORS = {"a": "BB", "b": "BO", "c": "BW",          # B's door, B's sub-areas
           "d": "WW", "e": "WB", "f": "WO",          # C's door, C's
           "g": "OO", "h": "OB", "i": "OW"}          # D's door, D's
 AREA_COLOR = {"B": "B", "C": "W", "D": "O"}
+RANDOM_AREA = {"c": "C", "e": "C", "f": "C"}    # the random keys: each in its area
 SIDES = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
 OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
 
@@ -286,6 +287,11 @@ def check_rules(w):
     for k in KEYS:
         if not subarea(w, k) and len({w.at[n][0] for n in lk.get(k, ())}) == 1:
             errs.append(f"keyhole {k}: opens nothing new")
+    trips = [(k, kk) for k, r in w.fixed.items() for kk, a in RANDOM_AREA.items()
+             if r in subarea(w, kk) and AREAS.index(a) > AREAS.index(w.at[r][0])
+             and AREAS.index(w.at[keyhole_room(w, k)][0]) > AREAS.index(a)]
+    if len(trips) != 1:     # (one trip back forced: a key in an earlier area's
+        errs.append(f"{len(trips)} forced trips back, not one")   # ... pocket, its key found later)
     start, final = w.find("S"), w.find("F")
     for k in KEYS:          # (a keyhole: an object, so in an open room)
         r = keyhole_room(w, k)
@@ -379,7 +385,8 @@ def place_once(w, rng):
         if not cand:
             fail("stuck: no key can be found for " + "".join(k for k in KEYS if k not in opened))
         k = rng.choice(cand)
-        rooms = [n for n in dist if n not in used and w.kind(n) == "O"]
+        rooms = [n for n in dist if n not in used and w.kind(n) == "O"
+                 and w.at[n][0] == RANDOM_AREA.get(k, w.at[n][0])]
         far = max(dist[n] for n in rooms)
         n = rng.choices(rooms, [1 + 3 * dist[n] / far for n in rooms])[0]
         placed[k] = n
