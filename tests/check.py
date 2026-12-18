@@ -11,6 +11,8 @@ emulator (its tests/headless); make check runs it.
            start's exit, north into a wall: gone both, the screen as it
            was (the wall whole); taps fast: never more than two in flight
   diagonal a diagonal's two keys pressed a frame apart: one shot, diagonal
+  contact  a shot at a wall: its last frame drawn touching it (its tip
+           on the line next to the wall's)
 """
 import os, re, subprocess, sys
 
@@ -96,7 +98,7 @@ o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:3', 'mpjoy:0,18', 'frames:6', S
               'mpjoy:0,00', 'frames:2', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2',
               'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:5', 'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5',
               'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5', SH]))
-on = lambda m: sum(m[i] for i in (0, 4))
+on = lambda m: sum(1 for i in (0, 4) if m[i])
 clean = unfig(o[4], *o[5]) == unfig(model(start), *o[5])
 check('shoot', on(o[0]) == 1 and o[0][3] == 2 and on(o[1]) == 0 and on(o[2]) == 1 and on(o[3]) == 0
       and clean and on(o[6]) == 2,
@@ -109,6 +111,13 @@ o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'p
 on = [o[0][i*4:i*4+4] for i in range(2) if o[0][i*4]]
 check('diagonal', len(on) == 1 and on[0][3] == 1,
       f'{len(on)} shot(s), going {["N","NE","E","SE","S","SW","W","NW"][on[0][3]] if on else "-"}')
+
+# contact: north from the start's arm into the wall above (row 9: lines
+# 56-58 its middle): the shot's last place drawn, tip just under it
+o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11'] + sum([['frames:1', SH] for _ in range(12)], [])))
+last = [m for m in o if m[0] == 2]
+tipy = last[0][2] - 3 if last else None
+check('contact', bool(last) and 57 <= tipy <= 59, f'its tip last drawn at line {tipy} (the wall: lines 56-58)')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)

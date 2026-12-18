@@ -50,6 +50,8 @@ SH_ON           equ     0
 SH_X            equ     1
 SH_Y            equ     2
 SH_DIR          equ     3
+SH_FLYING       equ     1               ; (SH_ON: flying,
+SH_ENDING       equ     2               ; ... at a wall, its last frame)
 
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
@@ -461,9 +463,16 @@ shots_move:
                 ldx     #shots
                 stx     shp
 sv_next:        ldx     shp
-                tst     SH_ON,x
-                beq     sv_skip
-                ldaa    SH_X,x          ; (where it was)
+                ldaa    SH_ON,x
+                bne     +
+                jmp     sv_skip
++               cmpa    #SH_ENDING
+                bne     +
+                jsr     shot_xor_at     ; (at the wall a frame: now gone)
+                ldx     shp
+                clr     SH_ON,x
+                jmp     sv_skip
++               ldaa    SH_X,x          ; (where it was)
                 staa    sv_ox
                 ldaa    SH_Y,x
                 staa    sv_oy
@@ -487,12 +496,32 @@ sv_step:        ldx     shp
                 jsr     tip             ; (its tip: gone when that meets a wall)
                 jsr     on_screen
                 bcc     +
-                ldx     shp             ; gone
-                clr     SH_ON,x
-                bra     sv_old
+                ldx     shp             ; its tip at a wall (or the edge): back
+                ldaa    SH_X,x          ; ... a step, drawn there against it
+                suba    sdx             ; ... this frame, gone the next
+                staa    SH_X,x
+                ldab    SH_Y,x
+                subb    sdy
+                stab    SH_Y,x
+                ldaa    #SH_ENDING
+                staa    SH_ON,x
+                ldaa    sdy             ; (half a step down, the lines being
+                asra                    ; ... 2 a step: flush with the wall
+                beq     sv_drawj        ; ... if that's clear too)
+                adda    SH_Y,x
+                tab
+                ldaa    SH_X,x
+                pshb
+                jsr     tip
+                jsr     on_screen
+                pulb
+                bcs     sv_drawj
+                ldx     shp
+                stab    SH_Y,x
+sv_drawj:       jmp     sv_draw
 +               dec     sstep
                 bne     sv_step
-                jsr     shot_xor_at     ; drawn where it is, then erased
+sv_draw:        jsr     shot_xor_at     ; drawn where it is, then erased
 sv_old:         ldaa    sv_ox           ; ... where it was (never missing
                 staa    sx_x            ; ... in between: the beam always
                 ldaa    sv_oy           ; ... sees it somewhere)
@@ -505,8 +534,9 @@ sv_skip:        ldx     shp
                 inx
                 stx     shp
                 cpx     #shots+NSHOT*SHREC
-                bne     sv_next
-                rts
+                beq     +
+                jmp     sv_next
++               rts
 
 ; shots_clear: every shot in flight erased and gone (leaving a room)
 shots_clear:
