@@ -2585,8 +2585,19 @@ rh_next:        ldd     O_SPR,x
                 suba    #thug0_PADY
                 cmpa    #AH
                 bcc     rh_skip
-                stx     rp_             ; hit
-                jsr     obj_erase
+                stx     rp_             ; hit: the shot's last image XORed off
+                ldaa    sv_new          ; ... first (as the screen still is), not
+                cmpa    #SH_NEW         ; ... to be erased again; then the
+                beq     +               ; ... robot's whole box (its halo too:
+                ldaa    sv_ox           ; ... floor, all of it) black
+                staa    sx_x
+                ldaa    sv_oy
+                staa    sx_y
+                jsr     shot_xor
+                ldaa    #SH_NEW
+                staa    sv_new
++               ldx     rp_
+                jsr     rbox_clear
                 ldx     rp_
                 ldd     #0
                 std     O_SPR,x
@@ -2607,6 +2618,50 @@ rh_skip:        ldab    #OBJ_SIZE
                 ldaa    hx
                 ldab    hy
                 clc
+                rts
+
+; rbox_clear: X = a robot: its padded box (its art and halo, 10 x 14)
+; black, whole bytes (all floor: robots stand clear of walls)
+rbox_clear:
+                ldaa    O_X,x
+                ldab    O_Y,x
+                psha
+                tba
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                pula
+                psha
+                lsra
+                lsra
+                tab
+                abx                     ; (its first byte)
+                pula
+                tab                     ; (bytes: (x+9)/4 - x/4 + 1)
+                addb    #thug0_W-1
+                lsrb
+                lsrb
+                lsra
+                lsra
+                sba
+                nega
+                inca
+                staa    tmp
+                ldab    #thug0_H
+                stab    cnt
+rb_line:        pshx
+                ldab    tmp
+rb_byte:        clr     0,x
+                inx
+                decb
+                bne     rb_byte
+                pulx
+                ldab    #32
+                abx
+                dec     cnt
+                bne     rb_line
                 rts
 
 ; add_tens: A = tens and units in BCD: added to the score

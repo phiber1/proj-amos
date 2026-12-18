@@ -39,6 +39,9 @@ emulator (its tests/headless); make check runs it.
   robots   room 001 entered: its Thugs placed (1-3, clear of the walls,
            48+ from Amos); standing still, they close in; one put east of
            him in his line: shot (gone, 10 points); one put on him: dead
+  kills    a Thug put each of 8 ways from Amos (room 043, its challenge
+           done: an empty floor) and shot dead: the screen after as the
+           room's model (no stray pixel of the shot or the Thug)
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -362,6 +365,26 @@ check('robots', placed and closer and shot and o[0][0] > 0,
       f'{len(r0)} placed {"well" if placed else "BADLY"} ({", ".join(str(dist(r)) for r in r0)} from Amos); '
       f'{"closing in" if closer else "NOT closing in"}; one in his line: {"shot" if shot else "NOT shot"}; '
       f'one on him: {"dead" if o[0][0] else "ALIVE"}')
+
+# kills: room 043 cleared (its object taken), a Thug put 8 ways from Amos
+a43 = f'{SYM["objs"] + 43:04X}'
+thug = SYM["thug0_dsc"]
+bad = []
+for k, (sx, sy, d) in enumerate([(0, -1, 0x11), (1, -1, 0x19), (1, 0, 0x18), (1, 1, 0x1A),
+                                 (0, 1, 0x12), (-1, 1, 0x16), (-1, 0, 0x14), (-1, -1, 0x15)]):
+    cx, cy = 64 + sx * 20, 84 + sy * 30
+    o = mems(run(['frames:30', f'poke:{a43},80', f'poke:{at("room")},2B', f'poke:{at("ex")},3C4E',
+                  f'poke:{at("goto")},01', 'frames:30', f'poke:{at("robs")},{cx - 5:02X}00{cy - 7:02X}0000000000{thug:04X}0100',
+                  'frames:2', 'mpjoy:0,10', 'frames:2', f'mpjoy:0,{d:02X}', 'frames:30', 'mpjoy:0,00', 'frames:4',
+                  f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2',
+                  f'mem:{at("robs")},12', f'mem:{at("score")},3', OBI, GTI, CHI]))
+    scr, axy, rb, sc, ob, gt, ch = o
+    dead_ = not (rb[8] or rb[9]) and sc.hex() == '000010'
+    clean = masked(unfig(scr, *axy), ob, gt, ch) == masked(unfig(model(43), *axy), ob, gt, ch)
+    if not (dead_ and clean):
+        bad.append(f'{["N","NE","E","SE","S","SW","W","NW"][k]}: {"shot" if dead_ else "NOT shot"}, '
+                   f'{"clean" if clean else "STRAY PIXELS"}')
+check('kills', not bad, 'shot dead every way, nothing left behind' if not bad else '; '.join(bad))
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)
