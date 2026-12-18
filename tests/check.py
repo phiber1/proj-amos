@@ -229,7 +229,8 @@ check('taps', n1 == 5 and n2 == 1, f'{n1} shots from 5 quick taps, the way chang
 
 # contact: north from the start's arm into the wall above (row 9: lines
 # 56-58 its middle): the shot's last place drawn, tip just under it
-o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11'] + sum([['frames:1', SH] for _ in range(12)], [])))
+o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11'] +
+             sum([[f'until:{at("lp_draw")}', f'until:{at("lp_end")}', SH] for _ in range(12)], [])))   # (every pass)
 last = [m for m in o if m[0] == 2]
 tipy = last[0][2] - 3 if last else None
 check('contact', bool(last) and 57 <= tipy <= 59, f'its tip last drawn at line {tipy} (the wall: lines 56-58)')

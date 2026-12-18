@@ -18,6 +18,7 @@
 ;   make run
 
 #define GFX_MODE GFX_ARTIFACT
+#define SND_PW 1                        /* pulse-width tones: plucks (the jingles) */
 #define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
 #include "layout.inc"
 
@@ -41,9 +42,20 @@ INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
-#define J_OCT 4                         /* the jingles' octave (4: C4 up) */
+#define J_OCT 3                         /* the jingles' octave (3: C3 up) */
 #endif
-#if J_OCT == 4
+#if J_OCT == 3
+J_C equ N_C3
+J_D equ N_D3
+J_DS equ N_DS3
+J_E equ N_E3
+J_F equ N_F3
+J_G equ N_G3
+J_GS equ N_GS3
+J_A equ N_A3
+J_B equ N_B3
+J_C2 equ N_C4
+#elif J_OCT == 4
 J_C equ N_C4
 J_D equ N_D4
 J_DS equ N_DS4
@@ -66,6 +78,15 @@ J_A equ N_A5
 J_B equ N_B5
 J_C2 equ N_C6
 #endif
+#ifndef J_DECAY
+#define J_DECAY -24                     /* a pluck's width a frame (of 128) */
+#endif
+#ifndef ZAP_HALF
+#define ZAP_HALF 750                    /* the shot: from 597 Hz, */
+#endif
+#ifndef ZAP_SW
+#define ZAP_SW 75                       /* ... falling (to 397 Hz) */
+#endif
 #ifndef ROBOT_HALF
 #define ROBOT_HALF 900                  /* "ew": from 497 Hz, */
 #endif
@@ -79,7 +100,7 @@ J_C2 equ N_C6
 #define DIE_HALF2 400
 #endif
 #ifndef SPD_NORM
-#define SPD_NORM $80                    /* his speed: 1/2 a pixel a frame (256ths), */
+#define SPD_NORM $70                    /* his speed: 7/16 of a pixel a frame (256ths), */
 #endif
 #ifndef SPD_FAST
 #define SPD_FAST $FF                    /* ... fast step: a pixel (all but) */
@@ -158,9 +179,6 @@ R_GKEY          equ     15              ; the key that opens its gate (1-9)
 F_HALL          equ     4
 
                 org     PROG_DP
-room            rmb     1               ; the room we're in
-area            rmb     1               ; ... its area (0-3)
-rp              rmb     2               ; ... its record
 ax              rmb     1               ; Amos: his box's left pixel,
 ay              rmb     1               ; ... top line
 dx_             rmb     1               ; (a move: across,
@@ -3085,14 +3103,102 @@ rnone_dsc:      fdb     0,0,rnone       ; (a robot shot: drawn by rbox_mess,
                 fcb     thug0_PADX,thug0_PADY,8,12      ; ... not the manager)
 rnone:          rts
 
+; rbox_mess: X = a robot (rp_ it too): its box cleared, then debris in
+; its shape: orange pixels at random within its outline (mess_mask)
+rbox_mess:
+                jsr     rbox_clear
+                ldx     rp_
+                ldaa    O_X,x           ; (its art's left pixel, top line)
+                adda    #thug0_PADX
+                staa    tmp
+                ldab    O_Y,x
+                addb    #thug0_PADY
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    tmp
+                lsrb
+                lsrb
+                abx
+                stx     rm_scr
+                anda    #3              ; (its pixel in the byte: the shift)
+                staa    rm_sh
+                ldx     #mess_mask
+                stx     rm_mp
+                jsr     rnd             ; (where in the specks it starts)
+                anda    #63
+                staa    rm_i
+                ldaa    #12
+                staa    cnt
+rm_line:        ldx     rm_mp           ; a line of the outline, shifted to
+                ldd     0,x             ; ... its pixel (3 bytes)
+                inx
+                inx
+                stx     rm_mp
+                staa    rm_b
+                stab    rm_b+1
+                clr     rm_b+2
+                ldab    rm_sh
+                beq     rm_put
+rm_shift:       lsr     rm_b
+                ror     rm_b+1
+                ror     rm_b+2
+                lsr     rm_b
+                ror     rm_b+1
+                ror     rm_b+2
+                decb
+                bne     rm_shift
+rm_put:         ldaa    rm_i            ; (3 bytes of specks, masked)
+                adda    #3
+                anda    #63
+                staa    rm_i
+                ldx     #specks
+                tab
+                abx
+                ldd     0,x
+                anda    rm_b
+                andb    rm_b+1
+                pshb
+                ldab    2,x
+                andb    rm_b+2
+                ldx     rm_scr
+                staa    0,x
+                stab    2,x
+                pula
+                staa    1,x
+                ldab    #32
+                abx
+                stx     rm_scr
+                dec     cnt
+                bne     rm_line
+                rts
+
+; specks: orange pixels at random, half of them (and 2 over: read 3 at
+; a time from any of 64)
+specks:         fcb     $8A,$28,$AA,$A2,$80,$88,$2A,$82,$A8,$28,$0A,$02,$88,$A2,$02,$08,$08,$22,$80,$A2,$2A,$2A,$0A,$A0,$82,$AA,$A8,$02,$80,$00,$2A,$AA
+                fcb     $AA,$2A,$A8,$0A,$AA,$8A,$82,$08,$A0,$02,$0A,$00,$A2,$2A,$08,$A8,$0A,$08,$02,$28,$82,$82,$0A,$02,$A2,$00,$82,$2A,$2A,$0A,$02,$A8
+                fcb     $8A,$28
+
+; mess_mask: a Thug's outline (both frames), 2 bits a pixel, a line a word
+mess_mask:
+                fdb     %0000111111110000
+                fdb     %0011111111111100
+                fdb     %0011111111111100
+                fdb     %0011111111111100
+                fdb     %0000111111110000
+                fdb     %1111111111111111
+                fdb     %1111111111111111
+                fdb     %1100111111110011
+                fdb     %0000111111110000
+                fdb     %0000110000110000
+                fdb     %0011110000111100
+                fdb     %0011110000111100
+
 ; rbox_clear: X = a robot: its padded box (its art and halo, 10 x 14)
 ; black, whole bytes (all floor: robots stand clear of walls)
 rbox_clear:
-                clr     rb_mess
-                bra     rb_go
-rbox_mess:      ldaa    #1              ; (or scrambled: orange pixels at random)
-                staa    rb_mess
-rb_go:          ldaa    O_X,x
+                ldaa    O_X,x
                 ldab    O_Y,x
                 psha
                 tba
@@ -3122,17 +3228,7 @@ rb_go:          ldaa    O_X,x
                 stab    cnt
 rb_line:        pshx
                 ldab    tmp
-rb_byte:        clra
-                tst     rb_mess
-                beq     rb_put
-                pshb
-                jsr     rnd             ; (orange: each pixel 2, or black;
-                staa    tmp2            ; ... a quarter of them: debris)
-                jsr     rnd
-                anda    tmp2
-                anda    #$AA
-                pulb
-rb_put:         staa    0,x
+rb_byte:        clr     0,x
                 inx
                 decb
                 bne     rb_byte
@@ -4157,7 +4253,7 @@ s_area:         fcc     "AREA "
 ; Amos's death 5: a higher one cuts a lower off; a tone's CPU cost is
 ; about 128 / HALF: kept low, in the game).
 fx_zap:         fcb     5,SND_TONE      ; a shot: a quick falling zip
-                fdb     600,60
+                fdb     ZAP_HALF,ZAP_SW
                 fcb     0
 fx_clear:       fcb     10,SND_TONE     ; a challenge cleared (a placeholder)
                 fdb     1200,-60
@@ -4171,21 +4267,19 @@ fx_robot:       fcb     4,SND_TONE      ; a robot gone: "ew-ew!", two quick
                 fcb     0
 ; the objects' jingle (Mark's): root, minor third, fifth, root, a key
 ; each: C a question mark, D a potion, E a key, F a keyhole opened
-JINGLE          macro   N1,N2,N3
-                fcb     3,SND_TONE
+JINGLE          macro   N1,N2,N3        ; (each note plucked: its width
+                fcb     3,SND_TONE|SND_PWM      ; ... falling, a string's decay)
                 fdb     N1,0
-                fcb     1,SND_REST
-                fdb     0,0
-                fcb     3,SND_TONE
+                fcb     128,J_DECAY
+                fcb     3,SND_TONE|SND_PWM
                 fdb     N2,0
-                fcb     1,SND_REST
-                fdb     0,0
-                fcb     3,SND_TONE
+                fcb     128,J_DECAY
+                fcb     3,SND_TONE|SND_PWM
                 fdb     N3,0
-                fcb     1,SND_REST
-                fdb     0,0
-                fcb     8,SND_TONE
+                fcb     128,J_DECAY
+                fcb     12,SND_TONE|SND_PWM
                 fdb     N1,0
+                fcb     128,J_DECAY/2
                 fcb     0
                 endm
 fx_qmark:       JINGLE  J_C,J_DS,J_G
@@ -4232,6 +4326,9 @@ ox              rmb     1               ; ... where he was a move ago,
 oy              rmb     1
 axf             rmb     1               ; ... his place's fractions,
 ayf             rmb     1
+room            rmb     1               ; the room we're in (out of the direct page: SND_PW's there)
+area            rmb     1               ; ... its area (0-3)
+rp              rmb     2               ; ... its record
 dframe          rmb     1               ; ... his frame as he died,
 speed           rmb     1               ; ... his speed (a fraction a frame),
 frame           rmb     1               ; ... his frame (AF_*),
@@ -4272,7 +4369,11 @@ rdx             rmb     1               ; ... its way,
 rdy             rmb     1
 rblk            rmb     1               ; ... (blocked),
 rhalf           rmb     1               ; ... (its turn to move: 0),
-rb_mess         rmb     1               ; ... (its box scrambled, not cleared),
+rm_scr          rmb     2               ; ... (its debris: a screen byte,
+rm_mp           rmb     2               ; ... its outline's line,
+rm_sh           rmb     1               ; ... the shift,
+rm_i            rmb     1               ; ... where in the specks,
+rm_b            rmb     3               ; ... the line shifted),
 rtry            rmb     1               ; ... (placing: tries),
 tmp2            rmb     1
 rc_c0           rmb     1               ; ... (rclear: cells),
