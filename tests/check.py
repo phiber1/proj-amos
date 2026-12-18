@@ -19,6 +19,14 @@ emulator (its tests/headless); make check runs it.
   diagonal a diagonal's two keys pressed a frame apart: one shot, diagonal
   taps     fast taps changing way, fire held, each let go within the
            gathering time: every one a shot (none lost)
+  objects  a new game's objects: one in every open room and challenge, the
+           keyholes theirs, 9 keys, 22 potions, 21 question marks (the
+           start's one), an open room's on one of its spots; each drawn
+           as its picture where it is
+  pickup   the start's question mark walked into: 500 points, gone, the
+           corner's score 000500
+  keyhole  keyhole a walked into without its key: Amos stops (alive);
+           with it: open, the key used, the gate gone
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -53,6 +61,9 @@ def run(cmds):
            '8k', 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}']
     return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
 
+# (reading the game: after "until:lp_end", a pass done: the emulator's
+# frames and the game's tick aren't in step, so a read after "frames:N"
+# alone may land mid-pass)
 def mems(out): return [bytes.fromhex(h.replace(' ', '')) for h in re.findall(r'mem [0-9A-F]{4}:([0-9A-F ]+)', out)]
 def at(name): return f'{SYM[name]:04X}'
 
@@ -67,12 +78,33 @@ def model(n):
     return bytes(sum(row[x*4 + q] << (6 - 2*q) for q in range(4)) for row in p for x in range(32))
 
 PLAY = 29 * 6
+OBI = f'mem:{at("ob_on")},7'            # (the room's object: shown, kind, byte, x, y, screen)
+GTI = f'mem:{at("gate_on")},4'          # (its gate: shut, sides, key, bars)
+def masked(scr, ob, gt):
+    """the play area without what's laid over the room: the corners' panels,
+    the object shown, the gate shut"""
+    b = bytearray(scr)
+    def clear(x0, x1, y0, y1):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                b[y*32 + x] = 0
+    clear(0, 7, 1, 21); clear(25, 32, 1, 45); clear(25, 32, 128, 172)
+    if ob[0]:
+        a = ob[5]*256 + ob[6] - 0x4000
+        clear(a % 32, a % 32 + 2, a // 32, a // 32 + 12)
+    if gt[0]:
+        if gt[1] & 1: clear(0, 1, 60, 114)
+        if gt[1] & 4: clear(31, 32, 60, 114)
+        if gt[1] & 8: clear(13, 20, 0, 6)
+        if gt[1] & 2: clear(13, 20, PLAY - 6, PLAY)
+    return bytes(b)
 # rooms: each entered (the test hook; Amos in its middle, floor in every
 # room), drawn, its screen read
 cmds = ['frames:60']
 for n in sorted(W.at):
-    cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:50', 'mem:4000,' + str(PLAY * 32),
-             f'mem:{0x4000 + 180*32:04X},96', f'mem:{at("ax")},2']
+    cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:50',
+             f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32),
+             f'mem:{0x4000 + 180*32:04X},96', f'mem:{at("ax")},2', OBI, GTI]
 out = mems(run(cmds))
 def unfig(scr, ax, ay):
     """the screen without Amos: his box and its halo (2 pixels) cleared"""
@@ -81,8 +113,10 @@ def unfig(scr, ax, ay):
         for x in range(max(0, ax - 2) // 4, min(127, ax + 9) // 4 + 1):
             b[y*32 + x] = 0
     return bytes(b)
-bad = [n for n in sorted(W.at) if unfig(out[3*n], *out[3*n + 2]) != unfig(model(n), *out[3*n + 2])]
-bars = [n for n in sorted(W.at) if not any(out[3*n + 1])]
+R = 5
+bad = [n for n in sorted(W.at) if masked(unfig(out[R*n], *out[R*n + 2]), out[R*n + 3], out[R*n + 4])
+       != masked(unfig(model(n), *out[R*n + 2]), out[R*n + 3], out[R*n + 4])]
+bars = [n for n in sorted(W.at) if not any(out[R*n + 1])]
 check('rooms', not bad and not bars, f'{len(W.at)} rooms drawn as the model' if not bad and not bars
       else f'differ: {" ".join(f"{n:03d}" for n in bad[:12])}; no bar: {" ".join(f"{n:03d}" for n in bars[:12])}')
 
@@ -103,9 +137,9 @@ check('wall', o[0][0] == 1 and o[1][0] > 0 and o[2] == o[3],
 import re as _re
 _art = open(os.path.join(BUILD, 'amos_art.inc')).read()
 ART = [int(v, 16) for v in _re.findall(r'\$([0-9A-F]{2})', _art.split('amos_pre:')[1])]
-def figure(scr, room, ax, ay, f):
+def figure(scr, room, ax, ay, f, ob, gt):
     """the screen as it should be: the room's model, Amos drawn in it"""
-    b = bytearray(model(room))
+    b = bytearray(masked(model(room), ob, gt))
     base = (f*4 + (ax & 3))*72
     for r in range(12):
         for k in range(3):
@@ -117,9 +151,10 @@ bad = []
 for room, d in ((2, 0x02), (2, 0x01), (1, 0x08), (1, 0x04), (1, 0x0A), (1, 0x09), (1, 0x06), (1, 0x05)):
     for n in (5, 9, 14):
         o = mems(run(['frames:30', f'poke:{at("room")},{room:02X}', f'poke:{at("ex")},3C40', f'poke:{at("goto")},01',
-                      'frames:40', f'mpjoy:0,{d:02X}', f'frames:{n}', 'mem:4000,' + str(PLAY * 32),
-                      f'mem:{at("ax")},2', f'mem:{at("frame")},1', f'mem:{at("dead")},1']))
-        if o[3][0] == 0 and not figure(o[0], room, *o[1], o[2][0]):
+                      'frames:40', f'mpjoy:0,{d:02X}', f'frames:{n}', f'until:{at("lp_end")}',
+                      'mem:4000,' + str(PLAY * 32),
+                      f'mem:{at("ax")},2', f'mem:{at("frame")},1', f'mem:{at("dead")},1', OBI, GTI]))
+        if o[3][0] == 0 and not figure(masked(o[0], o[4], o[5]), room, *o[1], o[2][0], o[4], o[5]):
             bad.append(f'{d:02X}/{n}')
 check('figure', not bad, 'drawn exactly, every way' if not bad else 'wrong: ' + ' '.join(bad))
 
@@ -134,15 +169,15 @@ check('touch', o[1][0] > 0 and o[0][1] == 59 and o2[1][0] > 0 and o2[0][0] == 2,
 SH = f'mem:{at("shots")},8'
 o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:3', 'mpjoy:0,18', 'frames:6', SH, 'frames:40', SH,
               'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:6', SH, 'frames:30', SH,
-              'mpjoy:0,00', 'frames:2', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2',
+              'mpjoy:0,00', 'frames:2', f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2', OBI, GTI,
               'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:5', 'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5',
               'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5', SH]))
 on = lambda m: sum(1 for i in (0, 4) if m[i])
-clean = unfig(o[4], *o[5]) == unfig(model(start), *o[5])
+clean = masked(unfig(o[4], *o[5]), o[6], o[7]) == masked(unfig(model(start), *o[5]), o[6], o[7])
 check('shoot', on(o[0]) == 1 and o[0][3] == 2 and on(o[1]) == 0 and on(o[2]) == 1 and on(o[3]) == 0
-      and clean and on(o[6]) == 2,
+      and clean and on(o[8]) == 2,
       f'east: {on(o[0])} in flight, then {on(o[1])}; north: {on(o[2])}, then {on(o[3])}; '
-      f'screen {"as it was" if clean else "NOT as it was"}; quick taps: {on(o[6])} in flight')
+      f'screen {"as it was" if clean else "NOT as it was"}; quick taps: {on(o[8])} in flight')
 
 # diagonal: up, then right a frame later (fire held), in an open room's middle
 o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:40',
@@ -170,6 +205,62 @@ o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11'] + sum([['fram
 last = [m for m in o if m[0] == 2]
 tipy = last[0][2] - 3 if last else None
 check('contact', bool(last) and 57 <= tipy <= 59, f'its tip last drawn at line {tipy} (the wall: lines 56-58)')
+
+# objects: the table after the start
+OBJS = f'mem:{at("objs")},128'
+o = mems(run(['frames:60', OBJS]))[0]
+kinds = [b & 0x1F for b in o]
+need = [n for n in W.at if W.kind(n) in "OSCK"]
+errs = []
+if any(kinds[n] == 0 for n in need): errs.append('a room without one')
+if any(kinds[n] for n in W.at if W.kind(n) not in "OSCK"): errs.append('one in a hall or the lair')
+for k in range(9):
+    if kinds[maps.keyhole_room(W, maps.KEYS[k])] != 10 + k: errs.append(f'keyhole {maps.KEYS[k]} misplaced')
+cnt = lambda v: sum(1 for x in kinds if x == v)
+if sum(1 for x in kinds if 1 <= x <= 9) != 9: errs.append('not 9 keys')
+if cnt(19) != 22 or cnt(20) != 21: errs.append(f'{cnt(19)} potions, {cnt(20)} question marks')
+if kinds[W.find("S")] != 20: errs.append("the start's not a question mark")
+if any((b >> 5) & 3 == 3 for b in o): errs.append('a spot past 2')
+# drawn: each room with one, entered, its picture at its place
+ART_O = [int(v, 16) for v in re.findall(r'\$([0-9A-F]{2})', open(os.path.join(BUILD, 'objects_art.inc')).read().split('obj_art:')[1])]
+cmds = ['frames:60']
+rooms_o = [n for n in need][:24]
+for n in rooms_o:
+    cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:50',
+             f'until:{at("lp_end")}', OBI, 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2']
+r = mems(run(cmds))
+for n, ob, scr, (ax, ay) in zip(rooms_o, r[0::3], r[1::3], r[2::3]):
+    if not ob[0]: errs.append(f'{n:03d}: none shown'); continue
+    a = ob[5]*256 + ob[6] - 0x4000
+    pic = ART_O[ob[1]*24:ob[1]*24 + 24]
+    amos = lambda x, y: ax // 4 <= (a % 32) + x <= (ax + 7) // 4 and ay <= a // 32 + y < ay + 12   # (under Amos)
+    if any(scr[a + y*32 + x] != pic[y*2 + x] for y in range(12) for x in range(2) if not amos(x, y)):
+        errs.append(f'{n:03d}: its picture wrong')
+check('objects', not errs, 'all as they should be' if not errs else '; '.join(errs[:6]))
+
+# pickup: Amos put just left of the start's question mark, walked into it
+o = mems(run(['frames:60', OBI]))[0]
+obx, oby = o[3], o[4]
+o = mems(run(['frames:60', f'poke:{at("room")},00', f'poke:{at("ex")},{obx - 10:02X}{oby:02X}', f'poke:{at("goto")},01',
+              'frames:20', 'mpjoy:0,08', 'frames:30', f'until:{at("lp_end")}', f'mem:{at("score")},3', OBI,
+              f'mem:{at("objs")},1', f'mem:{0x4000 + 4*32:04X},7']))
+check('pickup', o[0].hex() == '000500' and o[1][0] == 0 and o[2][0] & 0x80 and any(o[3]),
+      f'score {o[0].hex()}, shown {o[1][0]}, taken {bool(o[2][0] & 0x80)}')
+
+# keyhole: room 017 (keyhole a): walked into without, then with its key
+kr = maps.keyhole_room(W, 'a')
+def kh(held):
+    pre = ['frames:60', f'poke:{at("held")},{held}', f'poke:{at("room")},{kr:02X}', f'poke:{at("ex")},3C4E',
+           f'poke:{at("goto")},01', 'frames:20', f'until:{at("lp_end")}', OBI]
+    ob = mems(run(pre))[0]
+    obx, oby = ob[3], ob[4]
+    return mems(run(pre[:3] + [f'poke:{at("ex")},{obx - 10:02X}{oby:02X}', f'poke:{at("goto")},01', 'frames:20',
+                               'mpjoy:0,08', 'frames:30', f'until:{at("lp_end")}', f'mem:{at("dead")},1',
+                               f'mem:{at("ax")},1', OBI, GTI, f'mem:{at("held")},4']))
+o1, o2 = kh('0000'), kh('0001')
+check('keyhole', o1[0][0] == 0 and o1[2][0] == 1 and o2[2][0] == 0 and o2[3][0] == 0 and o2[4].hex() == '00000001',
+      f'without: alive {o1[0][0] == 0}, stopped at {o1[1][0]}, still there {o1[2][0] == 1}; with: '
+      f'open {o2[2][0] == 0}, gate {"gone" if o2[3][0] == 0 else "shut"}, keys/opened {o2[4].hex()}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)

@@ -5,6 +5,9 @@ compiled sprites: ten frames of those would take 8K).
     art.py SPR OUT          OUT: amos_pre, every frame of SPR (sprites
                             named amos_*, 8 x 12, artifact) at each of
                             the 4 pixel shifts, his pixels and the rest
+    art.py objects SPR AMOS OUT   OUT: obj_art, the objects (keys and
+                            keyholes in their colors, potion, question
+                            mark) and a life (Amos), 2 bytes x 12 rows
     art.py shots SPR OUT    OUT: shot_pre, the shots' shapes (shot_n,
                             shot_ne ... shot_nw: at most 6 x 6), each at
                             the 4 shifts, 6 rows of 3 bytes (XORed on and
@@ -86,7 +89,40 @@ def shots(spr, out):
     open(out, "w").write("\n".join(L) + "\n")
 
 
+def objects(spr, amos_spr, out):
+    """obj_art: 2 bytes x 12 rows a picture, byte-aligned: 0 unused, 1-9
+    the keys, 10-18 the keyholes (a-i), 19 a potion, 20 a question mark,
+    21 Amos (a life)"""
+    sys.path.insert(0, __import__("os").path.dirname(__file__))
+    import maps
+    f, a = frames(spr), frames(amos_spr)
+    def colored(rows, c, d):
+        return [r.replace("c", c).replace("d", d) for r in rows]
+    pics = [["........"] * 12]
+    pics += [colored(f["key"], *maps.COLORS[k]) for k in maps.KEYS]
+    pics += [colored(f["keyhole"], *maps.COLORS[k]) for k in maps.KEYS]
+    pics += [f["potion"], f["qmark"], a["amos_s"]]
+    L = ["; objects_art.inc: made by tools/art.py from " + spr + " (don't edit)",
+         "OB_KEY          equ     1               ; (+ the key: 0-8)",
+         "OB_HOLE         equ     10",
+         "OB_POTION       equ     19",
+         "OB_QMARK        equ     20",
+         "OB_LIFE         equ     21",
+         "obj_art:"]
+    for rows in pics:
+        b = []
+        for r in rows:
+            v = 0
+            for i, c in enumerate(r.ljust(8, ".")[:8]):
+                v |= VAL.get(c, 0) << (14 - 2 * i)
+            b += [v >> 8, v & 255]
+        L.append("                fcb     " + ",".join(f"${x:02X}" for x in b))
+    open(out, "w").write("\n".join(L) + "\n")
+
+
 def main():
+    if sys.argv[1] == "objects":
+        return objects(sys.argv[2], sys.argv[3], sys.argv[4])
     if sys.argv[1] == "shots":
         return shots(sys.argv[2], sys.argv[3])
     spr, out = sys.argv[1], sys.argv[2]

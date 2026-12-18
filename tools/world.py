@@ -20,9 +20,10 @@ A room, 16 bytes (ROOM_SIZE):
           plus); bits 3-5 the kind (0 open, 1 start, 2 lair, 3 challenge,
           4 key challenge, 5 hall)
     6-7   the barrier segments (bit i: SEG i; 12 of them)
-    8     the exits a keyhole's gate shuts (bit 3 N, 2 E, 1 S, 0 W)
+    8     the exits a gate shuts (bit 3 N, 2 E, 1 S, 0 W): a locked
+          link's, on both its rooms' sides, till its keyhole's opened
     9-14  three object spots: cell column, cell row
-    15    (spare)
+    15    the key that opens this room's gate (1-9: a-i; 0: none)
 
 A wall cell's code: its rock neighbors in the high nibble, its wall
 neighbors in the low one (bit 3 left, 2 right, 1 up, 0 down; the screen's
@@ -210,7 +211,7 @@ def draw(codes, area):
 
 def record(w, n):
     ex = w.exits[n]
-    dest, entry, lock = [], 0, 0
+    dest, entry, lock, gkey = [], 0, 0, 0
     for i, s in enumerate(SIDES):
         if s in ex:
             m, key = ex[s]
@@ -219,8 +220,9 @@ def record(w, n):
                 sys.exit(f"world: room {n:03d}'s {s} exit: {len(back)} ways back")
             dest.append(m)
             entry |= SIDES.index(back[0]) << (6 - 2 * i)
-            if key and maps.keyhole_room(w, key) == n:
+            if key:
                 lock |= 8 >> i
+                gkey = maps.KEYS.index(key) + 1
         else:
             dest.append(0xFF)
     g, es = build(w, n)
@@ -230,7 +232,33 @@ def record(w, n):
     spots = [(x, y) for y, r in enumerate(rooms.read(n)) for x, c in enumerate(r) if c in "*?"]
     spots.sort(key=lambda s: (rooms.read(n)[s[1]][s[0]] != "?", s[1], s[0]))   # (a fixed one first)
     spots = (spots + [(0, 0)] * 3)[:3]
-    return dest + [entry, flags, mask >> 8, mask & 255, lock] + [v for s in spots for v in s] + [0]
+    return dest + [entry, flags, mask >> 8, mask & 255, lock] + [v for s in spots for v in s] + [gkey]
+
+
+def walls_listed(w):
+    """the most walls the game lists building a room (each box's ring of
+    rock made walls, then the barriers': see build in src/amos.asm)"""
+    mx = 0
+    for n in w.at:
+        g = [["R"] * COLS for _ in range(ROWS)]
+        listed = 0
+        for x0, y0, x1, y1 in floor_boxes(w.kind(n) == "H", set(w.exits[n])):
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    g[y][x] = " "
+            for y in range(y0 - 1, y1 + 2):
+                for x in range(x0 - 1, x1 + 2):
+                    if (y in (y0 - 1, y1 + 1) or x in (x0 - 1, x1 + 1)) and 0 <= x < COLS and 0 <= y < ROWS \
+                            and g[y][x] == "R":
+                        g[y][x] = "#"
+                        listed += 1
+        for e in build(w, n)[1]:
+            for x, y in rooms.seg_cells(e):
+                if g[y][x] != "#":
+                    g[y][x] = "#"
+                    listed += 1
+        mx = max(mx, listed)
+    return mx
 
 
 def wall_codes(w):
@@ -240,6 +268,35 @@ def wall_codes(w):
         g, _ = build(w, n)
         codes |= {c for r in cells(g) for c in r if c not in (0, 0xFF)}
     return sorted(codes)
+
+
+NVAR = 64                       # placements a play picks from
+
+
+def variants(w):
+    """NVAR plays' objects, each proven solvable: the keys' rooms (KEYS
+    but the fixed one), the free rooms' potions (bit set) and question
+    marks (in order of room number); and the free rooms' order"""
+    import random
+    fixed = set(w.fixed)
+    out = []
+    seed = 0
+    while len(out) < NVAR:
+        rng = random.Random(1000 + seed)
+        seed += 1
+        placed, _ = maps.place(w, rng)
+        if not maps.solve(w, placed):
+            continue
+        obj = maps.objects(w, placed, rng)
+        start = w.find("S")
+        free = sorted(n for n in obj if n != start)
+        keys = [placed[k] for k in maps.KEYS if k not in fixed]
+        bits = 0
+        for i, n in enumerate(free):
+            if obj[n] == "p":
+                bits |= 1 << i
+        out.append((keys, bits, len(free)))
+    return out
 
 
 def inc(w, out):
@@ -256,6 +313,7 @@ def inc(w, out):
             L.append("                fcb     " + ",".join(f"${v:02X}" for v in vals[i:i + per]))
     fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)])
     fcb("seg_tab", [v for s in segs() for v in s])
+    L.append(f"MAX_WALLS       equ     {walls_listed(w)}")
     codes = wall_codes(w)
     if len(codes) > 60:
         sys.exit(f"world: {len(codes)} kinds of wall, more than 60")
@@ -272,6 +330,20 @@ def inc(w, out):
     fcb("wall_col", [v for a in "ABCD" for v in wall_bytes(a)], 8)
     for a in "ABCD":
         fcb(f"rock_{a.lower()}", rock_tile(a), TILE_W)
+    # objects: each keyhole's room; the fixed key (the key challenge's);
+    # the plays' placements (keys' rooms, then the free rooms' potions:
+    # a bit each, the free rooms in order of number)
+    fcb("kh_room", [maps.keyhole_room(w, k) for k in maps.KEYS])
+    (fk, fr), = w.fixed.items()
+    L.append(f"FIXED_KEY       equ     {maps.KEYS.index(fk)}")
+    L.append(f"FIXED_ROOM      equ     {fr}")
+    V = variants(w)
+    nfree = V[0][2]
+    L.append(f"NVAR            equ     {NVAR}")
+    L.append(f"NFREE           equ     {nfree}")
+    L.append(f"VAR_SIZE        equ     {8 + (nfree + 7) // 8}")
+    fcb("variants", [b for keys, bits, _ in V for b in keys + [(bits >> (8 * i)) & 255 for i in range((nfree + 7) // 8)]],
+        8 + (nfree + 7) // 8)
     L.append("rock_tab:       fdb     rock_a,rock_b,rock_c,rock_d")
     open(out, "w").write("\n".join(L) + "\n")
 

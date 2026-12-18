@@ -28,7 +28,8 @@ BAR_Y           equ     180             ; the bar's text line
 CSTRIDE         equ     COLS+2          ; a row of cells, a border of rock round them,
 CROW            equ     2*CSTRIDE       ; ... then what's drawn there (see build)
 CB_SIZE         equ     CROW*(ROWS+2)
-NWALLS          equ     400             ; walls a room may have (listed as built)
+NWALLS          equ     160             ; walls a room may list as it's built (the
+                                        ; ... world's most: MAX_WALLS, checked)
 WALL_NEW        equ     $80             ; (a wall made, its slot to come)
 AW              equ     8               ; Amos's box: pixels across,
 AH              equ     12              ; ... lines down
@@ -54,11 +55,24 @@ SH_FLYING       equ     1               ; (SH_ON: flying,
 SH_ENDING       equ     2               ; ... at a wall, its last frame,
 SH_NEW          equ     3               ; ... just fired: not drawn yet)
 
+ROOMS_N         equ     128             ; rooms (NROOMS, from world.inc: checked)
+LIVES0          equ     3               ; lives at the start,
+LIVES_MAX       equ     9               ; ... at most (as many as the corner shows)
+OVER_T          equ     180             ; GAME OVER: frames shown
+OB_TAKEN        equ     $80             ; (an object's byte: taken; its spot,
+OB_SPOT         equ     $60             ; ... bits 5-6; its kind, bits 0-4)
+OB_KIND         equ     $1F
+OBJ_W           equ     8               ; an object: pixels across (2 bytes),
+OBJ_H           equ     12              ; ... lines
+
 ; a room's record (see tools/world.py)
 R_DEST          equ     0               ; N, E, S, W: the rooms the exits lead to
 R_ENTRY         equ     4               ; the sides they enter by
 R_FLAGS         equ     5               ; area, hall, kind
 R_SEGS          equ     6               ; barrier segments (2 bytes)
+R_GATE          equ     8               ; the exits a gate shuts
+R_SPOTS         equ     9               ; object spots (column, row: 3)
+R_GKEY          equ     15              ; the key that opens its gate (1-9)
 F_HALL          equ     4
 
                 org     PROG_DP
@@ -86,8 +100,10 @@ wcur            rmb     6               ; ... the row's lines' wall colors)
                 org     LOW
 cells           rmb     CB_SIZE         ; the room's cells (see build)
 walls           rmb     2*NWALLS        ; (building: the walls, listed)
+objs            rmb     ROOMS_N         ; each room's object (OB_*: kind, spot, taken)
 #include "amos_art.inc"
 #include "shots_art.inc"
+#include "objects_art.inc"
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -122,17 +138,19 @@ start:          sei
                 ldaa    #AF_X           ; (nothing of him drawn yet)
                 staa    dfr
                 staa    frame
-                ldaa    #START_ROOM
-                staa    room
-                ldaa    #START_X        ; in the west arm, the arm's middle (the
-                staa    ex              ; ... start: walled off to the west)
-                staa    ax
-                ldaa    #10*CY+(9*CY-AH)/2
-                staa    ey
-                staa    ay
-                jsr     enter
+                ldd     FRC             ; (the dice: never zero)
+                orab    #1
+                std     seed
+                clr     hiscore
+                clr     hiscore+1
+                clr     hiscore+2
+                jsr     new_game
                 jsr     frame_init
 loop:           jsr     frame_wait
+                if      DEBUG
+                ldd     FRC             ; (the tests: the pass's cycles)
+                std     cyc0
+                endif
                 if      DEBUG
                 tst     goto            ; (the tests: to a room)
                 beq     +
@@ -154,6 +172,12 @@ loop:           jsr     frame_wait
                 ldaa    #AF_S
                 staa    frame
                 bra     lp_draw
++               tst     over            ; GAME OVER showing: then a new game
+                beq     +
+                dec     over
+                bne     lp_end
+                jsr     new_game
+                bra     lp_end
 +               ldaa    dead
                 beq     +
                 jsr     dying
@@ -162,7 +186,13 @@ loop:           jsr     frame_wait
 lp_draw:        jsr     shots_move
                 jsr     amos_draw       ; (the sprite manager: none yet)
                 if      DEBUG
-                inc     loops           ; (the tests: passes made)
+                inc     loops           ; (the tests: passes made, the
+                ldd     FRC             ; ... longest's cycles)
+                subd    cyc0
+                cmpa    cycmax
+                bcs     +
+                std     cycmax
++
                 endif
 lp_end:         bra     loop
 
@@ -249,8 +279,15 @@ wk_move:        ldaa    ax              ; (where he was)
                 ldaa    nframe
                 staa    tf
                 jsr     touch
+                bcs     wk_dead
+                jsr     things          ; an object, a gate?
                 bcc     wk_place
-                ldaa    ox              ; dead: where he stood
+                ldaa    ox              ; (stopped: a keyhole, a gate)
+                staa    ax
+                ldaa    oy
+                staa    ay
+                rts
+wk_dead:        ldaa    ox              ; dead: where he stood
                 staa    ax
                 ldaa    oy
                 staa    ay
@@ -321,9 +358,21 @@ dying:
                 bne     +
                 ldaa    #AF_X           ; (the blank: drawn this frame)
                 staa    frame
+                dec     lives           ; a life gone
+                jsr     status
+                tst     lives
+                beq     dy_over
                 ldaa    #1
                 staa    respawn
 +               rts
+dy_over:        ldx     #TXT_AT(BAR_Y,11)  ; none left: GAME OVER a while
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldd     #s_over
+                jsr     txt_str
+                ldaa    #OVER_T
+                staa    over
+                rts
 
 ; control: fire held: Amos planted (facing us), a shot on each new press
 ; of fire or of a direction while the other is down; fire up: he walks.
@@ -918,12 +967,17 @@ lv_go:          jmp     enter
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
                 jsr     shots_clear
+                jsr     obj_erase_cur   ; (the room's object and gate off: they're
+                jsr     gate_erase      ; ... over floor the new room may keep)
                 ldaa    #AF_X           ; (his blank where he is: the new room
                 staa    frame           ; ... draws over it where it differs,
                 jsr     amos_draw       ; ... the rest stays floor)
                 jsr     build
                 jsr     draw
                 jsr     bar
+                jsr     obj_show        ; its object, its gate, the corners
+                jsr     gate_show
+                jsr     status
                 ldaa    ex
                 staa    ax
                 ldaa    ey
@@ -932,6 +986,676 @@ enter:
                 staa    frame
                 ldaa    room            ; (the test's log: the room)
                 DBGA
+                rts
+
+; ---------------------------------------------------------------- a play
+; new_game: score 0, lives, no keys; this play's objects (one of the
+; placements tools/world.py proved solvable, picked at random); the start
+new_game:
+                clr     score
+                clr     score+1
+                clr     score+2
+                ldaa    #LIVES0
+                staa    lives
+                clr     held
+                clr     held+1
+                clr     opened
+                clr     opened+1
+                clr     over
+                clr     dead
+                clr     respawn
+                ldx     #objs           ; no objects
+-               clr     0,x
+                inx
+                cpx     #objs+ROOMS_N
+                bne     -
+                clra                    ; the keyholes, spot 0
+-               psha
+                tab
+                ldx     #kh_room
+                abx
+                ldab    0,x
+                ldx     #objs
+                abx
+                adda    #OB_HOLE
+                staa    0,x
+                pula
+                inca
+                cmpa    #9
+                bne     -
+                ldaa    #OB_KEY+FIXED_KEY ; the key challenge's key
+                staa    objs+FIXED_ROOM
+                jsr     rnd             ; the placement
+                anda    #NVAR-1
+                ldab    #VAR_SIZE
+                mul
+                addd    #variants
+                std     vp
+                clra                    ; its keys (but the fixed one): A the
+                clrb                    ; ... key, B its place in the list
+ng_k:           cmpa    #FIXED_KEY
+                beq     ng_kn
+                pshb
+                psha
+                ldx     vp
+                abx
+                ldab    0,x             ; (the key's room)
+                ldx     #objs
+                abx
+                adda    #OB_KEY
+                staa    0,x
+                pula
+                pulb
+                incb
+ng_kn:          inca
+                cmpa    #9
+                bne     ng_k
+ng_free:        ldaa    #OB_QMARK       ; the start's question mark (500)
+                staa    objs+START_ROOM
+                ldd     vp              ; the free rooms: a potion or a
+                addd    #8              ; ... question mark each (a bit each)
+                std     vp
+                ldaa    #1
+                staa    vbit
+                clr     cx              ; (the room)
+ng_room:        ldab    cx
+                cmpb    #START_ROOM
+                beq     ng_next
+                ldx     #objs
+                abx
+                tst     0,x
+                bne     ng_next         ; (a key's or keyhole's)
+                jsr     kind_of         ; (O or C: free)
+                cmpa    #0
+                beq     +
+                cmpa    #3
+                bne     ng_next
++               ldx     vp
+                ldaa    0,x
+                anda    vbit
+                beq     +
+                ldaa    #OB_POTION
+                bra     ++
++               ldaa    #OB_QMARK
++               ldx     #objs
+                ldab    cx
+                abx
+                staa    0,x
+                asl     vbit            ; (the next bit)
+                bne     ng_next
+                ldaa    #1
+                staa    vbit
+                ldx     vp
+                inx
+                stx     vp
+ng_next:        inc     cx
+                ldaa    cx
+                cmpa    #NROOMS
+                bne     ng_room
+                clr     cx              ; the spots: an open room's object at
+ng_spot:        ldab    cx              ; ... one of its three at random (but a
+                ldx     #objs           ; ... keyhole's, and the start's: 0)
+                abx
+                ldaa    0,x
+                beq     ng_snext
+                anda    #OB_KIND
+                cmpa    #OB_HOLE
+                bcs     +
+                cmpa    #OB_HOLE+9
+                bcs     ng_snext
++               ldab    cx
+                beq     ng_snext
+                jsr     kind_of
+                tsta
+                bne     ng_snext
+-               jsr     rnd             ; (0-2)
+                anda    #3
+                cmpa    #3
+                beq     -
+                asla
+                asla
+                asla
+                asla
+                asla
+                ldx     #objs
+                ldab    cx
+                abx
+                oraa    0,x
+                staa    0,x
+ng_snext:       inc     cx
+                ldaa    cx
+                cmpa    #NROOMS
+                bne     ng_spot
+                ldaa    #START_ROOM     ; Amos at the start
+                staa    room
+                ldaa    #START_X        ; ... in the west arm, its middle (the
+                staa    ex              ; ... start: walled off to the west)
+                ldaa    #10*CY+(9*CY-AH)/2
+                staa    ey
+                ldaa    #AF_X
+                staa    frame
+                clr     ob_on
+                clr     gate_on
+                jsr     enter
+                rts
+
+; kind_of: B = a room -> A its kind (0 open, 1 start, 2 lair, 3 challenge,
+; 4 key challenge, 5 hall)
+kind_of:
+                ldaa    #16
+                mul
+                addd    #rooms+R_FLAGS
+                std     tmpx
+                ldx     tmpx
+                ldaa    0,x
+                lsra
+                lsra
+                lsra
+                anda    #7
+                rts
+
+; rnd: A = a random byte (a 16-bit Galois shift register)
+rnd:
+                ldd     seed
+                lsrd
+                bcc     +
+                eora    #$B4
++               std     seed
+                rts
+
+; obj_where: the room's object -> its kind (ob_kind), its screen byte
+; (ob_scr), its left pixel and top line (ob_x, ob_y); carry set if none
+; (or taken)
+obj_where:
+                ldab    room
+                ldx     #objs
+                abx
+                ldaa    0,x
+                beq     ow_none
+                bmi     ow_none         ; (taken)
+                tab
+                andb    #OB_KIND
+                stab    ob_kind
+                anda    #OB_SPOT        ; its spot: the cell's column, row
+                lsra
+                lsra
+                lsra
+                lsra
+                tab
+                ldx     rp
+                abx
+                ldaa    R_SPOTS,x       ; (column: its bytes from the one left)
+                deca
+                staa    ob_bx
+                asla
+                asla
+                staa    ob_x
+                ldaa    R_SPOTS+1,x     ; (row: its lines from 3 over its middle)
+                ldab    #CY
+                mul
+                subb    #3
+                stab    ob_y
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    ob_bx
+                abx
+                stx     ob_scr
+                clc
+                rts
+ow_none:        sec
+                rts
+
+; obj_show: the room's object drawn (if it has one, not taken)
+obj_show:
+                clr     ob_on
+                jsr     obj_where
+                bcs     +
+                ldaa    #1
+                staa    ob_on
+                ldaa    ob_kind
+                ldx     ob_scr
+                jmp     pic
++               rts
+
+; obj_erase_cur: the object shown, gone from the screen
+obj_erase_cur:
+                tst     ob_on
+                beq     +
+                clr     ob_on
+                ldx     ob_scr
+                jmp     pic_clear
++               rts
+
+; pic: A = a picture (obj_art), X = its top-left screen byte: drawn
+; (2 bytes a row, 12 rows, as they are)
+pic:
+                stx     dst
+                ldab    #OBJ_H*2
+                mul
+                addd    #obj_art
+                std     wptr
+                ldaa    #OBJ_H
+                staa    cnt
+-               ldx     wptr
+                ldd     0,x
+                inx
+                inx
+                stx     wptr
+                ldx     dst
+                std     0,x
+                ldab    #32
+                abx
+                stx     dst
+                dec     cnt
+                bne     -
+                rts
+; pic_clear: X = a picture's top-left screen byte: black
+pic_clear:
+                ldaa    #OBJ_H
+                staa    cnt
+-               clr     0,x
+                clr     1,x
+                ldab    #32
+                abx
+                dec     cnt
+                bne     -
+                rts
+
+; things: Amos moved to (ax, ay): his box on the room's object? A key, a
+; potion, a question mark: taken.  A keyhole: opened with its key (its
+; gate gone); without it, solid: carry set (he stops).  On a shut gate:
+; carry set too.
+things:
+                tst     gate_on         ; a gate shut: his box in it?
+                beq     th_obj
+                ldaa    gate_side
+                bita    #8              ; (N: lines 0-5)
+                beq     +
+                ldab    ay
+                cmpb    #CY
+                bcs     th_stop
++               bita    #4              ; (E: the last byte)
+                beq     +
+                ldab    ax
+                cmpb    #128-4-AW
+                bhi     th_stop
++               bita    #2              ; (S)
+                beq     +
+                ldab    ay
+                cmpb    #PLAY-CY-AH
+                bhi     th_stop
++               bita    #1              ; (W: the first byte)
+                beq     th_obj
+                ldab    ax
+                cmpb    #4
+                bcs     th_stop
+th_obj:         tst     ob_on           ; his box on the object's?
+                beq     th_ok
+                ldaa    ax
+                suba    ob_x
+                adda    #OBJ_W-1        ; (-7 .. 7: across, overlapping)
+                cmpa    #2*OBJ_W-1
+                bcc     th_ok
+                ldaa    ay
+                suba    ob_y
+                adda    #OBJ_H-1
+                cmpa    #OBJ_H+AH-1
+                bcc     th_ok
+                ldaa    ob_kind         ; touching it
+                cmpa    #OB_HOLE
+                bcs     th_key
+                cmpa    #OB_HOLE+9
+                bcs     th_hole
+                cmpa    #OB_POTION
+                beq     th_potion
+                jmp     th_qmark
+th_stop:        sec
+                rts
+th_ok:          clc
+                rts
+th_key:         suba    #OB_KEY         ; a key: held
+                jsr     key_bit
+                oraa    held
+                staa    held
+                orab    held+1
+                stab    held+1
+                jsr     taken
+                ldx     #fx_pick
+                jmp     th_sound
+th_potion:      jsr     a_life          ; a potion: a life
+                jsr     taken
+                ldx     #fx_pick
+                jmp     th_sound
+th_hole:        suba    #OB_HOLE        ; a keyhole: its key held?
+                staa    tmp
+                jsr     key_bit
+                anda    held
+                bne     +
+                andb    held+1
+                beq     th_stop         ; (no: it's solid)
++               ldaa    tmp             ; yes: the key used up, the keyhole
+                jsr     key_bit         ; ... gone, its gate open
+                coma
+                comb
+                anda    held
+                andb    held+1
+                staa    held
+                stab    held+1
+                ldaa    tmp
+                jsr     key_bit
+                oraa    opened
+                staa    opened
+                orab    opened+1
+                stab    opened+1
+                jsr     taken
+                jsr     gate_erase
+                ldx     #fx_open
+                jmp     th_sound
+th_qmark:       ldab    room            ; a question mark: points (the start's:
+                cmpb    #START_ROOM     ; ... 500 and nothing more), maybe a
+                bne     +               ; ... life, maybe HAZE's alarm
+                ldaa    #5
+                bra     th_pts
++
+th_roll:        jsr     rnd             ; (400-1500: 4-15 hundreds)
+                anda    #15
+                cmpa    #12
+                bcc     th_roll
+                adda    #4
+                jsr     to_bcd
+                staa    tmp
+                jsr     rnd             ; (a life: 1 in 4)
+                anda    #3
+                bne     +
+                jsr     a_life
++               jsr     rnd             ; (HAZE's alarm: 1 in 4; HAZE's to come)
+                anda    #3
+                bne     +
+                inc     alarms
++               ldaa    tmp
+th_pts:         jsr     add_hundreds
+                jsr     taken
+                ldx     #fx_pick
+th_sound:       ldaa    #3
+                jsr     snd_play
+                jsr     status
+                clc
+                rts
+
+; taken: the room's object taken (gone for good this play) and off the screen
+taken:
+                ldab    room
+                ldx     #objs
+                abx
+                ldaa    0,x
+                oraa    #OB_TAKEN
+                staa    0,x
+                jmp     obj_erase_cur
+
+; a_life: a life more (at most LIVES_MAX)
+a_life:
+                ldaa    lives
+                cmpa    #LIVES_MAX
+                bcc     +
+                inc     lives
++               rts
+
+; key_bit: A = a key (0-8) -> D its bit (A: keys 8-15's byte, B: 0-7's)
+key_bit:
+                tab
+                cmpb    #8
+                bcs     +
+                ldaa    #1              ; (key 8: the high byte's bit 0)
+                clrb
+                rts
++               ldaa    #1
+                tstb
+                beq     +
+-               asla
+                decb
+                bne     -
++               tab
+                clra
+                rts
+
+; to_bcd: A = 0-99 -> A in BCD
+to_bcd:
+                clrb
+-               cmpa    #10
+                bcs     +
+                suba    #10
+                addb    #$10
+                bra     -
++               aba
+                rts
+
+; add_hundreds: A = hundreds in BCD (two digits): added to the score; the
+; high score kept
+add_hundreds:
+                adda    score+1         ; (score: 3 BCD bytes, the hundreds
+                daa                     ; ... and thousands the middle one)
+                staa    score+1
+                ldaa    score
+                adca    #0
+                daa
+                staa    score
+                ldd     score           ; a new high?
+                subd    hiscore
+                bhi     +
+                bne     ++
+                ldaa    score+2
+                cmpa    hiscore+2
+                bls     ++
++               ldd     score
+                std     hiscore
+                ldaa    score+2
+                staa    hiscore+2
++               rts
+
+; gate_show: the room's shut gate (a locked link's exit, its keyhole not
+; opened yet) drawn: bars of its key's colors across the opening
+gate_show:
+                clr     gate_on
+                ldx     rp
+                ldaa    R_GATE,x
+                beq     gs_none
+                staa    gate_side
+                ldab    R_GKEY,x
+                decb
+                stab    gate_key
+                tba
+                jsr     key_bit
+                anda    opened
+                bne     gs_none
+                andb    opened+1
+                bne     gs_none
+                ldaa    #1
+                staa    gate_on
+                ldab    gate_key        ; its colors: the keyhole's picture's
+                addb    #OB_HOLE        ; ... first row (the top's color)
+                ldaa    #OBJ_H*2
+                mul
+                addd    #obj_art+2
+                std     tmpx
+                ldx     tmpx
+                ldaa    0,x             ; (a byte of it: 4 pixels of the color)
+                anda    #$3C            ; (its middle two: a bar)
+                staa    gate_pat
+                jmp     gate_draw
+gs_none:        rts
+
+; gate_erase: the gate drawn, gone (floor)
+gate_erase:
+                tst     gate_on
+                beq     +
+                clr     gate_on
+                clr     gate_pat
+                jmp     gate_draw
++               rts
+
+; gate_draw: the gate's bytes, gate_pat on every other pair of lines (or
+; all black, gate_pat 0)
+gate_draw:
+                ldaa    gate_side
+                bita    #1              ; W: byte 0, the arm's lines
+                beq     +
+                ldx     #SCREEN+10*CY*32
+                jsr     gd_col
++               ldaa    gate_side
+                bita    #4              ; E: byte 31
+                beq     +
+                ldx     #SCREEN+10*CY*32+31
+                jsr     gd_col
++               ldaa    gate_side
+                bita    #8              ; N: bytes 13-19, lines 0-5
+                beq     +
+                ldx     #SCREEN+13
+                jsr     gd_row
++               ldaa    gate_side
+                bita    #2              ; S: lines 168-173
+                beq     +
+                ldx     #SCREEN+(PLAY-CY)*32+13
+                jsr     gd_row
++               rts
+gd_col:         ldab    #9*CY           ; (54 lines)
+-               ldaa    gate_pat
+                bitb    #2
+                bne     +
+                clra
++               staa    0,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
+                rts
+gd_row:         ldab    #CY
+-               ldaa    gate_pat
+                bitb    #2
+                bne     +
+                clra
++               staa    0,x
+                staa    1,x
+                staa    2,x
+                staa    3,x
+                staa    4,x
+                staa    5,x
+                staa    6,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
+                rts
+
+; status: the corners: score and high score (top left), lives (top
+; right), keys held (bottom right)
+status:
+                ldx     #SCREEN+1*32    ; the score's corner: black
+                ldab    #20
+-               clr     0,x
+                clr     1,x
+                clr     2,x
+                clr     3,x
+                clr     4,x
+                clr     5,x
+                clr     6,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldaa    #3
+                staa    tx_n
+                ldx     #TXT_AT(4,0)
+                ldd     #score
+                jsr     txt_bcd
+                ldaa    #TXT_ORANGE
+                staa    txt_col
+                ldaa    #3
+                staa    tx_n
+                ldx     #TXT_AT(12,0)
+                ldd     #hiscore
+                jsr     txt_bcd
+                ldx     #SCREEN+1*32+25 ; lives: black, then a little Amos each
+                jsr     st_clear
+                clr     tmp
+-               ldaa    tmp
+                cmpa    lives
+                bcc     +
+                jsr     st_place
+                addd    #SCREEN+3*32+25
+                std     tmpx
+                ldx     tmpx
+                ldaa    #OB_LIFE
+                jsr     pic
+                inc     tmp
+                bra     -
++               ldx     #SCREEN+128*32+25 ; keys held: black, then each key
+                jsr     st_clear
+                clr     tmp
+                clr     t2
+st_key:         ldaa    t2              ; (key t2: held?)
+                jsr     key_bit
+                anda    held
+                bne     +
+                andb    held+1
+                beq     st_knext
++               ldaa    tmp
+                jsr     st_place
+                addd    #SCREEN+130*32+25
+                std     tmpx
+                ldx     tmpx
+                ldaa    t2
+                adda    #OB_KEY
+                jsr     pic
+                inc     tmp
+st_knext:       inc     t2
+                ldaa    t2
+                cmpa    #9
+                bne     st_key
+                rts
+; st_clear: X = a corner's top-left byte: 7 bytes x 44 lines black
+st_clear:
+                ldab    #44
+-               clr     0,x
+                clr     1,x
+                clr     2,x
+                clr     3,x
+                clr     4,x
+                clr     5,x
+                clr     6,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
+                rts
+; st_place: A = an icon's number (0-8) -> D its offset in a corner (3 a
+; row, 2 bytes apart; rows 14 lines apart)
+st_place:
+                clrb
+-               cmpa    #3
+                bcs     +
+                suba    #3
+                addb    #14
+                bra     -
++               psha                    ; (its column)
+                ldaa    #32             ; (its row's lines * 32)
+                mul
+                std     tmpx
+                pulb
+                aslb                    ; (+ 2 bytes a column)
+                clra
+                addd    tmpx
                 rts
 
 ; touch: carry set if Amos in frame tf at (tx, ty) would have a pixel on a
@@ -1766,6 +2490,8 @@ bar:
                 adda    #'A'
                 jsr     txt_char
                 rts
+s_over:         fcc     "GAME OVER"
+                fcb     0
 s_room:         fcc     "ROOM "
                 fcb     0
 s_area:         fcc     "AREA "
@@ -1774,6 +2500,15 @@ s_area:         fcc     "AREA "
 fx_zap:         fcb     5,SND_TONE      ; a muon-shim: a quick rising zip (a
                 fdb     900,-60         ; ... placeholder; a tone's CPU cost is
                                         ; ... about 128 / HALF: keep HALF high)
+                fcb     0
+
+fx_pick:        fcb     3,SND_TONE      ; an object taken (placeholders)
+                fdb     700,-60
+                fcb     0
+fx_open:        fcb     8,SND_TONE      ; a keyhole opened, its gate gone
+                fdb     900,-40
+                fcb     4,SND_TONE
+                fdb     500,0
                 fcb     0
 
 fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
@@ -1788,6 +2523,12 @@ fx_die:         fcb     30,SND_NOISE    ; a crackle falling away
 #include "sprite.asm"
 #include "sprman.asm"
 #include "world.inc"
+                if      NROOMS <> ROOMS_N
+                error   "the world's rooms aren't ROOMS_N"
+                endif
+                if      MAX_WALLS > NWALLS
+                error   "a room lists more walls than NWALLS"
+                endif
                 CODE_CHECK
 
                 org     BSS             ; (here: OBJ_SIZE known by now)
@@ -1824,6 +2565,8 @@ deaths          rmb     1               ; (deaths: for the tests)
 goto            rmb     1               ; (the tests: non-zero, enter room at ex, ey)
 loops           rmb     1               ; (the tests: the main loop's passes)
 fired           rmb     1               ; (the tests: shots fired)
+cyc0            rmb     2               ; (the tests: a pass's start,
+cycmax          rmb     2               ; ... the longest pass's cycles)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
 tc_m1           rmb     1               ; ... the last's, the bytes after
 tc_n            rmb     1               ; ... the first,
@@ -1840,6 +2583,27 @@ pr_x            rmb     2               ; ... scratch)
 cl_x            rmb     2
 drawn_area      rmb     1               ; the area drawn ($FF: none)
 numbuf          rmb     4               ; (the room's number, as text)
+score           rmb     3               ; the score (BCD: 6 digits),
+hiscore         rmb     3               ; ... the high score,
+lives           rmb     1               ; ... lives,
+held            rmb     2               ; ... the keys held (a bit each: keys 0-7
+                                        ; ... the second byte, 8 the first),
+opened          rmb     2               ; ... the keyholes opened (the same),
+alarms          rmb     1               ; ... (HAZE's alarms raised: HAZE to come)
+over            rmb     1               ; GAME OVER: frames left (0: playing)
+seed            rmb     2               ; (the dice)
+vp              rmb     2               ; (a new game: its placement,
+vbit            rmb     1               ; ... the potions' bit)
+ob_on           rmb     1               ; the room's object shown,
+ob_kind         rmb     1               ; ... its kind (OB_*),
+ob_bx           rmb     1               ; ... its first byte across,
+ob_x            rmb     1               ; ... its left pixel,
+ob_y            rmb     1               ; ... its top line,
+ob_scr          rmb     2               ; ... its screen byte
+gate_on         rmb     1               ; the room's gate shut and shown,
+gate_side       rmb     1               ; ... its exits (R_GATE),
+gate_key        rmb     1               ; ... its key (0-8),
+gate_pat        rmb     1               ; ... its bars' byte
 prevjoy         rmb     1               ; the joystick last frame
 aiming          rmb     1               ; frames till a shot goes (0: none)
 newkeys         rmb     1               ; (the joystick's new presses)
