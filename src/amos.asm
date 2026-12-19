@@ -3093,6 +3093,13 @@ rm_dork:
                 bls     rd_aim
                 ldab    #2              ; (down)
 rd_aim:         ldx     rp_
+                tst     R_AIM,x         ; (its last dart stopped by a wall:
+                bpl     rd_aimok        ; ... any way at random, out of any
+                jsr     rnd             ; ... corner; then at him again)
+                anda    #3
+                tab
+                ldx     rp_
+rd_aimok:
                 stab    R_AIM,x
                 jsr     rnd             ; (3 to 6 hops)
                 anda    #3
@@ -3143,12 +3150,8 @@ rd_land:        ldaa    rs_x
                 bcs     rd_stop
                 cmpb    #PLAY-AH-RMARGIN-2
                 bcc     rd_stop
-                jsr     rclear
-                bcs     rd_stop
-                ldaa    rs_x
-                ldab    rs_y
-                jsr     rovl
-                bcs     rd_stop
+                jsr     rclear          ; (a wall: the dart over; robots it
+                bcs     rd_stop         ; ... goes through)
                 jsr     shots_flip      ; (its box cleared: the shots off it a
                 ldx     rp_             ; ... moment)
                 jsr     rbox_clear
@@ -3167,6 +3170,9 @@ rd_land:        ldaa    rs_x
                 jmp     rm_obj
 rd_stop:        ldx     rp_
                 clr     R_SPD,x
+                ldaa    R_AIM,x         ; (stopped by a wall: next time a way
+                oraa    #$80            ; ... at random)
+                staa    R_AIM,x
 rd_end:         jsr     rnd             ; (squats DORK_SQUAT to +31 thinks)
                 anda    #31
                 adda    #DORK_SQUAT
@@ -3244,14 +3250,22 @@ rsep_y:         pshb                    ; (rs_axis 1: down)
                 pulb
 rs_go:          staa    rs_x
                 stab    rs_y
-                ldx     #robs
+                ldx     rp_             ; (Thugs alone keep apart, from each
+                ldaa    R_TYPE,x        ; ... other: Goons, Dorks go through
+                cmpa    #RT_THUG        ; ... robots, as robots through them;
+                                        ; ... walls stop all)
+                beq     +
+                ldaa    rs_x
+                clc
+                rts
++               ldx     #robs
 rs_next:        cpx     rp_             ; (not itself)
                 beq     rs_skip
                 ldd     O_SPR,x
                 beq     rs_skip
-                ldaa    R_TYPE,x        ; (nor one shot)
-                cmpa    #RT_DIE
-                beq     rs_skip
+                ldaa    R_TYPE,x        ; (a Thug's the only kind in its way)
+                cmpa    #RT_THUG
+                bne     rs_skip
                 ldaa    O_X,x           ; (on it there?)
                 adda    #thug0_PADX
                 suba    rs_x
