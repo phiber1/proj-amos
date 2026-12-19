@@ -342,13 +342,15 @@ loop:           jsr     frame_wait
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
 lp_draw:        jsr     chal_step       ; (the slits down a line)
                 jsr     spr_update_all  ; (the robots drawn)
-                tst     ob_redraw       ; (a robot on the object: it again)
+                tst     ob_redraw       ; (a robot on the object: it again,
+                beq     +               ; ... the shots off it a moment: see
+                tst     ob_on           ; ... shots_flip)
                 beq     +
-                tst     ob_on
-                beq     +
+                jsr     shots_flip
                 ldaa    ob_kind
                 ldx     ob_scr
                 jsr     pic
+                jsr     shots_flip
 +
                 jsr     shots_move
                 jsr     chal_after      ; (a challenge cleared: its walls gone)
@@ -977,6 +979,34 @@ sv_skip:        ldx     shp
                 beq     +
                 jmp     sv_next
 +               rts
+
+; shots_flip: every shot on the screen (but sfl_skip's) XORed: off, then
+; on again by a second call.  Around anything that writes whole bytes
+; where a shot may be (a robot's box cleared or scrambled, the object
+; drawn again): a shot drawn over by it would come back on erasing (XOR)
+; as stray pixels.  Keeps shp.
+shots_flip:
+                ldx     shp
+                stx     sfl_save
+                ldx     #shots
+sfl_next:       stx     shp
+                cpx     sfl_skip        ; (the one hitting: already off)
+                beq     sfl_skp
+                ldaa    SH_ON,x
+                beq     sfl_skp
+                cmpa    #SH_NEW         ; (just fired: not drawn)
+                beq     sfl_skp
+                jsr     shot_xor_at
+sfl_skp:        ldx     shp
+                inx
+                inx
+                inx
+                inx
+                cpx     #shots+NSHOT*SHREC
+                bne     sfl_next
+                ldx     sfl_save
+                stx     shp
+                rts
 
 ; shots_clear: every shot in flight erased and gone (leaving a room)
 shots_clear:
@@ -3080,7 +3110,14 @@ rh_next:        ldd     O_SPR,x
                 ldaa    R_TYPE,x        ; (one already shot: the shot stops on
                 cmpa    #RT_DIE         ; ... it, nothing more; it's redrawn
                 beq     rh_done         ; ... every frame: no XOR across it)
-                jsr     rbox_mess       ; (scrambled a moment: rdying)
+                ldx     shp             ; (scrambled a moment: rdying; the
+                stx     sfl_skip        ; ... other shots off its box a
+                jsr     shots_flip      ; ... moment: their XOR kept)
+                ldx     rp_
+                jsr     rbox_mess
+                jsr     shots_flip
+                ldx     #0
+                stx     sfl_skip
                 ldx     rp_
                 ldd     #rnone_dsc      ; (the manager draws nothing of it)
                 std     O_SPR,x
@@ -3101,8 +3138,9 @@ rh_done:        ldaa    hx
 rh_skip:        ldab    #OBJ_SIZE
                 abx
                 cpx     #robs_end
-                bne     rh_next
-                ldaa    hx
+                beq     rh_none
+                jmp     rh_next
+rh_none:        ldaa    hx
                 ldab    hy
                 clc
                 rts
@@ -3118,8 +3156,14 @@ rdying:
                 beq     rdg_mess
                 cmpa    #RDIE_T/3
                 bne     rdg_r
-rdg_mess:       jmp     rbox_mess       ; (scrambled anew)
-rdg_gone:       jsr     rbox_clear
+rdg_mess:       jsr     shots_flip      ; (scrambled anew: the shots off it
+                ldx     rp_             ; ... a moment)
+                jsr     rbox_mess
+                jmp     shots_flip
+rdg_gone:       jsr     shots_flip
+                ldx     rp_
+                jsr     rbox_clear
+                jsr     shots_flip
                 ldx     rp_
                 ldd     #0
                 std     O_SPR,x
@@ -4514,6 +4558,8 @@ aimdir          rmb     1               ; a gathering shot's way (direction bits
 aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
+sfl_save        rmb     2               ; (shots_flip: shp kept,
+sfl_skip        rmb     2               ; ... the shot not to flip: 0, none)
 shp             rmb     2               ; (a shot,
 sdx             rmb     1               ; ... its step across,
 sdy             rmb     1               ; ... down,

@@ -46,6 +46,8 @@ emulator (its tests/headless); make check runs it.
   kills    a Thug put each of 8 ways from Amos (room 043, its challenge
            done: an empty floor) and shot dead: the screen after as the
            room's model (no stray pixel of the shot or the Thug)
+  spray    a Thug and then its debris fired at again and again (taps NE or
+           SE and E): the room after as its model (no stray pixel)
   reroll   room 001 entered again and again: its robots' count and its
            object's spot drawn afresh; the start's object's spot after
            each death too
@@ -410,6 +412,23 @@ for k, (sx, sy, d) in enumerate([(0, -1, 0x11), (1, -1, 0x19), (1, 0, 0x18), (1,
         bad.append(f'{["N","NE","E","SE","S","SW","W","NW"][k]}: {"shot" if dead_ else "NOT shot"}, '
                    f'{"clean" if clean else "STRAY PIXELS"}')
 check('kills', not bad, 'shot dead every way, nothing left behind' if not bad else '; '.join(bad))
+
+# spray: a Thug east of Amos shot, and its debris fired at again and again
+# (taps, diagonals among them: shots passing its box's edges while it's
+# scrambled and cleared): after, the room as its model (no stray pixel)
+bad = []
+for pat in ([0x19, 0x10, 0x18, 0x10], [0x1A, 0x10, 0x18, 0x10]):
+    for gap in (1, 2, 3):
+        taps = sum([[f'mpjoy:0,{pat[i % len(pat)]:02X}', f'frames:{gap}'] for i in range(14)], [])
+        o = mems(run(['frames:30', f'poke:{a43},80', f'poke:{at("rfreeze")},A5', f'poke:{at("room")},2B',
+                      f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:30',
+                      f'poke:{at("robs")},{84 - 5:02X}00{84 - 7:02X}0000000000{thug:04X}0100',
+                      'frames:2', 'mpjoy:0,10', 'frames:1'] + taps + ['mpjoy:0,00', 'frames:40',
+                      f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2', OBI, GTI, CHI]))
+        scr, axy, ob, gt, ch = o
+        if masked(unfig(scr, *axy), ob, gt, ch) != masked(unfig(model(43), *axy), ob, gt, ch):
+            bad.append(f'{"NE" if pat[0] == 0x19 else "SE"}/E every {gap}')
+check('spray', not bad, 'fired at again and again: nothing left behind' if not bad else 'STRAY PIXELS: ' + ', '.join(bad))
 
 # reroll: room 001 entered 8 times (and the start's object after deaths):
 # its robots' count and its object's spot drawn afresh each time
