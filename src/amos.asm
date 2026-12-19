@@ -608,7 +608,15 @@ wk_dead:        ldaa    ox              ; dead: where he stood
                 staa    ax
                 ldaa    oy
                 staa    ay
-amos_dies:      ldaa    #DEAD_T
+amos_dies:
+                if      DEBUG
+                ldaa    nodie           ; (the tests: $A5, he can't die)
+                cmpa    #$A5
+                bne     +
+                rts
++
+                endif
+                ldaa    #DEAD_T
                 staa    dead
                 ldaa    frame_count
                 staa    dt0
@@ -2878,6 +2886,52 @@ rcl_cell:       tst     0,x
 rcl_no:         sec
                 rts
 
+; rgrow_x: A = x, B = y: a robot a pixel across (rdx) to there: carry
+; set if it can't; rgrow_y the same down (rdy).  Where it is now is clear
+; (it got there by these), so only a new column (row) of cells its box
+; takes in can stop it: rclear only then (a move in 4 across, 6 down);
+; the screen's edges always
+rgrow_x:
+                cmpa    #RMARGIN
+                bcs     rg_no
+                cmpa    #128-AW-RMARGIN
+                bcc     rg_no
+                psha
+                tst     rdx
+                bmi     rgx_l
+                adda    #AW             ; (right: its last column (x+8)/4 new?)
+rgx_l:          anda    #3              ; (left: its first, (x-1)/4, new if x
+                pula                    ; ... is a byte's first pixel)
+                beq     rg_full
+                clc
+                rts
+rg_full:        jmp     rclear
+rg_no:          sec
+                rts
+rgrow_y:
+                cmpb    #RMARGIN+2
+                bcs     rg_no
+                cmpb    #PLAY-AH-RMARGIN-2
+                bcc     rg_no
+                pshb                    ; (its rows (y-1)/6 .. (y+12)/6: down,
+                tst     rdy             ; ... its last new if y+12 is a row's
+                bmi     rgy_u           ; ... first line; up, its first if y is)
+                addb    #AH
+rgy_u:          stab    t2
+                psha
+                ldaa    #171            ; (t2 / 6, times 6: t2 again?)
+                mul
+                lsra
+                lsra
+                ldab    #6
+                mul
+                cmpb    t2
+                pula
+                pulb
+                beq     rg_full
+                clc
+                rts
+
 ; robots_move: each robot its move (a Thug: toward Amos, round walls); any
 ; touching Amos: he's dead
 robots_move:
@@ -2979,7 +3033,7 @@ rm_step:        clr     rblk
                 ldaa    rx
                 adda    rdx
                 ldab    ry
-                jsr     rclear
+                jsr     rgrow_x
                 bcs     rm_xb
                 ldx     rp_
                 ldaa    O_X,x
@@ -3000,7 +3054,7 @@ rm_y:           ldx     rp_             ; down the same
                 ldaa    rx
                 ldab    ry
                 addb    rdy
-                jsr     rclear
+                jsr     rgrow_y
                 bcs     rm_yb
                 ldx     rp_
                 ldaa    O_Y,x
@@ -4935,7 +4989,8 @@ sr_room         rmb     1               ; (spot_roll: the room)
 cur_spot        rmb     1               ; the room's object's box this time ($FF: its own spot)
 rnd_n           rmb     1               ; (rnd: bits to go)
 norobots        rmb     1               ; (the tests: $A5, rooms without robots,
-rfreeze         rmb     1               ; ... robots standing still)
+rfreeze         rmb     1               ; ... robots standing still,
+nodie           rmb     1               ; ... Amos never dying)
 rp_             rmb     2               ; (robots: one,
 rx              rmb     1               ; ... its box's place,
 ry              rmb     1

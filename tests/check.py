@@ -54,6 +54,8 @@ emulator (its tests/headless); make check runs it.
            SE and E): the room after as its model (no stray pixel)
   graze    shots fired past a Thug walking just off their line, by a
            question mark: the room after as its model (no stray pixel)
+  rwalls   robots chasing Amos about four rooms, read every 10 frames:
+           never on a wall
   quick    a room's last Thug shot: Amos quick-steps (faster, quicker
            steps); the next room: his walking pace again
   reroll   room 001 entered again and again: its robots' count and its
@@ -501,6 +503,27 @@ for rx, dy, pat in ((64, -12, [0x18, 0x10]), (64, 12, [0x18, 0x10]), (84, -16, [
             for x in range(max(0, rb[0] - 1) // 4, min(127, rb[0] + 11) // 4 + 1): m[y*32 + x] = s_[y*32 + x] = 0
     if masked(bytes(s_), b'\x00', gt) != masked(bytes(m), b'\x00', gt): bad.append(f'{rx},{dy}: STRAY PIXELS')
 check('graze', not bad, 'shots past a Thug: nothing left behind' if not bad else '; '.join(bad))
+
+# rwalls: robots chasing Amos about four rooms (barriers among them),
+# their places read every 10 frames: never a box (and a pixel round it)
+# on a wall or rock (their moves check only the cells newly taken in)
+import random as _r
+_r.seed(1)
+bad, samples = [], 0
+for room in (49, 64, 22, 97):
+    grid, _ = world.build(W, room)
+    cmds = ['frames:30', f'poke:{at("room")},{room:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:5']
+    for _k in range(30):
+        cmds += [f'mpjoy:0,{_r.choice([0, 1, 2, 4, 8, 5, 10]):02X}', 'frames:10', RB, f'mem:{at("room")},1']
+    o = mems(run(cmds, robots=True))
+    for k in range(0, len(o), 2):
+        if o[k + 1][0] != room: break
+        for x, y, spr in robots_of(o[k]):
+            x, y, samples = x + 1, y + 1, samples + 1
+            if any(not (0 <= c < 32 and 0 <= r < 29) or grid[r][c] not in ' *?'
+                   for r in range((y - 1) // 6, (y + 12) // 6 + 1) for c in range((x - 1) // 4, (x + 8) // 4 + 1)):
+                bad.append(f'{room:03d} ({x},{y})')
+check('rwalls', samples > 100 and not bad, f'{samples} robots read: {"none on a wall" if not bad else "ON A WALL: " + " ".join(bad[:5])}')
 
 # quick: room 001 with one Thug (put east of Amos, in his line), shot:
 # the room cleared, Amos quick-steps (speeds, steps); a room entered: his
