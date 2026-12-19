@@ -23,9 +23,8 @@
                                            its sounds ran slow (SND_CLOCK), its shots started far */
 #endif
 #define UPDATE (60/RATE)                /* (frames a pass: 2 or 1) */
-#if UPDATE > 1
-#define SND_CLOCK UPDATE                /* the sounds stepped by the frame clock */
-#endif
+#define SND_CLOCK 1                     /* the sounds stepped by the frame clock: a
+                                           slow pass (the death's noise) never stretches them */
 #define SND_PW 1                        /* pulse-width tones: plucks (the jingles) */
 #define SND_MIX 1                       /* noise with a tone in it: the death */
 #define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
@@ -137,7 +136,8 @@ J_C2 equ N_C6
 #define ROBOT_SW 240                    /* ... falling (to 156 Hz) */
 #endif
 #ifndef DIE_HALF
-#define DIE_HALF 250                    /* the death's bursts: noise */
+#define DIE_HALF 333                    /* the death's bursts: noise (250 overran the interrupt:
+                                           the frame clock fell behind, the death slowed, distorted) */
 #endif
 #ifndef DIE_N
 #define DIE_N 8                         /* ... how many (6 frames each: 48) */
@@ -146,7 +146,7 @@ J_C2 equ N_C6
 #define DIE_GAP 2                       /* ... the silence after each (frames, sounding one more) */
 #endif
 #ifndef DIE_K
-#define DIE_K 4                         /* ... their tone: 447443 / (HALF * K): 447 Hz */
+#define DIE_K 3                         /* ... their tone: 447443 / (HALF * K): 448 Hz */
 #endif
 #ifndef SPD_NORM
 #define SPD_NORM $70                    /* his speed down: 7/16 of a line a frame (256ths), */
@@ -623,6 +623,7 @@ amos_dies:
                 ldaa    frame           ; (his frame as he died: he flashes)
                 staa    dframe
                 inc     deaths
+                jsr     snd_stop        ; (all else silenced: the death alone)
                 ldx     #fx_die
                 ldaa    #5
                 jsr     snd_play
@@ -646,6 +647,14 @@ try_frame:
                 bcs     +
                 ldaa    nframe
                 staa    frame
++               rts
+
+; sfx: X = an effect, A = its priority: played (snd_play) unless Amos is
+; dead (his death the only sound till he's back)
+sfx:
+                tst     dead
+                bne     +
+                jmp     snd_play
 +               rts
 
 ; click: a footstep: one short pulse of the speaker (a click, not a
@@ -719,6 +728,10 @@ fr_left:        fcb     AF_L0,AF_L1
 ; dying: the moment dead; then wiped (his blank frame, where he died) and
 ; back where he came in
 dying:
+                clr     klatch          ; (the keys pressed while dead: none
+                clr     kheld           ; ... kept for his coming back, nor
+                clr     krel            ; ... a shot gathering)
+                clr     aiming
                 ldaa    frame_count     ; (the frames since he died: the
                 suba    dt0             ; ... flashes, the sound's, by the
                 cmpa    #DEAD_T         ; ... frame clock, any pass rate)
@@ -886,7 +899,7 @@ sh_none:        rts                     ; (all in flight)
                 inc     fired           ; (the tests: shots fired)
                 ldx     #fx_zap
                 ldaa    #2
-                jmp     snd_play
+                jmp     sfx
 
 ; sh_path: a new shot's way out of Amos, stepped from his middle as it
 ; would be in flight (its tip, its whole height): carry set if it meets a
@@ -2207,7 +2220,7 @@ th_pts:         jsr     add_hundreds
                 jsr     st_score
                 ldx     #fx_qmark
 th_sound:       ldaa    #4
-                jsr     snd_play
+                jsr     sfx
                 clc
                 rts
 
@@ -3664,7 +3677,7 @@ rh_in:          stx     rp_             ; hit: the shot's last image XORed off
                 jsr     st_score
                 ldx     #fx_robot
                 ldaa    #3
-                jsr     snd_play
+                jsr     sfx
                 jsr     cleared         ; (the last: Amos quick-steps)
 rh_done:        ldaa    hx
                 ldab    hy
@@ -4215,7 +4228,7 @@ chal_hit:
                 jsr     st_score
                 ldx     #fx_clear
                 ldaa    #4
-                jsr     snd_play
+                jsr     sfx
                 sec
                 rts
 ch_no:          clc
