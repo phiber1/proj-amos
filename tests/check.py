@@ -37,7 +37,7 @@ emulator (its tests/headless); make check runs it.
            (no stray pixel)
   knockback a shot at a challenge's wall: no firing for CW_COOL frames,
            then firing again; at a plain wall: no knock-back
-  robots   room 001 entered: its Thugs placed (1-3, clear of the walls,
+  robots   room 001 entered: its Thugs placed (1-6, clear of the walls,
            48+ from Amos); standing still, they close in; one put east of
            him in his line: shot (gone, 10 points); one put on him: dead
   pathing  room 049 (a barrier from the top wall down to row 19, open only
@@ -375,7 +375,7 @@ o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'p
              robots=True))      # (read as placed: a pass or two after entering the room)
 r0, r1 = robots_of(o[0]), robots_of(o[1])
 dist = lambda r: abs(r[0] + 1 - 60) + abs(r[1] + 1 - 78)
-placed = 1 <= len(r0) <= 3 and all(dist(r) >= 48 for r in r0)
+placed = 1 <= len(r0) <= 6 and all(dist(r) >= 48 for r in r0)
 closer = len(r1) == len(r0) and sum(map(dist, r1)) < sum(map(dist, r0)) or o[2][0] > 0
 a0 = at("robs")
 o = mems(run(GO1 + [f'poke:{a0},5F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12',

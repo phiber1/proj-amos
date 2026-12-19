@@ -191,6 +191,9 @@ KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them
 KEYS_B          equ     10              ; ... their first byte across (pixel 40)
 
 MAXR            equ     8               ; robots in a room at most
+#ifndef RMAX
+#define RMAX 6                          /* a room's robots: 1 to RMAX, each as likely */
+#endif
 R_TYPE          equ     O_USER          ; a robot's own bytes: its type,
 R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
 R_DX            equ     O_USER+2        ; ... that way
@@ -2666,15 +2669,11 @@ rcount:
                 beq     rc_none
                 cmpa    #4
                 beq     rc_none
-                jsr     rnd             ; an open room or a hall alike (Mark:
-                ldab    #3              ; ... no empty corridors): its area's
-                mul                     ; ... few, each count as likely (0-2,
-                inca                    ; ... + 1 + the area: A 1-3 ... D 4-6),
-                adda    area            ; ... afresh each time it's entered and
-                cmpa    #MAXR           ; ... after a death
-                bls     +
-                ldaa    #MAXR
-+               rts
+                jsr     rnd             ; an open room or a hall alike, any
+                ldab    #RMAX           ; ... area (Mark: no empty corridors;
+                mul                     ; ... the same everywhere): 1 to RMAX,
+                inca                    ; ... each as likely, afresh each time
+                rts                     ; ... it's entered and after a death
 rc_none:        clra
                 rts
 
