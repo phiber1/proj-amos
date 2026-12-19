@@ -21,7 +21,8 @@ emulator (its tests/headless); make check runs it.
            gathering time: every one a shot (none lost)
   objects  a new game's objects: one in every open room and challenge, the
            keyholes theirs, 9 keys, 22 potions, 21 question marks (the
-           start's one), an open room's on one of its spots; each drawn
+           start's one), an open room's in one of the 3x3 grid's 9 boxes
+           (the middle); each drawn
            as its picture where it is
   pickup   the start's question mark walked into: 500 points, gone, the
            corner's score 000500
@@ -252,7 +253,7 @@ cnt = lambda v: sum(1 for x in kinds if x == v)
 if sum(1 for x in kinds if 1 <= x <= 9) != 9: errs.append('not 9 keys')
 if cnt(19) != 22 or cnt(20) != 21: errs.append(f'{cnt(19)} potions, {cnt(20)} question marks')
 if kinds[W.find("S")] != 20: errs.append("the start's not a question mark")
-if any((b >> 5) & 3 == 3 for b in o): errs.append('a spot past 2')
+if any(b & 0x60 for b in o): errs.append('a spot in the table (cur_spot holds it)')
 # drawn: each room with one, entered, its picture at its place
 ART_O = [int(v, 16) for v in re.findall(r'\$([0-9A-F]{2})', open(os.path.join(BUILD, 'objects_art.inc')).read().split('obj_art:')[1])]
 cmds = ['frames:60']
@@ -261,8 +262,11 @@ for n in rooms_o:
     cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:50',
              f'until:{at("lp_end")}', OBI, 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2']
 r = mems(run(cmds))
+BOXES = {(c, r) for r in (5, 14, 23) for c in (11, 16, 21)}
 for n, ob, scr, (ax, ay) in zip(rooms_o, r[0::3], r[1::3], r[2::3]):
     if not ob[0]: errs.append(f'{n:03d}: none shown'); continue
+    at_ = (ob[2] + 1, (ob[4] + 3) // 6)
+    if W.kind(n) in "OS" and kinds[n] < 10 and at_ not in BOXES: errs.append(f'{n:03d}: not in a box {at_}')
     a = ob[5]*256 + ob[6] - 0x4000
     pic = ART_O[ob[1]*24:ob[1]*24 + 24]
     amos = lambda x, y: ax // 4 <= (a % 32) + x <= (ax + 7) // 4 and ay <= a // 32 + y < ay + 12   # (under Amos)
@@ -412,27 +416,29 @@ check('kills', not bad, 'shot dead every way, nothing left behind' if not bad el
 cmds = ['frames:30']
 for _ in range(8):
     cmds += [f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3',
-             f'until:{at("lp_end")}', RB, f'mem:{at("objs")},2', f'mem:{at("dead")},1']
+             f'until:{at("lp_end")}', RB, f'mem:{at("cur_spot")},1', f'mem:{at("dead")},1']
 o = mems(run(cmds, robots=True))
 counts = [len(robots_of(o[k])) for k in range(0, len(o), 3)]
-spots = [(o[k][1] >> 5) & 3 for k in range(1, len(o), 3)]
+spots = [o[k][0] for k in range(1, len(o), 3)]
 cmds = ['frames:30']
-for _ in range(6): cmds += ['mpjoy:0,01', 'frames:100', 'mpjoy:0,00', 'frames:20', f'mem:{at("objs")},1']
-s0 = [(m[0] >> 5) & 3 for m in mems(run(cmds))]
-check('reroll', min(counts) >= 1 and len(set(counts)) > 1 and len(set(spots)) > 1 and len(set(s0)) > 1 and max(spots + s0) <= 2,
+for _ in range(8): cmds += ['mpjoy:0,01', 'frames:100', 'mpjoy:0,00', 'frames:20', f'mem:{at("cur_spot")},1']
+s0 = [m[0] for m in mems(run(cmds))]
+check('reroll', min(counts) >= 1 and len(set(counts)) > 1 and len(set(spots)) > 1 and len(set(s0)) > 1 and max(spots + s0) <= 8,
       f"room 001: robots {counts}, its object's spot {spots}; the start's after deaths: {s0}")
 
 # debris: a Thug shot: its box scrambled (orange pixels, no other color)
 # a moment, then floor; the robot no longer a robot (not counted, no harm)
-o = mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+# (room 001 without its object: a box's middle is where it dies)
+GO1X = ['frames:30', f'poke:{SYM["objs"] + 1:04X},00'] + GO1[1:]
+o = mems(run(GO1X + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
                     f'until:{at("lp_end")}', RB, f'mem:{at("rowtab")},2'], robots=True))
 row = o[1][0]*256 + o[1][1]
-box = mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+box = mems(run(GO1X + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
                       f'until:{at("lp_end")}', f'mem:{row + 0x4D*32 + 0x4F//4:04X},3'] +
                [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(1, 14)], robots=True))
 px = [(b >> s_) & 3 for r in box for b in r for s_ in (6, 4, 2, 0)]
 messy = any(px) and all(p in (0, 2) for p in px)
-gone = mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:30',
+gone = mems(run(GO1X + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:30',
                        f'until:{at("lp_end")}', RB] +
                 [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(14)], robots=True))
 dying = [o[0][i*OS + 10] for i in range(8) if o[0][i*OS + 8] or o[0][i*OS + 9]]

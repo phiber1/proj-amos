@@ -154,7 +154,7 @@ LIVES0          equ     4               ; lives at the start (Amos and 3 in rese
 LIVES_MAX       equ     10              ; ... at most (Amos and the 9 the corner shows)
 OVER_T          equ     180             ; GAME OVER: frames shown
 OB_TAKEN        equ     $80             ; (an object's byte: taken; its spot,
-OB_SPOT         equ     $60             ; ... bits 5-6; its kind, bits 0-4)
+OB_SPOT         equ     $60             ; ... bits 5-6 unused (its spot: cur_spot); its kind, bits 0-4)
 OB_KIND         equ     $1F
 OBJ_W           equ     8               ; an object: pixels across (2 bytes),
 OBJ_H           equ     12              ; ... lines
@@ -1572,13 +1572,6 @@ ng_next:        inc     cx
                 ldaa    cx
                 cmpa    #NROOMS
                 bne     ng_room
-                clr     cx              ; the spots: an open room's object at
-ng_spot:        ldab    cx              ; ... one of its three at random
-                jsr     spot_roll
-ng_snext:       inc     cx
-                ldaa    cx
-                cmpa    #NROOMS
-                bne     ng_spot
                 ldaa    #START_ROOM     ; Amos at the start
                 staa    room
                 ldaa    #START_X        ; ... in the west arm, its middle (the
@@ -1635,24 +1628,24 @@ obj_where:
                 ldaa    0,x
                 beq     ow_none
                 bmi     ow_none         ; (taken)
-                tab
-                andb    #OB_KIND
-                stab    ob_kind
-                anda    #OB_SPOT        ; its spot: the cell's column, row
-                lsra
-                lsra
-                lsra
-                lsra
-                tab
-                ldx     rp
+                anda    #OB_KIND
+                staa    ob_kind
+                ldx     rp              ; its spot: the cell's column, row (a
+                ldab    cur_spot        ; ... keyhole's, a challenge's: the
+                bmi     ow_rec          ; ... room's first; else one of the 3x3
+                aslb                    ; ... grid's boxes, drawn on entering)
+                ldx     #box_spots
                 abx
-                ldaa    R_SPOTS,x       ; (column: its bytes from the one left)
+                bra     ow_at
+ow_rec:         ldab    #R_SPOTS
+                abx
+ow_at:          ldaa    0,x             ; (column: its bytes from the one left)
                 deca
                 staa    ob_bx
                 asla
                 asla
                 staa    ob_x
-                ldaa    R_SPOTS+1,x     ; (row: its lines from 3 over its middle)
+                ldaa    1,x             ; (row: its lines from 3 over its middle)
                 ldab    #CY
                 mul
                 subb    #3
@@ -1681,11 +1674,14 @@ obj_show:
                 jmp     pic
 +               rts
 
-; spot_roll: B = a room: its object (an open room's, not a keyhole's) on
-; one of the room's three spots at random; each time it's entered, and
-; after a death (the start's too).  Uses A, B, X.
+; spot_roll: B = the room entered: where its object is this time
+; (cur_spot): an open room's, the start's (not a keyhole), one of the 9
+; boxes of the barriers' 3x3 grid at random (box_spots: their middles);
+; else $FF, the room's own first spot.  On entering, after a death.
 spot_roll:
                 stab    sr_room
+                ldaa    #$FF
+                staa    cur_spot
                 ldx     #objs
                 abx
                 ldaa    0,x
@@ -1695,29 +1691,23 @@ spot_roll:
                 cmpa    #OB_HOLE
                 bcs     +
                 cmpa    #OB_HOLE+9
-                bcs     sr_r            ; ... a keyhole: stays)
+                bcs     sr_r            ; ... a keyhole: its own)
 +               ldab    sr_room
                 jsr     kind_of
                 cmpa    #1              ; (open, or the start: 0, 1; a
-                bhi     sr_r            ; ... challenge, a hall: it stays)
--               jsr     rnd             ; (0-2)
-                anda    #3
-                cmpa    #3
-                beq     -
-                asla
-                asla
-                asla
-                asla
-                asla
-                staa    tmp
-                ldx     #objs
-                ldab    sr_room
-                abx
-                ldaa    0,x
-                anda    #~OB_SPOT&$FF
-                oraa    tmp
-                staa    0,x
+                bhi     sr_r            ; ... challenge: its own)
+                jsr     rnd             ; (0-8)
+                ldab    #9
+                mul
+                staa    cur_spot
 sr_r:           rts
+
+; box_spots: the 3x3 grid's boxes' middles (cell column, row: an object's
+; picture the cell and the one left, 12 lines from 3 above the row): all
+; floor in every open room (barriers lie only on the grid's lines)
+box_spots:      fcb     11,5, 16,5, 21,5
+                fcb     11,14, 16,14, 21,14
+                fcb     11,23, 16,23, 21,23
 
 ; obj_erase_cur: the object shown, gone from the screen
 obj_erase_cur:
@@ -4416,6 +4406,7 @@ ishift          rmb     1               ; (a corner's icon: its shift)
 robs            rmb     MAXR*OBJ_SIZE   ; the robots (the sprite manager's table)
 robs_end:
 sr_room         rmb     1               ; (spot_roll: the room)
+cur_spot        rmb     1               ; the room's object's box this time ($FF: its own spot)
 rnd_n           rmb     1               ; (rnd: bits to go)
 norobots        rmb     1               ; (the tests: $A5, rooms without robots,
 rfreeze         rmb     1               ; ... robots standing still)
