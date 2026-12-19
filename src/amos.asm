@@ -23,6 +23,20 @@
 #define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
 #include "layout.inc"
 
+; (the tests' profile: each stage of a pass timed, the longest pass's
+; kept; a pass that enters a room, respawns or dies not counted)
+PROF            macro   N
+                if      DEBUG
+                ldd     FRC
+                std     prof+N
+                endif
+                endm
+PSKIP           macro
+                if      DEBUG
+                inc     pskip
+                endif
+                endm
+
 COLS            equ     32              ; a room: cells across,
 ROWS            equ     29              ; ... down,
 CY              equ     6               ; ... a cell's lines
@@ -300,18 +314,23 @@ loop:           jsr     frame_wait
                 if      DEBUG
                 ldd     FRC             ; (the tests: the pass's cycles)
                 std     cyc0
+                clr     pskip
+                PROF    0
                 endif
                 if      DEBUG
                 tst     goto            ; (the tests: to a room)
                 beq     +
                 clr     goto
+                PSKIP
                 clr     dead
                 clr     respawn
                 jsr     enter
 +
                 endif
                 jsr     snd_frame
+                PROF    2
                 jsr     kbd_read
+                PROF    4
                 if      DEBUG
                 ldx     sndtest         ; (the tests: a sound played, for WAVs)
                 beq     +
@@ -323,6 +342,7 @@ loop:           jsr     frame_wait
                 endif
                 tst     respawn         ; back after a death
                 beq     +
+                PSKIP
                 clr     respawn
                 ldaa    ex
                 staa    ax
@@ -342,19 +362,27 @@ loop:           jsr     frame_wait
 +               tst     over            ; GAME OVER showing: then a new game
                 beq     +
                 dec     over
-                bne     lp_end
-                jsr     new_game
-                bra     lp_end
+                beq     lp_newg
+                jmp     lp_end
+lp_newg:        jsr     new_game
+                jmp     lp_end
 +               ldaa    dead
                 beq     +
+                PSKIP
                 jsr     dying
                 bra     lp_draw
 +               jsr     control
+                PROF    6
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
+                PROF    8
 lp_draw:        jsr     chal_step       ; (the slits down a line)
+                PROF    10
                 jsr     shots_hide      ; (shots by a robot off a moment: its
-                jsr     spr_update_all  ; ... halo would clear their pixels:
+                PROF    12
+                jsr     robots_draw     ; ... halo would clear their pixels:
+                PROF    14
                 jsr     shots_show      ; ... see shots_hide) (the robots drawn)
+                PROF    16
                 tst     ob_redraw       ; (a robot on the object: it again,
                 beq     +               ; ... the shots off it a moment: see
                 tst     ob_on           ; ... shots_flip)
@@ -366,15 +394,50 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 jsr     shots_flip
 +
                 jsr     shots_move
+                PROF    18
                 jsr     chal_after      ; (a challenge cleared: its walls gone)
+                PROF    20
                 jsr     amos_draw
+                PROF    22
                 if      DEBUG
                 inc     loops           ; (the tests: passes made, the
                 ldd     FRC             ; ... longest's cycles)
                 subd    cyc0
+                tst     pskip
+                bne     +
                 cmpa    cycmax
                 bcs     +
                 std     cycmax
+                ldd     prof+0
+                std     profmax+0
+                ldd     prof+2
+                std     profmax+2
+                ldd     prof+4
+                std     profmax+4
+                ldd     prof+6
+                std     profmax+6
+                ldd     prof+8
+                std     profmax+8
+                ldd     prof+10
+                std     profmax+10
+                ldd     prof+12
+                std     profmax+12
+                ldd     prof+14
+                std     profmax+14
+                ldd     prof+16
+                std     profmax+16
+                ldd     prof+18
+                std     profmax+18
+                ldd     prof+20
+                std     profmax+20
+                ldd     prof+22
+                std     profmax+22
+                ldaa    frame_count
+                staa    profmax+24
+                ldaa    snd_pri
+                staa    profmax+25
+                ldaa    dead
+                staa    profmax+26
 +
                 endif
 lp_end:         jmp     loop
@@ -1583,6 +1646,7 @@ lv_go:          jmp     enter
 
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
+                PSKIP
                 clr     fire_cool
                 jsr     pace_norm       ; (quick-step: in the room cleared only)
                 jsr     robots_off      ; (the last room's robots gone)
@@ -2568,6 +2632,7 @@ tc_solid:
 
 ; robots_off: every robot erased and gone
 robots_off:
+                jsr     rd_dirty
                 ldx     #robs
 ro_next:        stx     rp_
                 ldd     O_SPR,x
@@ -2585,6 +2650,7 @@ ro_skip:        ldx     rp_
 
 ; robots_on: the room's robots, placed
 robots_on:
+                jsr     rd_dirty        ; (all drawn afresh)
                 jsr     rcount
                 staa    tmp2
                 bne     rn_some
@@ -3235,13 +3301,14 @@ rh_next:        ldd     O_SPR,x
                 suba    O_X,x
                 suba    #thug0_PADX
                 cmpa    #AW
-                bcc     rh_skip
+                bcc     rh_skip2
                 ldaa    hy
                 suba    O_Y,x
                 suba    #thug0_PADY
                 cmpa    #AH
-                bcc     rh_skip
-                stx     rp_             ; hit: the shot's last image XORed off
+                bcs     rh_in
+rh_skip2:       jmp     rh_skip
+rh_in:          stx     rp_             ; hit: the shot's last image XORed off
                 ldaa    sv_new          ; ... first (as the screen still is), not
                 cmpa    #SH_NEW         ; ... to be erased again; then the
                 beq     +               ; ... robot's whole box (its halo too:
@@ -3290,6 +3357,79 @@ rh_skip:        ldab    #OBJ_SIZE
 rh_none:        ldaa    hx
                 ldab    hy
                 clc
+                rts
+
+; robots_draw: each live robot drawn (its sprite: art and halo) only
+; when it's changed since it was last: moved, or its frame (rd_tab: its
+; last place and frame); a robot moves a pixel at most between drawings,
+; so its halo still clears what it leaves.  (The sprite manager's
+; spr_update_all drew every one every frame: a Thug moves a pixel every
+; third frame or so.)  rd_dirty: all drawn afresh (placed, or a box
+; cleared or scrambled by them).
+robots_draw:
+                ldx     #robs
+                stx     rp_
+                ldx     #rd_tab
+                stx     rdp
+rd_loop:        ldx     rp_
+                ldd     O_SPR,x
+                beq     rd_skip
+                subd    #rnone_dsc      ; (one shot: no picture)
+                beq     rd_skip
+                ldaa    O_X,x
+                ldab    O_Y,x
+                ldx     rdp
+                cmpa    0,x
+                bne     rd_draw
+                cmpb    1,x
+                bne     rd_draw
+                ldx     rp_
+                ldaa    O_SPR+1,x
+                ldx     rdp
+                cmpa    2,x
+                beq     rd_skip
+rd_draw:        ldx     rp_
+                ldaa    O_SPR+1,x
+                ldx     rdp
+                staa    2,x
+                ldx     rp_
+                ldaa    O_X,x
+                ldab    O_Y,x
+                ldx     rdp
+                staa    0,x
+                stab    1,x
+                ldx     rp_
+                ldx     O_SPR,x         ; (its descriptor: its routine, table)
+                ldd     D_CALL,x
+                std     rd_call+1
+                ldd     D_DRAW,x
+                std     rd_tbl
+                ldx     rp_
+                ldaa    O_X,x
+                ldab    O_Y,x
+                ldx     rd_tbl
+rd_call:        jsr     rd_call         ; (patched: its routine)
+rd_skip:        ldx     rp_
+                ldab    #OBJ_SIZE
+                abx
+                stx     rp_
+                ldx     rdp
+                inx
+                inx
+                inx
+                stx     rdp
+                cpx     #rd_tab+3*MAXR
+                bne     rd_loop
+                rts
+rd_dirty:
+                ldx     #rd_tab
+rdd_loop:       ldaa    #$FF
+                staa    0,x
+                inx
+                inx
+                inx
+                cpx     #rd_tab+3*MAXR
+                bne     rdd_loop
                 rts
 
 ; cleared: no live robot left in the room (all shot): Amos quick-steps
@@ -3459,6 +3599,9 @@ mess_mask:
 ; rbox_clear: X = a robot: its padded box (its art and halo, 10 x 14)
 ; black, whole bytes (all floor: robots stand clear of walls)
 rbox_clear:
+                pshx                    ; (a neighbour's picture may be in the
+                jsr     rd_dirty        ; ... box: all drawn afresh)
+                pulx
                 ldaa    O_X,x
                 ldab    O_Y,x
                 psha
@@ -4727,6 +4870,9 @@ nav_t0          rmb     2               ; (the tests: the search's start,
 nav_cyc         rmb     2               ; ... its cycles)
 cyc0            rmb     2               ; (the tests: a pass's start,
 cycmax          rmb     2               ; ... the longest pass's cycles)
+prof            rmb     24
+pskip           rmb     1
+profmax         rmb     28
 sndtest         rmb     2               ; (the tests: a sound to play)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
 tc_m1           rmb     1               ; ... the last's, the bytes after
@@ -4774,6 +4920,9 @@ aimdir          rmb     1               ; a gathering shot's way (direction bits
 aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
+rd_tab          rmb     3*MAXR          ; (robots_draw: each robot's last place, frame,
+rdp             rmb     2               ; ... its entry,
+rd_tbl          rmb     2               ; ... its draw table)
 sh_near         rmb     NSHOT           ; (shots_hide: each shot off by a robot,
 snp             rmb     2               ; ... its mark,
 sn_x            rmb     1               ; ... its point)
