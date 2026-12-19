@@ -3132,6 +3132,30 @@ ni_anext:       inc     tmp
                 ldaa    tmp
                 cmpa    #NEDGES
                 bne     ni_adj
+                clr     nb_p            ; (the way to each place from each:
+ni_all:         ldaa    nb_p            ; ... nav_all, a row a place, so
+                jsr     nav_bfs         ; ... Amos changing place costs a
+                ldaa    nb_p            ; ... row's copy, not a search)
+                ldab    #NPLACES
+                mul
+                addd    #nav_all
+                std     tmpx
+                ldx     #nav_next
+                ldab    #NPLACES
+ni_cp:          ldaa    0,x
+                pshx
+                ldx     tmpx
+                staa    0,x
+                inx
+                stx     tmpx
+                pulx
+                inx
+                decb
+                bne     ni_cp
+                inc     nb_p
+                ldaa    nb_p
+                cmpa    #NPLACES
+                bne     ni_all
 ni_done:        rts
 ; ni_add: A = a place, B = a neighbour (by edge tmp): in A's list (its
 ; first free slot: 4 of them, each the neighbour and the edge)
@@ -3188,8 +3212,7 @@ no_e:           ldaa    #10
                 rts
 
 ; nav_plan: Amos's place; when it's changed, every place's next edge on
-; the way to him (a breadth-first search from his place over the open
-; edges: each place once)
+; the way to him (nav_next: his place's row of nav_all, made on entering)
 nav_plan:
                 tst     nav_on
                 bne     +
@@ -3204,9 +3227,39 @@ nav_plan:
                 rts
 +               staa    amos_node
                 if      DEBUG
-                ldd     FRC             ; (the tests: the search's cycles)
+                ldd     FRC             ; (the tests: the lookup's cycles)
                 std     nav_t0
                 endif
+                ldaa    amos_node
+                ldab    #NPLACES        ; (his place's row of nav_all: each
+                mul                     ; ... place's next edge to him)
+                addd    #nav_all
+                std     tmpx
+                ldx     tmpx
+                ldd     0,x
+                std     nav_next
+                ldd     2,x
+                std     nav_next+2
+                ldd     4,x
+                std     nav_next+4
+                ldd     6,x
+                std     nav_next+6
+                ldd     8,x
+                std     nav_next+8
+                ldaa    10,x
+                staa    nav_next+10
+                if      DEBUG
+                ldd     FRC
+                subd    nav_t0
+                std     nav_cyc
+                endif
+                rts
+
+; nav_bfs: A = a place: every place's next edge on the way to it
+; (nav_next: a breadth-first search over the open edges, each place
+; once; about 3,200 cycles: done for each place on entering the room)
+nav_bfs:
+                staa    nb_src
                 ldx     #nav_dist       ; (none reached; his 0)
                 ldab    #NPLACES
 np_clr:         ldaa    #$7F
@@ -3217,10 +3270,10 @@ np_clr:         ldaa    #$7F
                 decb
                 bne     np_clr
                 ldx     #nav_dist
-                ldab    amos_node
+                ldab    nb_src
                 abx
                 clr     0,x
-                ldaa    amos_node       ; (the queue: his place)
+                ldaa    nb_src          ; (the queue: its place)
                 staa    nav_q
                 clr     nq_head
                 ldaa    #1
@@ -3228,11 +3281,6 @@ np_clr:         ldaa    #$7F
 np_take:        ldab    nq_head         ; a place from the queue
                 cmpb    nq_tail
                 bne     np_have
-                if      DEBUG
-                ldd     FRC
-                subd    nav_t0
-                std     nav_cyc
-                endif
                 rts
 np_have:        ldx     #nav_q
                 abx
@@ -4832,6 +4880,8 @@ die_flash:      fcb     %11110001,%11000111,%00011100,%01110001,%11000111,%00011
                 if      MAX_WALLS > NWALLS
                 error   "a room lists more walls than NWALLS"
                 endif
+nav_all         rmb     NPLACES*NPLACES ; (the way: each place's next edge to
+                                        ; ... each, a row a place: nav_init)
                 CODE_CHECK
 
                 org     BSS             ; (here: OBJ_SIZE known by now)
@@ -4913,6 +4963,8 @@ amos_node       rmb     1               ; ... Amos's place,
 nav_open        rmb     NEDGES          ; ... each edge open,
 nav_dist        rmb     NPLACES         ; ... each place's steps to him,
 nav_next        rmb     NPLACES         ; ... its edge on the way ($FF: none)
+nb_src          rmb     1               ; ... (nav_bfs: its place,
+nb_p            rmb     1               ; ... nav_init: each),
 nav_adj         rmb     NPLACES*8       ; ... each place's neighbours (4: place, edge),
 nav_q           rmb     NPLACES         ; ... (the search's queue,
 nq_head         rmb     1               ; ... its head, tail,
