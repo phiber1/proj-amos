@@ -117,14 +117,8 @@ J_C2 equ N_C6
 #ifndef DIE_HALF
 #define DIE_HALF 250                    /* the death's bursts: noise */
 #endif
-#ifndef DIE_HALF2
-#define DIE_HALF2 400
-#endif
 #ifndef DIE_K
-#define DIE_K 4                         /* ... their tones: 447443 / (HALF * K): 447 Hz, */
-#endif
-#ifndef DIE_K2
-#define DIE_K2 3                        /* ... 373 Hz */
+#define DIE_K 4                         /* ... their tone: 447443 / (HALF * K): 447 Hz */
 #endif
 #ifndef SPD_NORM
 #define SPD_NORM $70                    /* his speed down: 7/16 of a line a frame (256ths), */
@@ -133,13 +127,13 @@ J_C2 equ N_C6
 #define SPD_NORMX $60                   /* ... across: 3/8 (a pixel's wider than a line) */
 #endif
 #ifndef SPD_FAST
-#define SPD_FAST 168                    /* ... quick-step (a room cleared): down, 1.5 times, */
+#define SPD_FAST 224                    /* ... quick-step (a room cleared): down, twice as fast, */
 #endif
 #ifndef SPD_FASTX
-#define SPD_FASTX 144                   /* ... across */
+#define SPD_FASTX 192                   /* ... across */
 #endif
 #ifndef STEP_TQ
-#define STEP_TQ 9                       /* ... his steps' frames quick-stepping */
+#define STEP_TQ 7                       /* ... his steps' frames quick-stepping */
 #endif
 #ifndef STEP_T
 #define STEP_T 15                       /* his legs change every STEP_T frames walking, a click each */
@@ -4585,13 +4579,8 @@ fx_die:         ; Amos's death: electrocuted, "takka-takka-takka-takka!"
                 fcb     2,SND_NOISE|SND_MIXT    ; ... die_flash; a tone in the
                 fdb     DIE_HALF,0              ; ... noise: an electric hum)
                 fcb     DIE_K,0
-                fcb     1,SND_REST
-                fdb     0,0
-                fcb     2,SND_NOISE|SND_MIXT
-                fdb     DIE_HALF2,0
-                fcb     DIE_K2,0
-                fcb     3,SND_REST
-                fdb     0,0
+                fcb     8,SND_REST      ; (then silent where the "ka" was:
+                fdb     0,0             ; ... 12 frames each, as before)
                 endm
                 fcb     0
 ; his flashes, dead: a bit a frame (1: seen), the first 49 frames (the
