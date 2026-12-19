@@ -50,6 +50,8 @@ emulator (its tests/headless); make check runs it.
            SE and E): the room after as its model (no stray pixel)
   graze    shots fired past a Thug walking just off their line, by a
            question mark: the room after as its model (no stray pixel)
+  quick    a room's last Thug shot: Amos quick-steps (faster, quicker
+           steps); the next room: his walking pace again
   reroll   room 001 entered again and again: its robots' count and its
            object's spot drawn afresh; the start's object's spot after
            each death too
@@ -458,6 +460,19 @@ for rx, dy, pat in ((64, -12, [0x18, 0x10]), (64, 12, [0x18, 0x10]), (84, -16, [
             for x in range(max(0, rb[0] - 1) // 4, min(127, rb[0] + 11) // 4 + 1): m[y*32 + x] = s_[y*32 + x] = 0
     if masked(bytes(s_), b'\x00', gt) != masked(bytes(m), b'\x00', gt): bad.append(f'{rx},{dy}: STRAY PIXELS')
 check('graze', not bad, 'shots past a Thug: nothing left behind' if not bad else '; '.join(bad))
+
+# quick: room 001 with one Thug (put east of Amos, in his line), shot:
+# the room cleared, Amos quick-steps (speeds, steps); a room entered: his
+# walking pace again
+o = mems(run(GO1 + [f'poke:{at("robs")},4F004D0000000000{thug:04X}0100', f'mem:{at("speed")},4', f'mem:{at("step_len")},1',
+                    'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12', 'mpjoy:0,00', 'frames:4', f'until:{at("lp_end")}',
+                    f'mem:{at("speed")},4', f'mem:{at("step_len")},1',
+                    f'poke:{at("room")},04', f'poke:{at("ex")},1C4E', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}',
+                    f'mem:{at("speed")},4', f'mem:{at("step_len")},1']))
+quick = o[2][0] > o[0][0] and o[2][1] > o[0][1] and o[3][0] < o[1][0]
+back = o[4] == o[0] and o[5] == o[1]
+check('quick', quick and back, f'walking {o[0].hex()} every {o[1][0]}; the room cleared: {o[2].hex()} every {o[3][0]}'
+      f'{"" if quick else " (NOT QUICK)"}; the next room: {o[4].hex()} every {o[5][0]}{"" if back else " (NOT BACK)"}')
 
 # reroll: room 001 entered 8 times (and the start's object after deaths):
 # its robots' count and its object's spot drawn afresh each time

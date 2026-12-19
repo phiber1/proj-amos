@@ -19,6 +19,7 @@
 
 #define GFX_MODE GFX_ARTIFACT
 #define SND_PW 1                        /* pulse-width tones: plucks (the jingles) */
+#define SND_MIX 1                       /* noise with a tone in it: the death */
 #define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
 #include "layout.inc"
 
@@ -119,6 +120,12 @@ J_C2 equ N_C6
 #ifndef DIE_HALF2
 #define DIE_HALF2 400
 #endif
+#ifndef DIE_K
+#define DIE_K 4                         /* ... their tones: 447443 / (HALF * K): 447 Hz, */
+#endif
+#ifndef DIE_K2
+#define DIE_K2 3                        /* ... 373 Hz */
+#endif
 #ifndef SPD_NORM
 #define SPD_NORM $70                    /* his speed down: 7/16 of a line a frame (256ths), */
 #endif
@@ -126,7 +133,13 @@ J_C2 equ N_C6
 #define SPD_NORMX $60                   /* ... across: 3/8 (a pixel's wider than a line) */
 #endif
 #ifndef SPD_FAST
-#define SPD_FAST $FF                    /* ... fast step: a pixel (all but) */
+#define SPD_FAST 168                    /* ... quick-step (a room cleared): down, 1.5 times, */
+#endif
+#ifndef SPD_FASTX
+#define SPD_FASTX 144                   /* ... across */
+#endif
+#ifndef STEP_TQ
+#define STEP_TQ 9                       /* ... his steps' frames quick-stepping */
 #endif
 #ifndef STEP_T
 #define STEP_T 15                       /* his legs change every STEP_T frames walking, a click each */
@@ -256,14 +269,7 @@ start:          sei
                 bne     -
                 clr     axf
                 clr     ayf
-                ldaa    #SPD_NORM
-                staa    speed
-                ldaa    #SPD_NORMX
-                staa    speedx
-                ldaa    #SPD_NORM*181/256       ; (a diagonal: each way 1/sqrt 2
-                staa    speedd                  ; ... of its own: as fast as a
-                ldaa    #SPD_NORMX*181/256      ; ... straight line, no faster)
-                staa    speedxd
+                jsr     pace_norm
                 ldaa    #$FF            ; (nothing drawn yet: all of the first room)
                 staa    drawn_area
                 ldaa    #AF_X           ; (nothing of him drawn yet)
@@ -320,6 +326,7 @@ loop:           jsr     frame_wait
                 staa    ay
                 ldaa    #AF_S
                 staa    frame
+                jsr     pace_norm       ; (quick-step gone with him)
                 jsr     shots_clear     ; (the room afresh: its robots placed
                 jsr     robots_off      ; ... again, away from him, as many
                 jsr     obj_erase_cur   ; ... as chance has it; its object
@@ -422,7 +429,7 @@ wk_move:        ldaa    dx_             ; his feet: walking, a step every
                 bra     wk_pos
 wk_feet:        dec     step_t
                 bne     wk_pos
-                ldaa    #STEP_T
+                ldaa    step_len
                 staa    step_t
                 inc     steps
                 jsr     click
@@ -528,6 +535,27 @@ ck_wait:        decb
                 staa    vdg_shadow
                 staa    VDG
 ck_r:           rts
+
+; pace_norm: Amos's walking pace; pace_quick: his quick-step (a room's
+; robots all shot: till he leaves it or dies).  Each: his speeds down,
+; across, and on a diagonal (each way 1/sqrt 2 of its own: as fast as a
+; straight line, no faster), his steps' frames.  Uses A, B.
+pace_norm:
+                ldd     #SPD_NORM*256+SPD_NORMX
+                std     speed
+                ldd     #(SPD_NORM*181/256)*256+SPD_NORMX*181/256
+                std     speedd
+                ldaa    #STEP_T
+                staa    step_len
+                rts
+pace_quick:
+                ldd     #SPD_FAST*256+SPD_FASTX
+                std     speed
+                ldd     #(SPD_FAST*181/256)*256+SPD_FASTX*181/256
+                std     speedd
+                ldaa    #STEP_TQ
+                staa    step_len
+                rts
 
 ; face: his frame: standing (facing us) still; walking, each way's two
 ; frames, changing each step (STEP_T frames)
@@ -1552,6 +1580,7 @@ lv_go:          jmp     enter
 ; enter: the room `room`, Amos at (ex, ey)
 enter:
                 clr     fire_cool
+                jsr     pace_norm       ; (quick-step: in the room cleared only)
                 jsr     robots_off      ; (the last room's robots gone)
                 jsr     shots_clear
                 jsr     obj_erase_cur   ; (the room's object and gate off: they're
@@ -3208,8 +3237,9 @@ robot_hit:
                 stab    hy
                 ldx     #robs
 rh_next:        ldd     O_SPR,x
-                beq     rh_skip
-                ldaa    hx
+                bne     +
+                jmp     rh_skip
++               ldaa    hx
                 suba    O_X,x
                 suba    #thug0_PADX
                 cmpa    #AW
@@ -3255,6 +3285,7 @@ rh_next:        ldd     O_SPR,x
                 ldx     #fx_robot
                 ldaa    #3
                 jsr     snd_play
+                jsr     cleared         ; (the last: Amos quick-steps)
 rh_done:        ldaa    hx
                 ldab    hy
                 sec
@@ -3268,6 +3299,21 @@ rh_none:        ldaa    hx
                 ldab    hy
                 clc
                 rts
+
+; cleared: no live robot left in the room (all shot): Amos quick-steps
+cleared:
+                ldx     #robs
+cl_next:        ldd     O_SPR,x
+                beq     cl_skip
+                ldaa    R_TYPE,x
+                cmpa    #RT_DIE
+                bne     cl_r            ; (one left)
+cl_skip:        ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     cl_next
+                jmp     pace_quick
+cl_r:           rts
 
 ; rdying: X = a robot shot: its moment scrambled (its frames changed on
 ; a cleared box), then its box cleared and it gone (the object drawn
@@ -4536,12 +4582,14 @@ fx_key:         JINGLE  J_E,J_G,J_B
 fx_open:        JINGLE  J_F,J_GS,J_C2
 fx_die:         ; Amos's death: electrocuted, "takka-takka-takka-takka!"
                 rept    4               ; (its bursts as his flashes: see
-                fcb     2,SND_NOISE     ; ... die_flash)
-                fdb     DIE_HALF,0
+                fcb     2,SND_NOISE|SND_MIXT    ; ... die_flash; a tone in the
+                fdb     DIE_HALF,0              ; ... noise: an electric hum)
+                fcb     DIE_K,0
                 fcb     1,SND_REST
                 fdb     0,0
-                fcb     2,SND_NOISE
+                fcb     2,SND_NOISE|SND_MIXT
                 fdb     DIE_HALF2,0
+                fcb     DIE_K2,0
                 fcb     3,SND_REST
                 fdb     0,0
                 endm
@@ -4664,6 +4712,7 @@ py_             rmb     1               ; (point: its line)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... his steps (his feet),
 step_t          rmb     1               ; ... frames till the next,
+step_len        rmb     1               ; ... his steps' frames (STEP_T, STEP_TQ),
 dead            rmb     1               ; ... frames till he's back (0: alive),
 respawn         rmb     1               ; ... (back next frame)
 deaths          rmb     1               ; (deaths: for the tests)
