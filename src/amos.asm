@@ -108,10 +108,10 @@ J_C2 equ N_C6
 #define ZAP_SW 75                       /* ... falling (to 397 Hz) */
 #endif
 #ifndef ROBOT_HALF
-#define ROBOT_HALF 900                  /* "ew": from 497 Hz, */
+#define ROBOT_HALF 1800                 /* "ew": from 249 Hz (an octave under the shot), */
 #endif
 #ifndef ROBOT_SW
-#define ROBOT_SW 120                    /* ... falling (to 312 Hz) */
+#define ROBOT_SW 240                    /* ... falling (to 156 Hz) */
 #endif
 #ifndef DIE_HALF
 #define DIE_HALF 250                    /* the death's bursts: noise */
@@ -321,7 +321,11 @@ loop:           jsr     frame_wait
                 ldaa    #AF_S
                 staa    frame
                 jsr     shots_clear     ; (the room afresh: its robots placed
-                jsr     robots_off      ; ... again, away from him)
+                jsr     robots_off      ; ... again, away from him, as many
+                jsr     obj_erase_cur   ; ... as chance has it; its object
+                ldab    room            ; ... on a spot afresh)
+                jsr     spot_roll
+                jsr     obj_show
                 jsr     robots_on
                 jmp     lp_draw
 +               tst     over            ; GAME OVER showing: then a new game
@@ -1448,6 +1452,8 @@ enter:
                 jsr     build
                 jsr     draw
                 jsr     bar
+                ldab    room            ; (its object: a spot afresh)
+                jsr     spot_roll
                 jsr     obj_show        ; its object, its gate, the corners
                 jsr     gate_show
                 jsr     chal_show       ; (a challenge: its walls)
@@ -1480,8 +1486,6 @@ new_game:
                 clr     held
                 clr     held+1
                 clr     hcount
-                jsr     rnd             ; (the game's own number)
-                staa    gseed
                 clr     opened
                 clr     opened+1
                 clr     over
@@ -1569,35 +1573,8 @@ ng_next:        inc     cx
                 cmpa    #NROOMS
                 bne     ng_room
                 clr     cx              ; the spots: an open room's object at
-ng_spot:        ldab    cx              ; ... one of its three at random (but a
-                ldx     #objs           ; ... keyhole's, and the start's: 0)
-                abx
-                ldaa    0,x
-                beq     ng_snext
-                anda    #OB_KIND
-                cmpa    #OB_HOLE
-                bcs     +
-                cmpa    #OB_HOLE+9
-                bcs     ng_snext
-+               ldab    cx
-                beq     ng_snext
-                jsr     kind_of
-                tsta
-                bne     ng_snext
--               jsr     rnd             ; (0-2)
-                anda    #3
-                cmpa    #3
-                beq     -
-                asla
-                asla
-                asla
-                asla
-                asla
-                ldx     #objs
-                ldab    cx
-                abx
-                oraa    0,x
-                staa    0,x
+ng_spot:        ldab    cx              ; ... one of its three at random
+                jsr     spot_roll
 ng_snext:       inc     cx
                 ldaa    cx
                 cmpa    #NROOMS
@@ -1633,13 +1610,19 @@ kind_of:
                 anda    #7
                 rts
 
-; rnd: A = a random byte (a 16-bit Galois shift register)
+; rnd: A = a random byte (a 16-bit Galois shift register, stepped 8
+; times: a bit a call made each call's byte nearly the last one's, shifted
+; (robots placed along a line, too few)).  Uses A, B.
 rnd:
-                ldd     seed
+                ldaa    #8
+                staa    rnd_n
+rnd_bit:        ldd     seed
                 lsrd
                 bcc     +
                 eora    #$B4
 +               std     seed
+                dec     rnd_n
+                bne     rnd_bit
                 rts
 
 ; obj_where: the room's object -> its kind (ob_kind), its screen byte
@@ -1697,6 +1680,44 @@ obj_show:
                 ldx     ob_scr
                 jmp     pic
 +               rts
+
+; spot_roll: B = a room: its object (an open room's, not a keyhole's) on
+; one of the room's three spots at random; each time it's entered, and
+; after a death (the start's too).  Uses A, B, X.
+spot_roll:
+                stab    sr_room
+                ldx     #objs
+                abx
+                ldaa    0,x
+                beq     sr_r            ; (none,
+                bmi     sr_r            ; ... taken,
+                anda    #OB_KIND
+                cmpa    #OB_HOLE
+                bcs     +
+                cmpa    #OB_HOLE+9
+                bcs     sr_r            ; ... a keyhole: stays)
++               ldab    sr_room
+                jsr     kind_of
+                cmpa    #1              ; (open, or the start: 0, 1; a
+                bhi     sr_r            ; ... challenge, a hall: it stays)
+-               jsr     rnd             ; (0-2)
+                anda    #3
+                cmpa    #3
+                beq     -
+                asla
+                asla
+                asla
+                asla
+                asla
+                staa    tmp
+                ldx     #objs
+                ldab    sr_room
+                abx
+                ldaa    0,x
+                anda    #~OB_SPOT&$FF
+                oraa    tmp
+                staa    0,x
+sr_r:           rts
 
 ; obj_erase_cur: the object shown, gone from the screen
 obj_erase_cur:
@@ -2393,20 +2414,17 @@ robots_on:
                 rts
 rn_some:        ldx     #robs
                 stx     rp_
-rn_one:         ldaa    #20             ; (tries for a clear place)
+rn_one:         ldaa    #40             ; (tries for a clear place)
                 staa    rtry
-rn_try:         jsr     rnd             ; a place: x 8-119, y 8-157
-                anda    #$7F
-                cmpa    #8
-                bcs     rn_bad
-                cmpa    #128-AW-1
-                bcc     rn_bad
+rn_try:         jsr     rnd             ; a place: x 8 .. 128-AW-2, y 8 ..
+                ldab    #128-AW-9       ; ... PLAY-AH-9 (scaled: every try
+                mul                     ; ... in the room)
+                adda    #8
                 staa    rx
                 jsr     rnd
-                cmpa    #8
-                bcs     rn_bad
-                cmpa    #PLAY-AH-8
-                bcc     rn_bad
+                ldab    #PLAY-AH-16
+                mul
+                adda    #8
                 staa    ry
                 ldaa    rx              ; (away from Amos: 48 pixels, lines)
                 suba    ax
@@ -2455,8 +2473,8 @@ rn_bad:         dec     rtry
                 beq     rn_done         ; (no place found: fewer robots)
                 jmp     rn_try
 
-; rcount: A = the room's robots (fixed for the game: from the room's
-; number and the game's own number); none in the start, challenges (till
+; rcount: A = the room's robots (drawn afresh each time it's entered,
+; and after a death); none in the start, challenges (till
 ; cleared: their guards to come), the lair
 rcount:
                 if      DEBUG
@@ -2476,17 +2494,8 @@ rcount:
                 cmpa    #4
                 beq     rc_none
                 staa    tmp             ; (5: a hall)
-                ldab    room            ; (a hash: the room, the game)
-                ldaa    #37
-                mul
-                addb    gseed
-                ldaa    #13
-                mul
-                tba
-                lsra
-                lsra
-                lsra
-                staa    tmp2
+                jsr     rnd             ; (afresh each time: a new count on
+                staa    tmp2            ; ... coming in, after a death)
                 ldaa    tmp
                 cmpa    #5
                 bne     rc_open
@@ -4406,7 +4415,8 @@ abuf            rmb     4*AW_LINES      ; ... 4 bytes each)
 ishift          rmb     1               ; (a corner's icon: its shift)
 robs            rmb     MAXR*OBJ_SIZE   ; the robots (the sprite manager's table)
 robs_end:
-gseed           rmb     1               ; the game's own number (its robots' counts)
+sr_room         rmb     1               ; (spot_roll: the room)
+rnd_n           rmb     1               ; (rnd: bits to go)
 norobots        rmb     1               ; (the tests: $A5, rooms without robots,
 rfreeze         rmb     1               ; ... robots standing still)
 rp_             rmb     2               ; (robots: one,

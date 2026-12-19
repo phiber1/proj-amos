@@ -45,6 +45,9 @@ emulator (its tests/headless); make check runs it.
   kills    a Thug put each of 8 ways from Amos (room 043, its challenge
            done: an empty floor) and shot dead: the screen after as the
            room's model (no stray pixel of the shot or the Thug)
+  reroll   room 001 entered again and again: its robots' count and its
+           object's spot drawn afresh; the start's object's spot after
+           each death too
   debris   a Thug shot: its box scrambled (orange pixels only) a moment,
            no longer a robot; then floor
   flash    Amos dead: seen and not each frame in time with the death's
@@ -268,7 +271,8 @@ for n, ob, scr, (ax, ay) in zip(rooms_o, r[0::3], r[1::3], r[2::3]):
 check('objects', not errs, 'all as they should be' if not errs else '; '.join(errs[:6]))
 
 # pickup: Amos put just left of the start's question mark, walked into it
-o = mems(run(['frames:60', OBI]))[0]
+o = mems(run(['frames:60', f'poke:{at("room")},00', f'poke:{at("ex")},1051', f'poke:{at("goto")},01',
+              'frames:20', f'until:{at("lp_end")}', OBI]))[0]   # (entered the same way: its spot drawn the same)
 obx, oby = o[3], o[4]
 o = mems(run(['frames:60', f'poke:{at("room")},00', f'poke:{at("ex")},{obx - 10:02X}{oby:02X}', f'poke:{at("goto")},01',
               'frames:20', 'mpjoy:0,08', 'frames:30', f'until:{at("lp_end")}', f'mem:{at("score")},3', OBI,
@@ -357,8 +361,8 @@ def robots_of(m):
     return [(m[i*OS], m[i*OS + 2], m[i*OS + 8]*256 + m[i*OS + 9]) for i in range(8)
             if (m[i*OS + 8] or m[i*OS + 9]) and m[i*OS + 10] != 0xFF]      # (not one shot, scrambled)
 o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01',
-              f'until:{at("lp_end")}', RB, 'frames:120', f'until:{at("lp_end")}', RB, f'mem:{at("dead")},1'],
-             robots=True))      # (read as placed: the pass that entered the room)
+              'frames:2', f'until:{at("lp_end")}', RB, 'frames:120', f'until:{at("lp_end")}', RB, f'mem:{at("dead")},1'],
+             robots=True))      # (read as placed: a pass or two after entering the room)
 r0, r1 = robots_of(o[0]), robots_of(o[1])
 dist = lambda r: abs(r[0] + 1 - 60) + abs(r[1] + 1 - 78)
 placed = 1 <= len(r0) <= 3 and all(dist(r) >= 48 for r in r0)
@@ -402,6 +406,21 @@ for k, (sx, sy, d) in enumerate([(0, -1, 0x11), (1, -1, 0x19), (1, 0, 0x18), (1,
         bad.append(f'{["N","NE","E","SE","S","SW","W","NW"][k]}: {"shot" if dead_ else "NOT shot"}, '
                    f'{"clean" if clean else "STRAY PIXELS"}')
 check('kills', not bad, 'shot dead every way, nothing left behind' if not bad else '; '.join(bad))
+
+# reroll: room 001 entered 8 times (and the start's object after deaths):
+# its robots' count and its object's spot drawn afresh each time
+cmds = ['frames:30']
+for _ in range(8):
+    cmds += [f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3',
+             f'until:{at("lp_end")}', RB, f'mem:{at("objs")},2', f'mem:{at("dead")},1']
+o = mems(run(cmds, robots=True))
+counts = [len(robots_of(o[k])) for k in range(0, len(o), 3)]
+spots = [(o[k][1] >> 5) & 3 for k in range(1, len(o), 3)]
+cmds = ['frames:30']
+for _ in range(6): cmds += ['mpjoy:0,01', 'frames:100', 'mpjoy:0,00', 'frames:20', f'mem:{at("objs")},1']
+s0 = [(m[0] >> 5) & 3 for m in mems(run(cmds))]
+check('reroll', min(counts) >= 1 and len(set(counts)) > 1 and len(set(spots)) > 1 and len(set(s0)) > 1 and max(spots + s0) <= 2,
+      f"room 001: robots {counts}, its object's spot {spots}; the start's after deaths: {s0}")
 
 # debris: a Thug shot: its box scrambled (orange pixels, no other color)
 # a moment, then floor; the robot no longer a robot (not counted, no harm)
