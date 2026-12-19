@@ -341,7 +341,9 @@ loop:           jsr     frame_wait
 +               jsr     control
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
 lp_draw:        jsr     chal_step       ; (the slits down a line)
-                jsr     spr_update_all  ; (the robots drawn)
+                jsr     shots_hide      ; (shots by a robot off a moment: its
+                jsr     spr_update_all  ; ... halo would clear their pixels:
+                jsr     shots_show      ; ... see shots_hide) (the robots drawn)
                 tst     ob_redraw       ; (a robot on the object: it again,
                 beq     +               ; ... the shots off it a moment: see
                 tst     ob_on           ; ... shots_flip)
@@ -1006,6 +1008,85 @@ sfl_skp:        ldx     shp
                 bne     sfl_next
                 ldx     sfl_save
                 stx     shp
+                rts
+
+; shots_hide: each shot on the screen within reach of a live robot's
+; drawing (its bytes: its art and halo, the halo clearing) XORed off, and
+; marked; shots_show: those XORed back on.  Around the robots' drawing: a
+; robot drawn over a shot's pixels (one grazing it, its halo) cleared them,
+; and the shot's erasing (XOR) then left them white.  Shots away from the
+; robots untouched (no flicker, no cost).
+shots_hide:
+                ldx     #shots
+                stx     shp
+                ldx     #sh_near
+                stx     snp
+sn_loop:        ldx     snp
+                clr     0,x
+                ldx     shp
+                ldaa    SH_ON,x
+                beq     sn_nx
+                cmpa    #SH_NEW         ; (just fired: not drawn)
+                beq     sn_nx
+                ldaa    SH_X,x
+                staa    sn_x
+                ldaa    SH_Y,x
+                staa    sn_y
+                ldx     #robs
+sn_rlp:         ldd     O_SPR,x         ; (a live robot: drawn by the manager)
+                beq     sn_rnx
+                subd    #rnone_dsc
+                beq     sn_rnx
+                ldaa    sn_x            ; (the shot's pixels, 3 round its point;
+                suba    O_X,x           ; ... the robot's bytes: its box, 10 x
+                adda    #6              ; ... 14, to whole bytes)
+                cmpa    #22
+                bcc     sn_rnx
+                ldaa    sn_y
+                suba    O_Y,x
+                adda    #3
+                cmpa    #20
+                bcc     sn_rnx
+                ldx     snp             ; near: off
+                inc     0,x
+                jsr     shot_xor_at
+                bra     sn_nx
+sn_rnx:         ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     sn_rlp
+sn_nx:          ldx     shp
+                inx
+                inx
+                inx
+                inx
+                stx     shp
+                ldx     snp
+                inx
+                stx     snp
+                cpx     #sh_near+NSHOT
+                bne     sn_loop
+                rts
+shots_show:
+                ldx     #shots
+                stx     shp
+                ldx     #sh_near
+                stx     snp
+sw_loop:        ldx     snp
+                tst     0,x
+                beq     sw_nx
+                jsr     shot_xor_at
+sw_nx:          ldx     shp
+                inx
+                inx
+                inx
+                inx
+                stx     shp
+                ldx     snp
+                inx
+                stx     snp
+                cpx     #sh_near+NSHOT
+                bne     sw_loop
                 rts
 
 ; shots_clear: every shot in flight erased and gone (leaving a room)
@@ -4558,6 +4639,10 @@ aimdir          rmb     1               ; a gathering shot's way (direction bits
 aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
+sh_near         rmb     NSHOT           ; (shots_hide: each shot off by a robot,
+snp             rmb     2               ; ... its mark,
+sn_x            rmb     1               ; ... its point)
+sn_y            rmb     1
 sfl_save        rmb     2               ; (shots_flip: shp kept,
 sfl_skip        rmb     2               ; ... the shot not to flip: 0, none)
 shp             rmb     2               ; (a shot,

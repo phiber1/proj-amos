@@ -48,6 +48,8 @@ emulator (its tests/headless); make check runs it.
            room's model (no stray pixel of the shot or the Thug)
   spray    a Thug and then its debris fired at again and again (taps NE or
            SE and E): the room after as its model (no stray pixel)
+  graze    shots fired past a Thug walking just off their line, by a
+           question mark: the room after as its model (no stray pixel)
   reroll   room 001 entered again and again: its robots' count and its
            object's spot drawn afresh; the start's object's spot after
            each death too
@@ -429,6 +431,33 @@ for pat in ([0x19, 0x10, 0x18, 0x10], [0x1A, 0x10, 0x18, 0x10]):
         if masked(unfig(scr, *axy), ob, gt, ch) != masked(unfig(model(43), *axy), ob, gt, ch):
             bad.append(f'{"NE" if pat[0] == 0x19 else "SE"}/E every {gap}')
 check('spray', not bad, 'fired at again and again: nothing left behind' if not bad else 'STRAY PIXELS: ' + ', '.join(bad))
+
+# graze: room 004, a question mark in a box by Amos's line, a Thug walking
+# just off it (12-16 lines up or down), shots fired past it, grazing it:
+# after, the room as its model with the object and any Thug left masked
+# (the old build: a robot's halo, drawn over a grazing shot, left pixels)
+bad = []
+ART_O2 = [int(v, 16) for v in re.findall(r'\$([0-9A-F]{2})', open(os.path.join(BUILD, 'objects_art.inc')).read().split('obj_art:')[1])]
+for rx, dy, pat in ((64, -12, [0x18, 0x10]), (64, 12, [0x18, 0x10]), (84, -16, [0x1A, 0x10, 0x18, 0x10]),
+                    (84, 16, [0x1A, 0x10, 0x18, 0x10])):
+    taps = sum([[f'mpjoy:0,{pat[i % len(pat)]:02X}', 'frames:2'] for i in range(16)], [])
+    o = mems(run(['frames:30', f'poke:{SYM["objs"] + 4:04X},14', f'poke:{at("room")},04', f'poke:{at("ex")},1C4E',
+                  f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}',
+                  f'poke:{at("robs")},{rx - 5:02X}00{84 + dy - 7:02X}0000000000{thug:04X}0100', 'frames:2',
+                  'mpjoy:0,10', 'frames:1'] + taps + ['mpjoy:0,00', 'frames:40', f'until:{at("lp_end")}',
+                  'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2', OBI, GTI, f'mem:{at("robs")},14', f'mem:{at("deaths")},1']))
+    scr, axy, ob, gt, rb, ds = o
+    if ds[0]: bad.append(f'{rx},{dy}: Amos caught (no test)'); continue
+    m, s_ = bytearray(unfig(model(4), *axy)), bytearray(unfig(scr, *axy))
+    if ob[0]:
+        a = ob[5]*256 + ob[6] - 0x4000
+        for y in range(12):
+            for x in range(2): m[a + y*32 + x] = ART_O2[ob[1]*24 + y*2 + x]
+    if rb[8] or rb[9]:
+        for y in range(max(0, rb[2] - 1), min(PLAY, rb[2] + 15)):
+            for x in range(max(0, rb[0] - 1) // 4, min(127, rb[0] + 11) // 4 + 1): m[y*32 + x] = s_[y*32 + x] = 0
+    if masked(bytes(s_), b'\x00', gt) != masked(bytes(m), b'\x00', gt): bad.append(f'{rx},{dy}: STRAY PIXELS')
+check('graze', not bad, 'shots past a Thug: nothing left behind' if not bad else '; '.join(bad))
 
 # reroll: room 001 entered 8 times (and the start's object after deaths):
 # its robots' count and its object's spot drawn afresh each time
