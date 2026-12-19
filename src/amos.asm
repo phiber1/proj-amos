@@ -2647,7 +2647,7 @@ rn_bad:         dec     rtry
                 jmp     rn_try
 
 ; rcount: A = the room's robots (drawn afresh each time it's entered,
-; and after a death); none in the start, challenges (till
+; and after a death; a hall as an open room); none in the start, challenges (till
 ; cleared: their guards to come), the lair
 rcount:
                 if      DEBUG
@@ -2666,23 +2666,12 @@ rcount:
                 beq     rc_none
                 cmpa    #4
                 beq     rc_none
-                staa    tmp             ; (5: a hall)
-                jsr     rnd             ; (afresh each time: a new count on
-                staa    tmp2            ; ... coming in, after a death)
-                ldaa    tmp
-                cmpa    #5
-                bne     rc_open
-                ldaa    tmp2            ; a hall: none or one
-                anda    #1
-                rts
-rc_open:        ldaa    tmp2            ; an open room: its area's few
-                anda    #3
-                cmpa    #3              ; (0-2, +1 + the area: A 1-3 ... D 4-6)
-                bne     +
-                clra
-+               inca
-                adda    area
-                cmpa    #MAXR
+                jsr     rnd             ; an open room or a hall alike (Mark:
+                ldab    #3              ; ... no empty corridors): its area's
+                mul                     ; ... few, each count as likely (0-2,
+                inca                    ; ... + 1 + the area: A 1-3 ... D 4-6),
+                adda    area            ; ... afresh each time it's entered and
+                cmpa    #MAXR           ; ... after a death
                 bls     +
                 ldaa    #MAXR
 +               rts
