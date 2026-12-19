@@ -18,9 +18,10 @@
 ;   make run
 
 #define GFX_MODE GFX_ARTIFACT
-#ifndef UPDATE
-#define UPDATE 2                        /* frames a pass (2: 30 updates a second; 1: 60) */
+#ifndef RATE
+#define RATE 30                         /* updates a second: 30 (normal) or 60 */
 #endif
+#define UPDATE (60/RATE)                /* (frames a pass: 2 or 1) */
 #if UPDATE > 1
 #define SND_CLOCK UPDATE                /* the sounds stepped by the frame clock */
 #endif
