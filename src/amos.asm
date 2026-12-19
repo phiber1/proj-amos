@@ -139,8 +139,7 @@ J_C2 equ N_C6
 #define ROBOT_SW 240                    /* ... falling (to 156 Hz) */
 #endif
 #ifndef DIE_HALF
-#define DIE_HALF 500                    /* the death's bursts: noise (250, 333 overran the interrupt:
-                                           the frame clock fell behind, the death slowed, distorted) */
+#define DIE_HALF 250                    /* the death's bursts: noise */
 #endif
 #ifndef DIE_N
 #define DIE_N 8                         /* ... how many (6 frames each: 48) */
@@ -149,7 +148,7 @@ J_C2 equ N_C6
 #define DIE_GAP 2                       /* ... the silence after each (frames, sounding one more) */
 #endif
 #ifndef DIE_K
-#define DIE_K 2                         /* ... their tone: 447443 / (HALF * K): 447 Hz */
+#define DIE_K 4                         /* ... their tone: 447443 / (HALF * K): 447 Hz */
 #endif
 #ifndef SPD_NORM
 #define SPD_NORM $70                    /* his speed down: 7/16 of a line a frame (256ths), */
@@ -345,7 +344,7 @@ loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
                 jsr     enter
 +
                 endif
-                jsr     snd_frame
+                jsr     snd_steps
                 PROF    2
                 PROF    4
                 if      DEBUG
@@ -651,6 +650,30 @@ try_frame:
                 ldaa    nframe
                 staa    frame
 +               rts
+
+; snd_steps: the sound a step a pass (no catching up: a slow pass's
+; sound a little long); but Amos dead, a step for each frame since the
+; last (his death's bursts in time with his flashes, by the frame clock,
+; though its own noise and his flashing make the passes long)
+snd_steps:
+                tst     dead
+                bne     sst_dead
+                ldaa    frame_count
+                staa    sst_last
+                jmp     snd_frame
+sst_dead:       ldaa    frame_count
+                suba    sst_last
+                beq     sst_r
+                cmpa    #4              ; (4 at most)
+                bls     +
+                ldaa    #4
++               staa    sst_n
+                ldaa    frame_count
+                staa    sst_last
+sst_more:       jsr     snd_frame
+                dec     sst_n
+                bne     sst_more
+sst_r:          rts
 
 ; sfx: X = an effect, A = its priority: played (snd_play) unless Amos is
 ; dead (his death the only sound till he's back)
@@ -5113,6 +5136,8 @@ area            rmb     1               ; ... its area (0-3)
 rp              rmb     2               ; ... its record
 dframe          rmb     1               ; ... his frame as he died,
 dt0             rmb     1               ; ... the frame he died,
+sst_last        rmb     1               ; (snd_steps: the frame of the last step,
+sst_n           rmb     1               ; ... steps to go)
 pass_t          rmb     1               ; (the pass's first frame)
 speed           rmb     1               ; ... his speed (a fraction a frame: down,
 speedx          rmb     1               ; ... across: these two in order),
