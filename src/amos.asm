@@ -18,6 +18,12 @@
 ;   make run
 
 #define GFX_MODE GFX_ARTIFACT
+#ifndef UPDATE
+#define UPDATE 2                        /* frames a pass (2: 30 updates a second; 1: 60) */
+#endif
+#if UPDATE > 1
+#define SND_CLOCK UPDATE                /* the sounds stepped by the frame clock */
+#endif
 #define SND_PW 1                        /* pulse-width tones: plucks (the jingles) */
 #define SND_MIX 1                       /* noise with a tone in it: the death */
 #define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
@@ -162,9 +168,9 @@ J_C2 equ N_C6
 #define CLICK_W 60                      /* a footstep's click: the speaker's pulse (loops of 4 cycles: 60, 0.27 ms) */
 #endif
 NSHOT           equ     2               ; Amos's shots in flight at most
-AIM_T           equ     4               ; frames a shot waits for its way (a
+AIM_T           equ     (4+UPDATE-1)/UPDATE ; passes a shot waits for its way (4 frames: a
                                         ; ... diagonal's second key)
-SHOT_STEPS      equ     4               ; a shot's moves a frame (each a pixel
+SHOT_STEPS      equ     4*UPDATE        ; a shot's moves a pass (4 a frame: each a pixel
                                         ; ... across and/or 2 lines down: 4
                                         ; ... pixels, 8 lines a frame)
 SHREC           equ     4               ; a shot: on, its point's x, y, direction
@@ -179,7 +185,7 @@ SH_NEW          equ     3               ; ... just fired: not drawn yet)
 ROOMS_N         equ     128             ; rooms (NROOMS, from world.inc: checked)
 LIVES0          equ     4               ; lives at the start (Amos and 3 in reserve),
 LIVES_MAX       equ     10              ; ... at most (Amos and the 9 the corner shows)
-OVER_T          equ     180             ; GAME OVER: frames shown
+OVER_T          equ     180/UPDATE      ; GAME OVER: passes shown (3 seconds)
 OB_TAKEN        equ     $80             ; (an object's byte: taken; its spot,
 OB_SPOT         equ     $60             ; ... bits 5-6 (its spot: cur_spot); its kind, bits 0-4)
 OB_DONE         equ     $40             ; (a challenge's: beaten, its guards all shot: an open room for good)
@@ -215,7 +221,7 @@ R_DX            equ     O_USER+2        ; ... that way
 R_DY            equ     O_USER+3
 RT_THUG         equ     1               ; (types)
 RT_DIE          equ     $FF             ; (shot: scrambled, R_TMR frames left)
-RDIE_T          equ     12              ; frames a robot shot is scrambled
+RDIE_T          equ     12/UPDATE       ; passes a robot shot is scrambled (12 frames)
 THUG_SPD        equ     $A0             ; a Thug's step (5/8 of a pixel a move: a
                                         ; ... move every other frame, 5/16 a frame)
 RMARGIN         equ     6               ; robots keep this far from the screen's edges
@@ -310,7 +316,14 @@ start:          sei
                 clr     hiscore+2
                 jsr     new_game
                 jsr     frame_init
-loop:           jsr     frame_wait
+loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
+                jsr     klatch_rd       ; ... (the keys read every frame)
+                ldaa    frame_count     ; ... this one's start: no catching up,
+                suba    pass_t          ; ... a long pass's next at the next
+                cmpa    #UPDATE         ; ... tick)
+                bcs     loop
+                ldaa    frame_count
+                staa    pass_t
                 if      DEBUG
                 ldd     FRC             ; (the tests: the pass's cycles)
                 std     cyc0
@@ -329,7 +342,6 @@ loop:           jsr     frame_wait
                 endif
                 jsr     snd_frame
                 PROF    2
-                jsr     kbd_read
                 PROF    4
                 if      DEBUG
                 ldx     sndtest         ; (the tests: a sound played, for WAVs)
@@ -443,6 +455,44 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
 lp_end:         jmp     loop
 
 ; ---------------------------------------------------------------- Amos
+; klatch_rd: the keys read (each frame, waiting for the pass): each new
+; press kept (klatch) till the pass's control sees it: none lost, however
+; short, at any pass rate
+klatch_rd:
+                jsr     kbd_read
+                ldaa    joy
+                bita    #J_UP|J_DOWN|J_LEFT|J_RIGHT     ; (no way held this frame)
+                bne     +
+                inc     krel
++               oraa    kheld
+                staa    kheld
+                ldaa    joy
+                ldab    prevjoy
+                comb
+                andb    joy
+                orab    klatch
+                stab    klatch
+                staa    prevjoy
+                rts
+
+; walks: walk once a frame of the pass (UPDATE times: each a frame's
+; move, its touch, its object, as at 60 a second), till he's left the
+; room or died
+walks:
+                ldaa    #UPDATE
+                staa    wks_n
+wks_next:       ldaa    room
+                staa    wk_room
+                jsr     walk
+                tst     dead
+                bne     wks_r
+                ldaa    room
+                cmpa    wk_room
+                bne     wks_r
+                dec     wks_n
+                bne     wks_next
+wks_r:          rts
+
 ; walk: the joystick's way at his speed (a fraction of a pixel a frame,
 ; each axis on its own: diagonals too); his frame by the way he goes;
 ; through an exit, the next room; a move that would put one of his pixels
@@ -558,6 +608,8 @@ wk_dead:        ldaa    ox              ; dead: where he stood
                 staa    ay
 amos_dies:      ldaa    #DEAD_T
                 staa    dead
+                ldaa    frame_count
+                staa    dt0
                 ldaa    frame           ; (his frame as he died: he flashes)
                 staa    dframe
                 inc     deaths
@@ -657,8 +709,11 @@ fr_left:        fcb     AF_L0,AF_L1
 ; dying: the moment dead; then wiped (his blank frame, where he died) and
 ; back where he came in
 dying:
-                dec     dead
-                bne     dy_flash
+                ldaa    frame_count     ; (the frames since he died: the
+                suba    dt0             ; ... flashes, the sound's, by the
+                cmpa    #DEAD_T         ; ... frame clock, any pass rate)
+                bcs     dy_on
+                clr     dead
                 ldaa    #AF_X           ; (the blank: drawn this frame)
                 staa    frame
                 clr     fire_cool
@@ -669,8 +724,12 @@ dying:
                 ldaa    #1
                 staa    respawn
                 rts
-dy_flash:       ldab    #DEAD_T         ; electrocuted: he flashes, seen and
-                subb    dead            ; ... not, in time with the sound's
+dy_on:          tab                     ; (frames to go: dead)
+                ldaa    #DEAD_T
+                sba
+                staa    dead
+dy_flash:                               ; electrocuted: he flashes, seen and
+                                        ; ... not, in time with the sound's
                 cmpb    #49             ; ... bursts (die_flash), then gone
                 bcc     dy_gone
                 pshb
@@ -712,12 +771,15 @@ dy_over:        ldx     #TXT_AT(BAR_Y,11)  ; none left: GAME OVER a while
 ; too.  No tap is lost.
 DIRS            equ     J_UP|J_DOWN|J_LEFT|J_RIGHT
 control:
-                ldaa    joy
-                tab
-                eorb    prevjoy         ; (the new presses)
-                andb    joy
-                staa    prevjoy
-                stab    newkeys
+                ldaa    kheld           ; (this pass's keys: held at any frame
+                staa    joyp            ; ... since the last, though let go: a
+                ldab    klatch          ; ... tap between passes; its new
+                stab    newkeys         ; ... presses; the ways all let go
+                clr     klatch          ; ... at a frame: krel)
+                clr     kheld
+                ldab    krel            ; (krel: kept for ct_fire, then clear)
+                stab    krelp
+                clr     krel
                 bita    #J_FIRE
                 bne     ct_fire
                 tst     aiming          ; fire let go: a shot gathering goes
@@ -725,26 +787,26 @@ control:
                 clr     aiming
                 ldaa    aimdir
                 jsr     shoot
-+               jmp     walk
++               jmp     walks
 ct_fire:        ldaa    #AF_S
                 staa    nframe
                 jsr     try_frame
-                ldaa    joy
+                ldaa    joyp
                 anda    #DIRS
                 staa    tmp             ; (the way held now)
                 tst     aiming
                 beq     ct_idle
-                tsta                    ; gathering: the keys let go?
-                bne     +
+                tst     krelp           ; gathering: the keys let go (at any
+                beq     +               ; ... frame since the last pass)?
                 inc     aimrel
 +               ldab    newkeys         ; a new press after they were: this
-                andb    #DIRS           ; ... one goes, the next starts
-                beq     +
+                andb    #DIRS           ; ... one goes, the next starts (its
+                beq     +               ; ... way the new press's)
                 tst     aimrel
                 beq     +
                 ldaa    aimdir
                 jsr     shoot
-                ldaa    joy
+                ldaa    newkeys
                 anda    #DIRS
                 bra     ct_start
 +               ldaa    aimdir          ; (more keys: the same shot)
@@ -1030,7 +1092,8 @@ sv_absorb:      ldx     shp             ; (absorbed: gone)
                 jmp     sv_draw
 sv_wall:        jsr     cw_column       ; (a challenge's wall: the knock-back,
                 bcc     sv_back         ; ... no shot for a moment: no firing
-                ldaa    #CW_COOL        ; ... blindly till one gets through)
+                ldaa    #(CW_COOL+UPDATE-1)/UPDATE      ; ... blindly till one gets through:
+                                        ; ... CW_COOL frames, in passes)
                 staa    fire_cool
 sv_back:        ldx     shp             ; its tip at a wall (or the edge): back
                 ldaa    SH_X,x          ; ... a step, drawn there against it
@@ -2818,9 +2881,13 @@ rcl_no:         sec
 robots_move:
                 clr     ob_redraw
                 jsr     nav_plan        ; (Amos's place: the ways to him)
+#if UPDATE == 1
                 ldaa    frame_count     ; half the robots move each frame (the
-                anda    #1              ; ... rest only see if they touch him)
-                staa    rhalf
+                anda    #1              ; ... rest only see if they touch him;
+                staa    rhalf           ; ... at 30 a second, all each pass)
+#else
+                clr     rhalf
+#endif
                 ldx     #robs
 rm_next:        stx     rp_
                 ldaa    R_TYPE,x        ; shot: scrambled a moment, then gone
@@ -2830,9 +2897,12 @@ rm_next:        stx     rp_
                 beq     rm_live
                 jsr     rdying
                 jmp     rm_skip
-rm_live:        ldaa    rhalf           ; (this one's turn: every other frame,
+rm_live:
+#if UPDATE == 1
+                ldaa    rhalf           ; (this one's turn: every other frame,
                 eora    #1              ; ... its neighbour's the other)
                 staa    rhalf
+#endif
                 ldd     O_SPR,x
                 bne     +
                 jmp     rm_skip
@@ -3737,7 +3807,7 @@ chal_step:
 +               tst     chal_on
                 beq     cs_done
                 ldaa    slit_acc        ; (SLIT_SPD quarter-lines a frame: a
-                adda    #SLIT_SPD       ; ... line each whole one)
+                adda    #SLIT_SPD*UPDATE        ; ... line each whole one; a pass's)
                 staa    slit_acc
 cs_more:        ldaa    slit_acc
                 cmpa    #4
@@ -4773,6 +4843,8 @@ room            rmb     1               ; the room we're in (out of the direct p
 area            rmb     1               ; ... its area (0-3)
 rp              rmb     2               ; ... its record
 dframe          rmb     1               ; ... his frame as he died,
+dt0             rmb     1               ; ... the frame he died,
+pass_t          rmb     1               ; (the pass's first frame)
 speed           rmb     1               ; ... his speed (a fraction a frame: down,
 speedx          rmb     1               ; ... across: these two in order),
 speedd          rmb     1               ; ... on a diagonal (down,
@@ -4859,6 +4931,8 @@ py_             rmb     1               ; (point: its line)
 moved           rmb     1               ; ... (moved this frame),
 steps           rmb     1               ; ... his steps (his feet),
 step_t          rmb     1               ; ... frames till the next,
+wks_n           rmb     1               ; ... (walks: frames to go,
+wk_room         rmb     1               ; ... the room),
 step_len        rmb     1               ; ... his steps' frames (STEP_T, STEP_TQ),
 dead            rmb     1               ; ... frames till he's back (0: alive),
 respawn         rmb     1               ; ... (back next frame)
@@ -4916,6 +4990,11 @@ gate_pat        rmb     1               ; ... its bars' byte
 prevjoy         rmb     1               ; the joystick last frame
 aiming          rmb     1               ; frames till a shot goes (0: none)
 newkeys         rmb     1               ; (the joystick's new presses)
+klatch          rmb     1               ; (its presses since the last pass,
+kheld           rmb     1               ; ... the keys held at any frame since,
+krel            rmb     1               ; ... the ways all let go at a frame,
+krelp           rmb     1               ; ... the pass's)
+joyp            rmb     1               ; (this pass's keys: held, or pressed since)
 aimdir          rmb     1               ; a gathering shot's way (direction bits),
 aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)

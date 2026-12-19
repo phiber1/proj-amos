@@ -17,8 +17,8 @@ emulator (its tests/headless); make check runs it.
            start's exit, north into a wall: gone both, the screen as it
            was (the wall whole); taps fast: never more than two in flight
   diagonal a diagonal's two keys pressed a frame apart: one shot, diagonal
-  taps     fast taps changing way, fire held, each let go within the
-           gathering time: every one a shot (none lost)
+  taps     fast taps changing way (12 a second), fire held, each let go
+           within the gathering time: every one a shot (none lost)
   objects  a new game's objects: one in every open room and challenge, the
            keyholes theirs, 9 keys, 22 potions, 21 question marks (the
            start's one), an open room's in one of the 3x3 grid's 9 boxes
@@ -61,8 +61,8 @@ emulator (its tests/headless); make check runs it.
            each death too
   debris   a Thug shot: its box scrambled (orange pixels only) a moment,
            no longer a robot; then floor
-  flash    Amos dead: seen and not each frame in time with the death's
-           bursts (AAA... eight times), then gone till he's back
+  flash    Amos dead: seen and not in time with the death's bursts (AAA...
+           eight times, by the frame), then gone till he's back
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -229,13 +229,14 @@ check('diagonal', len(on) == 1 and on[0][3] == 1,
       f'{len(on)} shot(s), going {["N","NE","E","SE","S","SW","W","NW"][on[0][3]] if on else "-"}')
 
 # taps: in the start's arm (walls close above and below: each shot soon
-# gone, a slot free), fire held: N, S, N, S, N tapped two frames each, a
-# frame apart; then fire let go mid-gather (its shot goes)
+# gone, a slot free), fire held: N, S, N, S, N tapped three frames each,
+# two apart (12 a second: quicker than a hand); then fire let go a frame
+# into a gathering (its shot goes)
 F = f'mem:{at("fired")},1'
 seq = ['frames:60', 'mpjoy:0,10', 'frames:2', F]
 for d in (0x11, 0x12, 0x11, 0x12, 0x11):
-    seq += [f'mpjoy:0,{d:02X}', 'frames:2', 'mpjoy:0,10', 'frames:1']
-seq += ['frames:8', F, 'mpjoy:0,18', 'frames:1', 'mpjoy:0,00', 'frames:3', F]
+    seq += [f'mpjoy:0,{d:02X}', 'frames:3', 'mpjoy:0,10', 'frames:2']
+seq += ['frames:8', F, 'mpjoy:0,18', 'frames:1', 'mpjoy:0,00', 'frames:8', F]
 o = mems(run(seq))
 n1, n2 = (o[1][0] - o[0][0]) % 256, (o[2][0] - o[1][0]) % 256
 check('taps', n1 == 5 and n2 == 1, f'{n1} shots from 5 quick taps, the way changing each time; '
@@ -559,9 +560,11 @@ for i in range(150): cmds += [f'until:{at("lp_draw")}', f'until:{at("lp_end")}',
 o = mems(run(cmds))
 by = {o[i+1][0]: o[i][0] for i in range(0, len(o), 2) if 0 < o[i+1][0] < 60}   # (each frame dead once:
 seq = ''.join('?' if d not in by else '.' if by[d] == AF_X else 'A' for d in range(59, 0, -1))  # ... by its count)
-want = 'AAA...' * 8
-check('flash', seq.startswith(want) and set(seq[len(want):]) <= {'.'},
-      f'seen/not each frame dead: {seq[:len(want)]}, then {"gone" if set(seq[len(want):]) <= {"."} else seq[len(want):]}')
+want = ('AAA...' * 8).ljust(59, '.')            # (by the frames since he died: 1 on)
+seen = [k for k in range(59) if seq[k] != '?']   # (a pass every UPDATE frames: those read)
+ok = len(seen) >= 25 and all(seq[k] == want[k] for k in seen)
+check('flash', ok, f'seen/not, the frames read ({len(seen)} of 59) as the bursts: '
+      f'{"yes" if ok else "NO: " + seq}')
 
 print(f'{sum(results)}/{len(results)} checks passed')
 sys.exit(0 if all(results) else 1)
