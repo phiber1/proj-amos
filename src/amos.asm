@@ -2650,8 +2650,9 @@ rn_bad:         dec     rtry
                 jmp     rn_try
 
 ; rcount: A = the room's robots (drawn afresh each time it's entered,
-; and after a death; a hall as an open room); none in the start, challenges (till
-; cleared: their guards to come), the lair
+; and after a death; a hall as an open room; a challenge cleared, its
+; object still there: its guards); none in the start, a challenge with
+; its walls up, the lair
 rcount:
                 if      DEBUG
                 ldaa    norobots        ; (the tests: $A5, no robots)
@@ -2665,11 +2666,19 @@ rcount:
                 beq     rc_none
                 cmpa    #2
                 beq     rc_none
-                cmpa    #3
+                cmpa    #3              ; a challenge: its guards once its
+                beq     rc_chal         ; ... walls are down (cleared), till
+                cmpa    #4              ; ... its object's taken; none while
+                bne     rc_some         ; ... they're up
+rc_chal:        tst     chal_on
+                bne     rc_none
+                ldab    room
+                ldx     #objs
+                abx
+                ldaa    0,x
                 beq     rc_none
-                cmpa    #4
-                beq     rc_none
-                jsr     rnd             ; an open room or a hall alike, any
+                bmi     rc_none
+rc_some:        jsr     rnd             ; an open room or a hall alike, any
                 ldab    #RMAX           ; ... area (Mark: no empty corridors;
                 mul                     ; ... the same everywhere): 1 to RMAX,
                 inca                    ; ... each as likely, afresh each time
@@ -3539,7 +3548,8 @@ chal_after:
                 tst     chal_clr
                 beq     +
                 clr     chal_clr
-                jmp     chal_erase
+                jsr     chal_erase
+                jmp     robots_on       ; (its guards: at once, to attack)
 +               rts
 
 ; chal_erase: the walls (if up) gone from the screen
