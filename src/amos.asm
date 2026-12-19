@@ -167,7 +167,8 @@ LIVES0          equ     4               ; lives at the start (Amos and 3 in rese
 LIVES_MAX       equ     10              ; ... at most (Amos and the 9 the corner shows)
 OVER_T          equ     180             ; GAME OVER: frames shown
 OB_TAKEN        equ     $80             ; (an object's byte: taken; its spot,
-OB_SPOT         equ     $60             ; ... bits 5-6 unused (its spot: cur_spot); its kind, bits 0-4)
+OB_SPOT         equ     $60             ; ... bits 5-6 (its spot: cur_spot); its kind, bits 0-4)
+OB_DONE         equ     $40             ; (a challenge's: beaten, its guards all shot: an open room for good)
 OB_KIND         equ     $1F
 OBJ_W           equ     8               ; an object: pixels across (2 bytes),
 OBJ_H           equ     12              ; ... lines
@@ -2650,9 +2651,9 @@ rn_bad:         dec     rtry
                 jmp     rn_try
 
 ; rcount: A = the room's robots (drawn afresh each time it's entered,
-; and after a death; a hall as an open room; a challenge cleared, its
-; object still there: its guards); none in the start, a challenge with
-; its walls up, the lair
+; and after a death; a hall as an open room; a challenge with its walls
+; down (cleared: its guards; beaten or its object taken: an open room)
+; the same); none in the start, a challenge with its walls up, the lair
 rcount:
                 if      DEBUG
                 ldaa    norobots        ; (the tests: $A5, no robots)
@@ -2670,14 +2671,8 @@ rcount:
                 beq     rc_chal         ; ... walls are down (cleared), till
                 cmpa    #4              ; ... its object's taken; none while
                 bne     rc_some         ; ... they're up
-rc_chal:        tst     chal_on
-                bne     rc_none
-                ldab    room
-                ldx     #objs
-                abx
-                ldaa    0,x
-                beq     rc_none
-                bmi     rc_none
+rc_chal:        tst     chal_on         ; (walls down: cleared, beaten, its
+                bne     rc_none         ; ... object taken: an open room's)
 rc_some:        jsr     rnd             ; an open room or a hall alike, any
                 ldab    #RMAX           ; ... area (Mark: no empty corridors;
                 mul                     ; ... the same everywhere): 1 to RMAX,
@@ -3309,7 +3304,21 @@ cl_skip:        ldab    #OBJ_SIZE
                 abx
                 cpx     #robs_end
                 bne     cl_next
-                jmp     pace_quick
+                jsr     pace_quick
+                tst     chal_on         ; (a challenge, its walls down: beaten
+                bne     cl_r            ; ... for good, an open room)
+                ldab    room
+                jsr     kind_of
+                cmpa    #3
+                bcs     cl_r
+                cmpa    #5
+                bcc     cl_r
+                ldab    room
+                ldx     #objs
+                abx
+                ldaa    0,x
+                oraa    #OB_DONE
+                staa    0,x
 cl_r:           rts
 
 ; rdying: X = a robot shot: its moment scrambled (its frames changed on
@@ -3516,11 +3525,13 @@ chal_show:
                 bcs     +
                 cmpa    #5
                 bcc     +
-                ldx     #objs           ; (its object taken: no walls)
-                ldab    room
+                ldx     #objs           ; (its object taken, or it beaten: no
+                ldab    room            ; ... walls)
                 abx
-                tst     0,x
+                ldaa    0,x
                 bmi     +
+                bita    #OB_DONE
+                bne     +
                 ldaa    #1
                 staa    chal_on
                 clr     slit_acc

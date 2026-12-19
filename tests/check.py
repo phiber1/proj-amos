@@ -34,6 +34,8 @@ emulator (its tests/headless); make check runs it.
            back (the object not taken): walls up again
   guards   room 017: no robots while its walls are up; cleared, its guards
            at once (1-6, away from Amos); back again (walls up): none
+  beaten   room 017 cleared and its guards all shot: an open room for good
+           (no walls coming back, robots each time it's entered)
   clean    a shot fired at each place of the slit: after, the walls whole
            but for the slit (no hole), or (cleared) the room as the model
            (no stray pixel)
@@ -347,6 +349,25 @@ far = all(abs(x + 1 - o[3][0]) + abs(y + 1 - o[3][1]) >= 40 for x, y in after)
 check('guards', not before and o[1][0] == 0 and 1 <= len(after) <= 6 and far and o[4][0] == 1 and not back,
       f'walls up: {len(before)} robots; cleared: {len(after)} guards{"" if far else " TOO CLOSE"}; '
       f'back again: walls {"up" if o[4][0] else "DOWN"}, {len(back)} robots')
+
+# beaten: room 017 cleared, its guards (but one, put in Amos's line) all
+# shot: beaten for good: left and come back, no walls, robots as an open
+# room's (and again after that)
+zeros = "00" * (7 * OSG)
+thug = SYM["thug0_dsc"]
+o = mems(run(go + [f'poke:{at("slit_y")},{SLIT_OK:02X}', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:20',
+                   'mpjoy:0,00', f'until:{at("lp_end")}', f'poke:{at("rfreeze")},A5',
+                   f'poke:{at("robs")},3000{0x51 - 2:02X}0000000000{thug:04X}0100', f'poke:{SYM["robs"] + OSG:04X},{zeros}',
+                   'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12', 'mpjoy:0,00', 'frames:20', f'until:{at("lp_end")}',
+                   f'mem:{SYM["objs"] + 0x11:04X},1', f'poke:{at("rfreeze")},00',
+                   f'poke:{at("room")},11', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}',
+                   CH, RBG,
+                   f'poke:{at("room")},11', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}',
+                   CH, RBG], robots=True))
+done = bool(o[0][0] & 0x40)
+check('beaten', bool(done and o[1][0] == 0 and live(o[2]) and o[3][0] == 0 and live(o[4])),
+      f'guards shot: {"beaten" if done else "NOT BEATEN"}; back: walls {"up" if o[1][0] else "gone"}, '
+      f'{len(live(o[2]))} robots; again: walls {"up" if o[3][0] else "gone"}, {len(live(o[4]))} robots')
 
 # clean: fired at every slit place from 60 to 100 (the slit let move on its
 # own to it: the walls on the screen as drawn)
