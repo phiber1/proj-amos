@@ -58,7 +58,7 @@ emulator (its tests/headless); make check runs it.
   debris   a Thug shot: its box scrambled (orange pixels only) a moment,
            no longer a robot; then floor
   flash    Amos dead: seen and not each frame in time with the death's
-           bursts (AAA.. AAA.... four times), then gone till he's back
+           bursts (AAA... eight times), then gone till he's back
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
@@ -519,7 +519,7 @@ for i in range(150): cmds += [f'until:{at("lp_draw")}', f'until:{at("lp_end")}',
 o = mems(run(cmds))
 by = {o[i+1][0]: o[i][0] for i in range(0, len(o), 2) if 0 < o[i+1][0] < 60}   # (each frame dead once:
 seq = ''.join('?' if d not in by else '.' if by[d] == AF_X else 'A' for d in range(59, 0, -1))  # ... by its count)
-want = ('AAA..' 'AAA....') * 4
+want = 'AAA...' * 8
 check('flash', seq.startswith(want) and set(seq[len(want):]) <= {'.'},
       f'seen/not each frame dead: {seq[:len(want)]}, then {"gone" if set(seq[len(want):]) <= {"."} else seq[len(want):]}')
 

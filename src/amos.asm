@@ -117,6 +117,12 @@ J_C2 equ N_C6
 #ifndef DIE_HALF
 #define DIE_HALF 250                    /* the death's bursts: noise */
 #endif
+#ifndef DIE_N
+#define DIE_N 8                         /* ... how many (6 frames each: 48) */
+#endif
+#ifndef DIE_GAP
+#define DIE_GAP 2                       /* ... the silence after each (frames, sounding one more) */
+#endif
 #ifndef DIE_K
 #define DIE_K 4                         /* ... their tone: 447443 / (HALF * K): 447 Hz */
 #endif
@@ -4574,18 +4580,18 @@ fx_qmark:       JINGLE  J_C,J_DS,J_G
 fx_potion:      JINGLE  J_D,J_F,J_A
 fx_key:         JINGLE  J_E,J_G,J_B
 fx_open:        JINGLE  J_F,J_GS,J_C2
-fx_die:         ; Amos's death: electrocuted, "takka-takka-takka-takka!"
-                rept    4               ; (its bursts as his flashes: see
+fx_die:         ; Amos's death: electrocuted, "tak-tak-tak..." (double time)
+                rept    DIE_N           ; (its bursts as his flashes: see
                 fcb     2,SND_NOISE|SND_MIXT    ; ... die_flash; a tone in the
                 fdb     DIE_HALF,0              ; ... noise: an electric hum)
                 fcb     DIE_K,0
-                fcb     8,SND_REST      ; (then silent where the "ka" was:
-                fdb     0,0             ; ... 12 frames each, as before)
+                fcb     DIE_GAP,SND_REST        ; (then silent: 6 frames a burst)
+                fdb     0,0
                 endm
                 fcb     0
-; his flashes, dead: a bit a frame (1: seen), the first 49 frames (the
-; sound's bursts: a segment of n frames sounds n + 1)
-die_flash:      fcb     %11110011,%10000111,%00111000,%01110011,%10000111,%00111000,%00000000
+; his flashes, dead: a bit a frame (1: seen), the first 49 frames, with
+; the sound's bursts (a segment of n frames sounds n + 1)
+die_flash:      fcb     %11110001,%11000111,%00011100,%01110001,%11000111,%00011100,%00000000
 
 #include "gfx.asm"
 #include "frame.asm"
