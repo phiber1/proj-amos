@@ -19,7 +19,8 @@
 
 #define GFX_MODE GFX_ARTIFACT
 #ifndef RATE
-#define RATE 30                         /* updates a second: 30 (normal) or 60 */
+#define RATE 60                         /* updates a second: 60 (normal); 30 tried, set aside:
+                                           its sounds ran slow (SND_CLOCK), its shots started far */
 #endif
 #define UPDATE (60/RATE)                /* (frames a pass: 2 or 1) */
 #if UPDATE > 1

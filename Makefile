@@ -11,8 +11,6 @@
 #   make run CPPDEFS="-DSLIT_SPD=7"   the challenges' slits faster (quarter-
 #                        lines a frame; 6 normal); -DSLIT_H=n their height,
 #                        -DCW_COOL=n the knock-back (frames)
-#   make run CPPDEFS="-DRATE=60"      60 updates a second (30 normal: each
-#                        pass two frames; the same speeds either way)
 
 ENGINE  ?= engine
 VMC10   ?= $(HOME)/vmc10-linux
