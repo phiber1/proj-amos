@@ -223,7 +223,12 @@ R_TYPE          equ     O_USER          ; a robot's own bytes: its type,
 R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
 R_SPD           equ     O_USER+2        ; ... its own speed (0: THUG_SPD),
 R_AIM           equ     O_USER+3        ; ... its own aim (pixels off: signed)
-RT_THUG         equ     1               ; (types)
+RT_THUG         equ     1               ; (types: a Thug,
+RT_GOON         equ     2               ; ... a Goon (diagonals only, wanders),
+RT_DORK         equ     3               ; ... a Dork (hops at right angles))
+GOON_SPD        equ     $C0             ; a Goon's speed down (across half: a true diagonal)
+DORK_HOP        equ     2               ; a Dork's thinks between hops,
+DORK_SQUAT      equ     20              ; ... squatting (thinks, at least)
 RT_DIE          equ     $FF             ; (shot: scrambled, R_TMR frames left)
 RDIE_T          equ     12/UPDATE       ; passes a robot shot is scrambled (12 frames)
 THUG_SPD        equ     $A0             ; a Thug's step (5/8 of a pixel a move: a
@@ -2843,15 +2848,17 @@ rn_try:         jsr     rnd             ; a place: x 8 .. 128-AW-2, y 8 ..
 +               adda    tmp
                 bcs     rn_far
                 cmpa    #48
-                bcs     rn_bad
+                bcs     rn_bad2
+                bra     rn_far
+rn_bad2:        jmp     rn_bad          ; (a try no good: far below)
 rn_far:         ldaa    rx
                 ldab    ry
                 jsr     rclear          ; (clear of the walls)
-                bcs     rn_bad
+                bcs     rn_bad2
                 ldaa    rx              ; (and of the robots placed: none
                 ldab    ry              ; ... on another)
                 jsr     rovl
-                bcs     rn_bad
+                bcs     rn_bad2
                 ldx     rp_             ; placed: a Thug
                 ldaa    rx
                 suba    #thug0_PADX
@@ -2864,17 +2871,36 @@ rn_far:         ldaa    rx
                 ldd     #0
                 std     O_DX,x
                 std     O_DY,x
-                ldd     #thug0_dsc
-                std     O_SPR,x
-                ldaa    #RT_THUG
-                staa    R_TYPE,x
-                clr     R_TMR,x
-                jsr     rnd             ; (its own speed: THUG_SPD, 20% either
-                ldab    #$40            ; ... way)
+                jsr     rnd             ; its kind: a Thug, a Goon, a Dork,
+                ldab    #3              ; ... each as likely
                 mul
-                adda    #THUG_SPD-$20
+                inca
                 ldx     rp_
-                staa    R_SPD,x
+                staa    R_TYPE,x
+                ldab    #1              ; (a Goon, a Dork: its first choice at
+                stab    R_TMR,x         ; ... once)
+                ldx     #rkind_spr      ; (its picture)
+                deca
+                asla
+                tab
+                abx
+                ldd     0,x
+                ldx     rp_
+                std     O_SPR,x
+                jsr     rnd             ; (its own speed: 20% either way of its
+                ldab    #$40            ; ... kind's; a Dork's hops none yet)
+                mul
+                ldx     rp_
+                ldab    R_TYPE,x
+                cmpb    #RT_DORK
+                bne     +
+                clra
+                bra     rn_spd
++               adda    #THUG_SPD-$20
+                cmpb    #RT_GOON
+                bne     rn_spd
+                adda    #GOON_SPD-THUG_SPD
+rn_spd:         staa    R_SPD,x
                 jsr     rnd             ; (its own aim: -6 to 6)
                 ldab    #13
                 mul
@@ -2990,6 +3016,163 @@ rcl_cell:       tst     0,x
                 rts
 rcl_no:         sec
                 rts
+
+rkind_spr:      fdb     thug0_dsc,goon0_dsc,dork0_dsc   ; (each kind's picture)
+
+; rm_goon: a Goon (X = it): a diagonal of its own (R_AIM: bit 0 left,
+; bit 1 up), kept a while (R_TMR), then another: at random, or (half the
+; time) toward Amos (it doesn't see him: it gets in his way); moved as a
+; Thug is (rm_step: its walls, the robots), turned back off what stops it
+rm_goon:
+                dec     R_TMR,x
+                bne     rg_way
+                jsr     rnd             ; (a while: 40 to 103 thinks)
+                anda    #63
+                adda    #40
+                ldx     rp_
+                staa    R_TMR,x
+                jsr     rnd
+                bmi     rg_amos
+                anda    #3              ; (at random)
+                bra     rg_set
+rg_amos:        clrb                    ; (toward him)
+                ldaa    ax
+                cmpa    rx
+                bcc     +
+                orab    #1
++               ldaa    ay
+                cmpa    ry
+                bcc     +
+                orab    #2
++               tba
+rg_set:         ldx     rp_
+                staa    R_AIM,x
+rg_way:         ldaa    R_AIM,x         ; (its way: +-1, +-1)
+                ldab    #1
+                bita    #1
+                beq     +
+                ldab    #-1
++               stab    rdx
+                ldab    #1
+                bita    #2
+                beq     +
+                ldab    #-1
++               stab    rdy
+                jmp     rm_step
+
+; rm_dork: a Dork (X = it): squats a while (R_TMR thinks), then darts at
+; Amos the straight way (across or down: the nearer to his line), hop by
+; hop (R_SPD hops left, DORK_HOP thinks apart): each hop a character, 4
+; pixels across or 8 lines down, its box cleared and drawn there (no
+; halo can clear so far), unless a wall or a robot's there (the dart over)
+rm_dork:
+                tst     R_SPD,x
+                bne     rd_dart
+                dec     R_TMR,x         ; squatting
+                beq     +
+                jmp     rm_obj
++               clrb                    ; (aimed: 0 right, 1 left, 2 down, 3 up)
+                ldaa    ax              ; (how far across, twice: wide pixels)
+                suba    rx
+                bcc     +
+                nega
+                incb                    ; (left)
++               asla
+                bcc     +
+                ldaa    #$FF
++               staa    tmp
+                ldaa    ay              ; (how far down)
+                suba    ry
+                bcc     +
+                nega
+                cmpa    tmp
+                bls     rd_aim          ; (nearer his line across: across)
+                ldab    #3              ; (up)
+                bra     rd_aim
++               cmpa    tmp
+                bls     rd_aim
+                ldab    #2              ; (down)
+rd_aim:         ldx     rp_
+                stab    R_AIM,x
+                jsr     rnd             ; (3 to 6 hops)
+                anda    #3
+                adda    #3
+                ldx     rp_
+                staa    R_SPD,x
+                ldaa    #1
+                staa    R_TMR,x
+rd_dart:        dec     R_TMR,x
+                beq     +
+                jmp     rm_obj
++               ldaa    #DORK_HOP
+                staa    R_TMR,x
+                ldaa    rx              ; (the hop: where it'd land)
+                staa    rs_x
+                ldaa    ry
+                staa    rs_y
+                ldab    R_AIM,x
+                andb    #3
+                bne     +
+                ldaa    rs_x            ; (right)
+                adda    #4
+                staa    rs_x
+                bra     rd_land
++               cmpb    #1
+                bne     +
+                ldaa    rs_x            ; (left)
+                suba    #4
+                staa    rs_x
+                bra     rd_land
++               cmpb    #2
+                bne     +
+                ldaa    rs_y            ; (down)
+                adda    #8
+                staa    rs_y
+                bra     rd_land
++               ldaa    rs_y            ; (up)
+                suba    #8
+                staa    rs_y
+rd_land:        ldaa    rs_x
+                ldab    rs_y
+                cmpa    #RMARGIN        ; (there: clear of the edges, walls,
+                                        ; ... robots?)
+                bcs     rd_stop
+                cmpa    #128-AW-RMARGIN
+                bcc     rd_stop
+                cmpb    #RMARGIN+2
+                bcs     rd_stop
+                cmpb    #PLAY-AH-RMARGIN-2
+                bcc     rd_stop
+                jsr     rclear
+                bcs     rd_stop
+                ldaa    rs_x
+                ldab    rs_y
+                jsr     rovl
+                bcs     rd_stop
+                jsr     shots_flip      ; (its box cleared: the shots off it a
+                ldx     rp_             ; ... moment)
+                jsr     rbox_clear
+                jsr     shots_flip
+                ldx     rp_
+                ldaa    rs_x
+                staa    rx
+                suba    #thug0_PADX
+                staa    O_X,x
+                ldaa    rs_y
+                staa    ry
+                suba    #thug0_PADY
+                staa    O_Y,x
+                dec     R_SPD,x
+                beq     rd_end
+                jmp     rm_obj
+rd_stop:        ldx     rp_
+                clr     R_SPD,x
+rd_end:         jsr     rnd             ; (squats DORK_SQUAT to +31 thinks)
+                anda    #31
+                adda    #DORK_SQUAT
+                ldx     rp_
+                staa    R_TMR,x
+                jmp     rm_obj
 
 ; rgrow_x: A = x, B = y: a robot a pixel across (rdx) to there: carry
 ; set if it can't; rgrow_y the same down (rdy).  Where it is now is clear
@@ -3212,7 +3395,15 @@ rm_go:          tst     rhalf           ; not its turn: stands
                 jmp     rm_anim
 +
                 endif
-                jsr     rtarget         ; (where it heads: Amos, or the way to
+                ldx     rp_             ; (its kind's own ways)
+                ldaa    R_TYPE,x
+                cmpa    #RT_GOON
+                bne     +
+                jmp     rm_goon
++               cmpa    #RT_DORK
+                bne     +
+                jmp     rm_dork
++               jsr     rtarget         ; (where it heads: Amos, or the way to
                 clr     rdx             ; ... him round the barriers)
                 clr     rdy
                 ldaa    tgx             ; that way (a pixel's slack)
@@ -3246,6 +3437,10 @@ rm_step:        clr     rblk
                 ldaa    R_SPD,x         ; (its own speed: no two in step)
                 bne     +
                 ldaa    #THUG_SPD
++               ldab    R_TYPE,x        ; (a Goon: across half its speed down,
+                cmpb    #RT_GOON        ; ... a pixel across to two lines: the
+                bne     +               ; ... screen's true diagonal)
+                lsra
 +               adda    O_XF,x
                 staa    O_XF,x
                 bcc     rm_y
@@ -3262,7 +3457,9 @@ rm_step:        clr     rblk
                 adda    rdx
                 staa    rx
                 bra     rm_y
-rm_xb:          inc     rblk
+rm_xb:          ldaa    rblk            ; (blocked across: bit 0)
+                oraa    #1
+                staa    rblk
 rm_y:           ldx     rp_             ; down the same
                 ldaa    rdy
                 beq     rm_anim
@@ -3285,8 +3482,20 @@ rm_y:           ldx     rp_             ; down the same
                 adda    rdy
                 staa    ry
                 bra     rm_anim
-rm_yb:          inc     rblk
-rm_anim:
+rm_yb:          ldaa    rblk            ; (down: bit 1)
+                oraa    #2
+                staa    rblk
+rm_anim:        ldx     rp_
+                ldaa    R_TYPE,x
+                cmpa    #RT_THUG        ; (a Thug's legs; a Goon bounces off
+                beq     rm_frame        ; ... what stops it: that way turned
+                cmpa    #RT_GOON        ; ... back)
+                bne     rm_obj
+                ldaa    R_AIM,x
+                eora    rblk
+                staa    R_AIM,x
+                clr     rblk
+                bra     rm_obj
 rm_frame:       ldx     rp_             ; its legs: a step every 8 frames, a
                 ldaa    rx              ; ... frame changed only when it hasn't
                 cmpa    rox             ; ... moved (no trail: see robots.spr)
@@ -3742,13 +3951,21 @@ rh_in:          stx     rp_             ; hit: the shot's last image XORed off
                 ldx     #0
                 stx     sfl_skip
                 ldx     rp_
+                ldaa    R_TYPE,x        ; (its kind: its points, below)
+                staa    rh_kind
                 ldd     #rnone_dsc      ; (the manager draws nothing of it)
                 std     O_SPR,x
                 ldaa    #RT_DIE
                 staa    R_TYPE,x
                 ldaa    #RDIE_T
                 staa    R_TMR,x
-                ldaa    #$10            ; (10 points: BCD, the tens)
+                ldaa    rh_kind         ; (its points: 10 a Thug, 20 a Goon, 30
+                bne     +               ; ... a Dork: BCD, the tens; a kind of 0,
+                ldaa    #RT_THUG        ; ... a test's: a Thug's)
++               asla
+                asla
+                asla
+                asla
                 jsr     add_tens
                 jsr     st_score
                 ldx     #fx_robot
@@ -5353,6 +5570,7 @@ shots           rmb     NSHOT*SHREC     ; Amos's shots
 tc_r0           rmb     1               ; (touch's quick look: the first row,
 tc_nr           rmb     1               ; ... the rows,
 tc_p            rmb     2               ; ... the first cell)
+rh_kind         rmb     1               ; (robot_hit: the kind shot)
 rd_tab          rmb     3*MAXR          ; (robots_draw: each robot's last place, frame,
 rdp             rmb     2               ; ... its entry,
 rd_tbl          rmb     2               ; ... its draw table)

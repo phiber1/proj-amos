@@ -423,7 +423,7 @@ closer = len(r1) == len(r0) and sum(map(dist, r1)) < sum(map(dist, r0)) or o[2][
 a0 = at("robs")
 o = mems(run(GO1 + [f'poke:{a0},5F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12',
                     f'until:{at("lp_end")}', f'mem:{a0}+8', RB, f'mem:{at("score")},3'], robots=True)) \
-    if False else mems(run(GO1 + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12',
+    if False else mems(run(GO1 + [f'poke:{a0},4F004D0000000000{SYM["thug0_dsc"]:04X}0100', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:12',
                                   f'until:{at("lp_end")}', RB, f'mem:{at("score")},3'], robots=True))
 shot = len(robots_of(o[0])) == len(r0) - 1 and o[1].hex() == '000010'
 o = mems(run(GO1 + [f'poke:{a0},3F004D00', 'frames:3', f'mem:{at("dead")},1'], robots=True))
