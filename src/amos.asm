@@ -219,8 +219,8 @@ MAXR            equ     8               ; robots in a room at most
 #endif
 R_TYPE          equ     O_USER          ; a robot's own bytes: its type,
 R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
-R_DX            equ     O_USER+2        ; ... that way
-R_DY            equ     O_USER+3
+R_SPD           equ     O_USER+2        ; ... its own speed (0: THUG_SPD),
+R_AIM           equ     O_USER+3        ; ... its own aim (pixels off: signed)
 RT_THUG         equ     1               ; (types)
 RT_DIE          equ     $FF             ; (shot: scrambled, R_TMR frames left)
 RDIE_T          equ     12/UPDATE       ; passes a robot shot is scrambled (12 frames)
@@ -2759,6 +2759,10 @@ rn_far:         ldaa    rx
                 ldab    ry
                 jsr     rclear          ; (clear of the walls)
                 bcs     rn_bad
+                ldaa    rx              ; (and of the robots placed: none
+                ldab    ry              ; ... on another)
+                jsr     rovl
+                bcs     rn_bad
                 ldx     rp_             ; placed: a Thug
                 ldaa    rx
                 suba    #thug0_PADX
@@ -2776,6 +2780,18 @@ rn_far:         ldaa    rx
                 ldaa    #RT_THUG
                 staa    R_TYPE,x
                 clr     R_TMR,x
+                jsr     rnd             ; (its own speed: THUG_SPD, 20% either
+                ldab    #$40            ; ... way)
+                mul
+                adda    #THUG_SPD-$20
+                ldx     rp_
+                staa    R_SPD,x
+                jsr     rnd             ; (its own aim: -6 to 6)
+                ldab    #13
+                mul
+                suba    #6
+                ldx     rp_
+                staa    R_AIM,x
                 ldab    #OBJ_SIZE
                 abx
                 stx     rp_
@@ -2903,9 +2919,14 @@ rgrow_x:
 rgx_l:          anda    #3              ; (left: its first, (x-1)/4, new if x
                 pula                    ; ... is a byte's first pixel)
                 beq     rg_full
-                clc
-                rts
-rg_full:        jmp     rclear
+                jmp     rsep_x
+rg_full:        psha
+                pshb
+                jsr     rclear
+                pulb
+                pula
+                bcs     rg_no
+                jmp     rsep_x
 rg_no:          sec
                 rts
 rgrow_y:
@@ -2928,7 +2949,114 @@ rgy_u:          stab    t2
                 cmpb    t2
                 pula
                 pulb
-                beq     rg_full
+                bne     rsep_y
+                psha
+                pshb
+                jsr     rclear
+                pulb
+                pula
+                bcs     rg_no
+                jmp     rsep_y
+
+; rsep_x: A = x, B = y, a robot's move across to there (rp_ the robot,
+; rx its x now): carry set if it'd be on another robot and nearer it
+; (none walks into another: they queue, spread; a move apart always
+; allowed); rsep_y the same down (ry).  rovl: A, B: carry set if a box
+; there is on any robot (placing).
+rsep_x:
+                clr     rs_axis
+                bra     rs_go
+rsep_y:         pshb                    ; (rs_axis 1: down)
+                ldab    #1
+                stab    rs_axis
+                pulb
+rs_go:          staa    rs_x
+                stab    rs_y
+                ldx     #robs
+rs_next:        cpx     rp_             ; (not itself)
+                beq     rs_skip
+                ldd     O_SPR,x
+                beq     rs_skip
+                ldaa    R_TYPE,x        ; (nor one shot)
+                cmpa    #RT_DIE
+                beq     rs_skip
+                ldaa    O_X,x           ; (on it there?)
+                adda    #thug0_PADX
+                suba    rs_x
+                adda    #AW-1
+                cmpa    #2*AW-1
+                bcc     rs_skip
+                ldaa    O_Y,x
+                adda    #thug0_PADY
+                suba    rs_y
+                adda    #AH-1
+                cmpa    #2*AH-1
+                bcc     rs_skip
+                tst     rs_axis         ; (nearer it that way?)
+                bne     rs_down
+                ldaa    O_X,x
+                adda    #thug0_PADX
+                tab
+                suba    rx
+                bsr     rs_abs
+                staa    rs_d
+                tba
+                suba    rs_x
+                bsr     rs_abs
+                cmpa    rs_d
+                bcs     rs_no
+                bra     rs_skip
+rs_down:        ldaa    O_Y,x
+                adda    #thug0_PADY
+                tab
+                suba    ry
+                bsr     rs_abs
+                staa    rs_d
+                tba
+                suba    rs_y
+                bsr     rs_abs
+                cmpa    rs_d
+                bcs     rs_no
+rs_skip:        ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     rs_next
+                ldaa    rs_x
+                ldab    rs_y
+                clc
+                rts
+rs_no:          ldaa    rs_x
+                ldab    rs_y
+                sec
+                rts
+rs_abs:         tsta
+                bpl     +
+                nega
++               rts
+rovl:
+                staa    rs_x
+                stab    rs_y
+                ldx     #robs
+rv_next:        cpx     rp_
+                beq     rv_skip
+                ldd     O_SPR,x
+                beq     rv_skip
+                ldaa    O_X,x
+                adda    #thug0_PADX
+                suba    rs_x
+                adda    #AW-1
+                cmpa    #2*AW-1
+                bcc     rv_skip
+                ldaa    O_Y,x
+                adda    #thug0_PADY
+                suba    rs_y
+                adda    #AH-1
+                cmpa    #2*AH-1
+                bcs     rs_no
+rv_skip:        ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     rv_next
                 clc
                 rts
 
@@ -3026,8 +3154,10 @@ rm_step:        clr     rblk
                 ldx     rp_             ; across: a pixel when the fraction carries
                 ldaa    rdx
                 beq     rm_y
-                ldaa    O_XF,x
-                adda    #THUG_SPD
+                ldaa    R_SPD,x         ; (its own speed: no two in step)
+                bne     +
+                ldaa    #THUG_SPD
++               adda    O_XF,x
                 staa    O_XF,x
                 bcc     rm_y
                 ldaa    rx
@@ -3047,8 +3177,10 @@ rm_xb:          inc     rblk
 rm_y:           ldx     rp_             ; down the same
                 ldaa    rdy
                 beq     rm_anim
-                ldaa    O_YF,x
-                adda    #THUG_SPD
+                ldaa    R_SPD,x
+                bne     +
+                ldaa    #THUG_SPD
++               adda    O_YF,x
                 staa    O_YF,x
                 bcc     rm_anim
                 ldaa    rx
@@ -3387,11 +3519,16 @@ np_nnext:       ldx     wptr
 
 ; rtarget: the robot at (rx, ry) -> tgx, tgy: where it heads (a point)
 rtarget:
-                ldaa    ax              ; (Amos, unless the way's round)
+                ldx     rp_             ; (Amos, unless the way's round: a
+                ldab    R_AIM,x         ; ... little off his middle, its own
+                stab    t2              ; ... way: across one way, down the
+                ldaa    ax              ; ... other; no two the same)
                 adda    #AW/2
+                adda    t2
                 staa    tgx
                 ldaa    ay
                 adda    #AH/2
+                suba    t2
                 staa    tgy
                 tst     nav_on
                 beq     rt_done
@@ -3436,6 +3573,9 @@ rtarget:
                 nega
 +               adda    tgy
                 staa    tgy
+                bsr     rt_aim          ; (along the edge: its own spot)
+                adda    tgx
+                staa    tgx
                 rts
 rt_x:           ldaa    #12
                 tst     t2
@@ -3443,7 +3583,14 @@ rt_x:           ldaa    #12
                 nega
 +               adda    tgx
                 staa    tgx
+                bsr     rt_aim
+                adda    tgy
+                staa    tgy
 rt_done:        rts
+rt_aim:         ldx     rp_             ; (A: half its aim, signed)
+                ldaa    R_AIM,x
+                asra
+                rts
 
 nav_edges:      ; (a place, another, the barrier segment between them ($FF:
                 ; ... none), the middle of their shared edge: x, y)
@@ -4998,6 +5145,10 @@ rdx             rmb     1               ; ... its way,
 rdy             rmb     1
 rblk            rmb     1               ; ... (blocked),
 rhalf           rmb     1               ; ... (its turn to move: 0),
+rs_x            rmb     1               ; ... (rsep, rovl: the place,
+rs_y            rmb     1
+rs_axis         rmb     1               ; ... the way: 0 across, 1 down,
+rs_d            rmb     1               ; ... the distance now),
 rm_scr          rmb     2               ; ... (its debris: a screen byte,
 rm_mp           rmb     2               ; ... its outline's line,
 rm_sh           rmb     1               ; ... the shift,
