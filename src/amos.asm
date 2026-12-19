@@ -2635,7 +2635,45 @@ pa_row:         ldx     wptr
 ; wall's or rock's: each of his 12 rows, each of the 3 bytes it covers,
 ; his pixels there against the cells' solid ones
 touch:
-                ldab    ty              ; his top line: its cell row, its line
+                tst     chal_on         ; (quick: no challenge's walls, and
+                bne     tc_full         ; ... every cell his box is in floor:
+                ldaa    #171            ; ... nothing to touch; most of the
+                ldab    ty              ; ... time, far cheaper than his 36
+                mul                     ; ... bytes' pixels)
+                lsra
+                lsra
+                staa    tc_r0           ; (his top's row: ty / 6,
+                ldaa    #171
+                ldab    ty
+                addb    #AH-1
+                mul
+                lsra
+                lsra
+                suba    tc_r0           ; ... his bottom's, the rows between)
+                inca
+                staa    tc_nr
+                ldab    tc_r0
+                incb
+                ldaa    #CROW
+                mul
+                addd    #cells+1
+                std     tc_p
+                ldab    tx
+                lsrb
+                lsrb
+                ldx     tc_p
+                abx
+tc_q:           ldaa    0,x
+                oraa    1,x
+                oraa    2,x
+                bne     tc_full
+                ldab    #CROW
+                abx
+                dec     tc_nr
+                bne     tc_q
+                clc
+                rts
+tc_full:        ldab    ty              ; his top line: its cell row, its line
                 clra
 -               cmpb    #CY
                 bcs     +
@@ -5300,6 +5338,9 @@ aimdir          rmb     1               ; a gathering shot's way (direction bits
 aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)
 shots           rmb     NSHOT*SHREC     ; Amos's shots
+tc_r0           rmb     1               ; (touch's quick look: the first row,
+tc_nr           rmb     1               ; ... the rows,
+tc_p            rmb     2               ; ... the first cell)
 rd_tab          rmb     3*MAXR          ; (robots_draw: each robot's last place, frame,
 rdp             rmb     2               ; ... its entry,
 rd_tbl          rmb     2               ; ... its draw table)
