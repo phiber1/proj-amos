@@ -238,8 +238,7 @@ R_ENTRY         equ     4               ; the sides they enter by
 R_FLAGS         equ     5               ; area, hall, kind
 R_SEGS          equ     6               ; barrier segments (2 bytes)
 R_GATE          equ     8               ; the exits a gate shuts
-R_SPOTS         equ     9               ; object spots (column, row: 3)
-R_GKEY          equ     15              ; the key that opens its gate (1-9)
+R_GKEY          equ     9               ; the key that opens its gate (1-9)
 F_HALL          equ     4
 
                 org     PROG_DP
@@ -1911,7 +1910,7 @@ ng_next:        inc     cx
 ; kind_of: B = a room -> A its kind (0 open, 1 start, 2 lair, 3 challenge,
 ; 4 key challenge, 5 hall)
 kind_of:
-                ldaa    #16
+                ldaa    #ROOM_SIZE
                 mul
                 addd    #rooms+R_FLAGS
                 std     tmpx
@@ -1957,8 +1956,20 @@ obj_where:
                 ldx     #box_spots
                 abx
                 bra     ow_at
-ow_rec:         ldab    #R_SPOTS
-                abx
+ow_rec:         ldx     #rspots         ; (its own spot: rspots, by room)
+                ldab    room
+ow_find:        ldaa    0,x
+                cmpa    #$FF
+                beq     ow_rnone
+                cba
+                beq     ow_rfound
+                inx
+                inx
+                inx
+                bra     ow_find
+ow_rnone:       ldx     #ow_zero        ; (none listed: the corner, never)
+                bra     ow_at
+ow_rfound:      inx
 ow_at:          ldaa    0,x             ; (column: its bytes from the one left)
                 deca
                 staa    ob_bx
@@ -2025,6 +2036,7 @@ sr_r:           rts
 ; box_spots: the 3x3 grid's boxes' middles (cell column, row: an object's
 ; picture the cell and the one left, 12 lines from 3 above the row): all
 ; floor in every open room (barriers lie only on the grid's lines)
+ow_zero:        fcb     0,0
 box_spots:      fcb     11,5, 16,5, 21,5
                 fcb     11,14, 16,14, 21,14
                 fcb     11,23, 16,23, 21,23
@@ -4332,7 +4344,7 @@ solid:
 ; segments; then the walls' codes (from the list of them made meanwhile)
 build:
                 ldab    room            ; its record
-                ldaa    #16
+                ldaa    #ROOM_SIZE
                 mul
                 addd    #rooms
                 std     rp

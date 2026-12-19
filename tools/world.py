@@ -10,7 +10,7 @@ picture of it.
                             drawn from the cells' codes) matches
                             rooms/NNN.txt drawn by rooms.py, pixel for pixel
 
-A room, 16 bytes (ROOM_SIZE):
+A room, 10 bytes (ROOM_SIZE):
 
     0-3   the rooms its N, E, S, W exits lead to ($FF: no exit)
     4     the side each exit enters by, two bits each (N in bits 7-6,
@@ -22,8 +22,12 @@ A room, 16 bytes (ROOM_SIZE):
     6-7   the barrier segments (bit i: SEG i; 12 of them)
     8     the exits a gate shuts (bit 3 N, 2 E, 1 S, 0 W): a locked
           link's, on both its rooms' sides, till its keyhole's opened
-    9-14  three object spots: cell column, cell row
-    15    the key that opens this room's gate (1-9: a-i; 0: none)
+    9     the key that opens this room's gate (1-9: a-i; 0: none)
+
+The object spots (rspots): an open room's object goes in one of the 3x3
+grid's boxes (the game picks); a keyhole's, a challenge's (and the
+lair's) on its room's first spot: room, cell column, cell row, for those
+rooms only ($FF ends the list).
 
 A wall cell's code: its rock neighbors in the high nibble, its wall
 neighbors in the low one (bit 3 left, 2 right, 1 up, 0 down; the screen's
@@ -239,10 +243,21 @@ def record(w, n):
     mask = sum(1 << rooms.SEGS.index(e) for e in es)
     k = w.kind(n)
     flags = "ABCD".index(w.at[n][0]) | (4 if k == "H" else 0) | KINDS.index(k) << 3
+    return dest + [entry, flags, mask >> 8, mask & 255, lock, gkey]
+
+
+def first_spot(n):
+    """a room's first object spot (a fixed one first): cell column, row"""
     spots = [(x, y) for y, r in enumerate(rooms.read(n)) for x, c in enumerate(r) if c in "*?"]
-    spots.sort(key=lambda s: (rooms.read(n)[s[1]][s[0]] != "?", s[1], s[0]))   # (a fixed one first)
-    spots = (spots + [(0, 0)] * 3)[:3]
-    return dest + [entry, flags, mask >> 8, mask & 255, lock] + [v for s in spots for v in s] + [gkey]
+    spots.sort(key=lambda s: (rooms.read(n)[s[1]][s[0]] != "?", s[1], s[0]))
+    return spots[0] if spots else None
+
+
+def fixed_spot_rooms(w):
+    """the rooms whose object keeps its own spot: a keyhole's, a
+    challenge's, the lair's (not an open room's, the start's)"""
+    holes = {maps.keyhole_room(w, k) for k in maps.KEYS}
+    return sorted(n for n in w.at if (n in holes or w.kind(n) not in "OSH") and first_spot(n))
 
 
 def walls_listed(w):
@@ -312,7 +327,7 @@ def variants(w):
 def inc(w, out):
     L = ["; world.inc: made by tools/world.py from maps/ and rooms/ (don't edit)",
          f"NROOMS          equ     {len(w.at)}",
-         "ROOM_SIZE       equ     16",
+         "ROOM_SIZE       equ     10",
          f"TILE_W          equ     {TILE_W}",
          f"TILE_H          equ     {TILE_H}",
          f"START_ROOM      equ     {w.find('S')}",
@@ -321,7 +336,8 @@ def inc(w, out):
         L.append(f"{label}:")
         for i in range(0, len(vals), per):
             L.append("                fcb     " + ",".join(f"${v:02X}" for v in vals[i:i + per]))
-    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)])
+    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)], per=10)
+    fcb("rspots", [v for n in fixed_spot_rooms(w) for v in (n,) + first_spot(n)] + [0xFF])
     fcb("seg_tab", [v for s in segs() for v in s])
     L.append(f"MAX_WALLS       equ     {walls_listed(w)}")
     codes = wall_codes(w)

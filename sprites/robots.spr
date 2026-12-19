@@ -5,7 +5,7 @@
 # a pixel apart, and it changes frame only when it doesn't move: its halo
 # always clears what the old frame leaves (no trail).
 
-sprite thug0 artifact halo 1
+sprite thug0 artifact halo 1 noerase
 ..OOOO..
 .OOOOOO.
 .OWOOWO.
@@ -20,7 +20,7 @@ O.OOOO.O
 .OO..OO.
 end
 
-sprite thug1 artifact halo 1
+sprite thug1 artifact halo 1 noerase
 ..OOOO..
 .OOOOOO.
 .OWOOWO.
@@ -33,4 +33,36 @@ O.OOOO.O
 ..O..O..
 .O....O.
 .O....O.
+end
+
+# A Goon: an X-copter, its four rotor arms on the diagonals (it moves only
+# along them).  A Dork: a spring hopper (it darts in hops, at right angles).
+sprite goon0 artifact halo 1 noerase
+WW....WW
+WWB..BWW
+..B..B..
+...BB...
+..BBBB..
+..BWWB..
+..BWWB..
+..BBBB..
+...BB...
+..B..B..
+WWB..BWW
+WW....WW
+end
+
+sprite dork0 artifact halo 1 noerase
+..WWWW..
+.WBWWBW.
+.WWWWWW.
+..WWWW..
+...OO...
+..O..O..
+...OO...
+..O..O..
+...OO...
+..O..O..
+.WWWWWW.
+WWWWWWWW
 end
