@@ -351,7 +351,7 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 jsr     shots_flip
                 ldaa    ob_kind
                 ldx     ob_scr
-                jsr     pic
+                jsr     pic_over        ; (over the robot: its pixels only)
                 jsr     shots_flip
 +
                 jsr     shots_move
@@ -1852,6 +1852,49 @@ pic:
                 dec     cnt
                 bne     -
                 rts
+; pic_over: pic, but only the picture's own pixels (its black ones
+; leave what's there: a robot passing over it shows round it, not behind
+; a black box)
+pic_over:
+                stx     dst
+                ldab    #OBJ_H*2
+                mul
+                addd    #obj_art
+                std     wptr
+                ldaa    #OBJ_H
+                staa    cnt
+po_line:        ldx     wptr
+                ldaa    0,x
+                ldx     dst
+                bsr     po_byte
+                ldx     wptr
+                ldaa    1,x
+                inx
+                inx
+                stx     wptr
+                ldx     dst
+                inx
+                bsr     po_byte
+                ldx     dst
+                ldab    #32
+                abx
+                stx     dst
+                dec     cnt
+                bne     po_line
+                rts
+po_byte:        staa    po_a            ; (A over X's byte: its mask, a pixel
+                lsra                    ; ... on if either of its 2 bits is)
+                oraa    po_a
+                anda    #$55
+                staa    po_m
+                asla
+                oraa    po_m
+                coma
+                anda    0,x
+                oraa    po_a
+                staa    0,x
+                rts
+
 ; pic_clear: X = a picture's top-left screen byte: black
 pic_clear:
                 ldaa    #OBJ_H
@@ -3810,11 +3853,14 @@ bs_skip:        ldx     wptr
                 stx     cp
 bc_next:        ldx     cp
                 cpx     wl_end
-                beq     bc_done
-                ldx     0,x             ; (X: the wall's up neighbor)
+                bne     +
+                jmp     bc_done
++               ldx     0,x             ; (X: the wall's up neighbor)
                 ldaa    CROW,x          ; (made floor by a later box: not
                 cmpa    #WALL_NEW       ; ... a wall now)
-                bne     bc_skip
+                beq     +
+                jmp     bc_skip
++
                 clrb                    ; its code: rock neighbors high,
                 ldaa    CROW-1,x        ; ... wall neighbors low (left,
                 beq     +               ; ... right, up, down)
@@ -3844,6 +3890,42 @@ bc_uw:          orab    #$02
                 orab    #$10
                 bra     +
 bc_dw:          orab    #$01
++               ldaa    CROW-1,x        ; (at the screen's edge, a wall running
+                cmpa    #$FE            ; ... straight to it, no wall across:
+                bne     +               ; ... on through it, to the edge's
+                tba                     ; ... last pixel, not short of it)
+                anda    #$07            ; (left edge: right, not up or down)
+                cmpa    #$04
+                bne     +
+                andb    #$7F
+                orab    #$08
++               ldaa    CROW+1,x
+                cmpa    #$FE
+                bne     +
+                tba                     ; (right edge: left, not up or down)
+                anda    #$0B
+                cmpa    #$08
+                bne     +
+                andb    #$BF
+                orab    #$04
++               ldaa    0,x
+                cmpa    #$FE
+                bne     +
+                tba                     ; (top: down, not left or right)
+                anda    #$0D
+                cmpa    #$01
+                bne     +
+                andb    #$DF
+                orab    #$02
++               ldaa    2*CROW,x
+                cmpa    #$FE
+                bne     +
+                tba                     ; (bottom: up, not left or right)
+                anda    #$0E
+                cmpa    #$02
+                bne     +
+                andb    #$EF
+                orab    #$01
 +               stx     tmpx            ; (its slot)
                 ldx     #wslot
                 abx
@@ -3854,7 +3936,7 @@ bc_skip:        ldx     cp
                 inx
                 inx
                 stx     cp
-                bra     bc_next
+                jmp     bc_next
 bc_done:        rts
 
 ; fill_row: X = a row, D = a pair of bytes: its 34 cells them
@@ -4643,6 +4725,8 @@ sh_near         rmb     NSHOT           ; (shots_hide: each shot off by a robot,
 snp             rmb     2               ; ... its mark,
 sn_x            rmb     1               ; ... its point)
 sn_y            rmb     1
+po_a            rmb     1               ; (pic_over: a byte of the picture,
+po_m            rmb     1               ; ... its mask)
 sfl_save        rmb     2               ; (shots_flip: shp kept,
 sfl_skip        rmb     2               ; ... the shot not to flip: 0, none)
 shp             rmb     2               ; (a shot,

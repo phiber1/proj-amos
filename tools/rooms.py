@@ -177,6 +177,17 @@ def raster(g, area, rock=None):
     p = [[K] * 128 for _ in range(PLAY)]
     solid = [[False] * 128 for _ in range(PLAY)]    # (a wall's own pixels: deadly)
     at = lambda x, y: g[y][x] if 0 <= x < COLS and 0 <= y < ROWS else None
+
+    def wl(cx, cy, dx, dy):
+        """a wall that way: a wall cell, or beyond the screen's edge when the
+        wall runs straight to it (a wall the other way, none across)"""
+        n = at(cx + dx, cy + dy)
+        if n == "#":
+            return True
+        if n is not None:
+            return False
+        across = at(cx + dy, cy + dx) == "#" or at(cx - dy, cy - dx) == "#"
+        return at(cx - dx, cy - dy) == "#" and not across
     for cy in range(ROWS):
         for cx in range(COLS):
             ch = g[cy][cx]
@@ -189,7 +200,7 @@ def raster(g, area, rock=None):
             elif ch == "#":
                 # rock on a side: the cell's half that way rock too
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    if at(cx + dx, cy + dy) in ("R", None):     # (beyond the screen: rock)
+                    if at(cx + dx, cy + dy) in ("R", None) and not wl(cx, cy, dx, dy):   # (beyond the screen: rock)
                         xs = range(x0 + 2, x0 + 4) if dx > 0 else range(x0, x0 + 2) if dx < 0 else range(x0, x0 + 4)
                         ys = range(y0 + 3, y0 + 6) if dy > 0 else range(y0, y0 + 3) if dy < 0 else range(y0, y0 + 6)
                         for y in ys:
@@ -197,14 +208,14 @@ def raster(g, area, rock=None):
                                 p[y][x] = rock(x, y)
                                 solid[y][x] = True
                 xs, ys = [x0 + 1, x0 + 3], [y0 + 2, y0 + 5]     # the wall's middle
-                if at(cx - 1, cy) == "#": xs[0] = x0
-                if at(cx + 1, cy) == "#": xs[1] = x0 + 4
+                if wl(cx, cy, -1, 0): xs[0] = x0
+                if wl(cx, cy, 1, 0): xs[1] = x0 + 4
                 for y in range(ys[0], ys[1]):
                     for x in range(xs[0], xs[1]):
                         p[y][x] = wall(x, y); solid[y][x] = True
                 xs, ys = [x0 + 1, x0 + 3], [y0 + 2, y0 + 5]
-                if at(cx, cy - 1) == "#": ys[0] = y0
-                if at(cx, cy + 1) == "#": ys[1] = y0 + 6
+                if wl(cx, cy, 0, -1): ys[0] = y0
+                if wl(cx, cy, 0, 1): ys[1] = y0 + 6
                 for y in range(ys[0], ys[1]):
                     for x in range(xs[0], xs[1]):
                         p[y][x] = wall(x, y); solid[y][x] = True

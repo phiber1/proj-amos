@@ -116,6 +116,13 @@ def cells(g):
                 nb = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
                 rock = sum(8 >> i for i, (u, v) in enumerate(nb) if at(u, v) in ("R", None))
                 wall = sum(8 >> i for i, (u, v) in enumerate(nb) if at(u, v) == "#")
+                # at the screen's edge, a wall running straight to it (none
+                # across): on through it, to the edge's last pixel
+                for edge, bit, mask, want in ((x == 0, 8, 7, 4), (x == COLS - 1, 4, 11, 8),
+                                              (y == 0, 2, 13, 1), (y == ROWS - 1, 1, 14, 2)):
+                    if edge and wall & mask == want:
+                        rock &= ~bit
+                        wall |= bit
                 row.append(rock << 4 | wall)
             else:
                 row.append(0)
