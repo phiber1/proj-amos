@@ -66,16 +66,16 @@ WW...
 WWW..
 end
 
-# The robots' shots: small, round, the shooter's color (a Thug's orange, a
-# Goon's blue), one shape every way.
+# The robots' shots: small, round, white as Amos's (they stand out; Mark),
+# one shape every way (a Thug's, a Goon's).
 sprite shot_rt artifact
-OO
-OO
-OO
+WW
+WW
+WW
 end
 
 sprite shot_rg artifact
-BB
-BB
-BB
+WW
+WW
+WW
 end
