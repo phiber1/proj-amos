@@ -216,9 +216,6 @@ KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them
 KEYS_B          equ     10              ; ... their first byte across (pixel 40)
 
 MAXR            equ     8               ; robots in a room at most
-#ifndef RMAX
-#define RMAX 6                          /* a room's robots: 1 to RMAX, each as likely */
-#endif
 R_TYPE          equ     O_USER          ; a robot's own bytes: its type,
 R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
 R_SPD           equ     O_USER+2        ; ... its own speed (0: THUG_SPD),
@@ -2824,7 +2821,7 @@ robots_on:
                 rts
 rn_some:        ldx     #robs
                 stx     rp_
-rn_one:         ldaa    #40             ; (tries for a clear place)
+rn_one:         ldaa    #60             ; (tries for a clear place)
                 staa    rtry
 rn_try:         jsr     rnd             ; a place: x 8 .. 128-AW-2, y 8 ..
                 ldab    #128-AW-9       ; ... PLAY-AH-9 (scaled: every try
@@ -2855,10 +2852,14 @@ rn_far:         ldaa    rx
                 ldab    ry
                 jsr     rclear          ; (clear of the walls)
                 bcs     rn_bad2
-                ldaa    rx              ; (and of the robots placed: none
-                ldab    ry              ; ... on another)
+                ldaa    rtry            ; (and of the robots placed, the first
+                cmpa    #30             ; ... 30 tries: none on another; then
+                bls     +               ; ... any (a narrow hall: they spread)
+                ldaa    rx
+                ldab    ry
                 jsr     rovl
                 bcs     rn_bad2
++
                 ldx     rp_             ; placed: a Thug
                 ldaa    rx
                 suba    #thug0_PADX
@@ -2944,10 +2945,14 @@ rcount:
 rc_chal:        tst     chal_on         ; (walls down: cleared, beaten, its
                 bne     rc_none         ; ... object taken: an open room's)
 rc_some:        jsr     rnd             ; an open room or a hall alike, any
-                ldab    #RMAX           ; ... area (Mark: no empty corridors;
-                mul                     ; ... the same everywhere): 1 to RMAX,
-                inca                    ; ... each as likely, afresh each time
-                rts                     ; ... it's entered and after a death
+                ldab    #21             ; ... area: 1 to 6, the more the likelier
+                mul                     ; ... (1 in 21, 2 in 21 ... 6 in 21: in
+                tab                     ; ... and out again for an easy room
+                ldx     #rc_odds        ; ... doesn't pay, Mark), afresh each
+                abx                     ; ... time it's entered, after a death
+                ldaa    0,x
+                rts
+rc_odds:        fcb     1,2,2,3,3,3,4,4,4,4,5,5,5,5,5,6,6,6,6,6,6
 rc_none:        clra
                 rts
 
@@ -3830,6 +3835,7 @@ np_nnext:       ldx     wptr
                 jmp     np_take
 
 ; rtarget: the robot at (rx, ry) -> tgx, tgy: where it heads (a point)
+rt_ret:         rts
 rtarget:
                 ldx     rp_             ; (Amos, unless the way's round: a
                 ldab    R_AIM,x         ; ... little off his middle, its own
@@ -3843,7 +3849,7 @@ rtarget:
                 suba    t2
                 staa    tgy
                 tst     nav_on
-                beq     rt_done
+                beq     rt_ret
                 ldaa    rx
                 adda    #AW/2
                 ldab    ry
@@ -3851,13 +3857,13 @@ rtarget:
                 jsr     node_of
                 staa    rnode
                 cmpa    amos_node
-                beq     rt_done
+                beq     rt_ret
                 ldx     #nav_next
                 tab
                 abx
                 ldab    0,x
                 cmpb    #$FF
-                beq     rt_done         ; (no way: straight for him)
+                beq     rt_ret         ; (no way: straight for him)
                 stab    tmp             ; (the edge)
                 ldaa    #5
                 mul
@@ -3885,24 +3891,37 @@ rtarget:
                 nega
 +               adda    tgy
                 staa    tgy
-                bsr     rt_aim          ; (along the edge: its own spot)
-                adda    tgx
-                staa    tgx
-                rts
+                ldaa    rx              ; (not lined up with the way through
+                adda    #AW/2           ; ... yet: across first, in its own
+                suba    tgx             ; ... place; going straight for the
+                bsr     rt_abs          ; ... far side it could catch a
+                cmpa    #1              ; ... barrier's corner, held both ways:
+                                        ; ... the way's middle, no aim of its own)
+                bls     +
+                ldaa    ry
+                adda    #AH/2
+                staa    tgy
++               rts
 rt_x:           ldaa    #12
                 tst     t2
                 bpl     +
                 nega
 +               adda    tgx
                 staa    tgx
-                bsr     rt_aim
-                adda    tgy
-                staa    tgy
+                ldaa    ry              ; (not lined up: down first)
+                adda    #AH/2
+                suba    tgy
+                bsr     rt_abs
+                cmpa    #8
+                bls     rt_done
+                ldaa    rx
+                adda    #AW/2
+                staa    tgx
 rt_done:        rts
-rt_aim:         ldx     rp_             ; (A: half its aim, signed)
-                ldaa    R_AIM,x
-                asra
-                rts
+rt_abs:         tsta
+                bpl     +
+                nega
++               rts
 
 nav_edges:      ; (a place, another, the barrier segment between them ($FF:
                 ; ... none), the middle of their shared edge: x, y)
