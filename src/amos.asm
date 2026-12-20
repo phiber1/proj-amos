@@ -3161,8 +3161,9 @@ rd_land:        ldaa    rs_x
                 ldx     rp_             ; ... moment)
                 jsr     rbox_clear
                 jsr     shots_flip
-                ldx     rp_
-                ldaa    rs_x
+                jsr     rob_obj         ; (on the object, where it was: the
+                ldx     rp_             ; ... object drawn again, its box
+                ldaa    rs_x            ; ... cleared over it)
                 staa    rx
                 suba    #thug0_PADX
                 staa    O_X,x
@@ -3184,6 +3185,24 @@ rd_end:         jsr     rnd             ; (squats DORK_SQUAT to +31 thinks)
                 ldx     rp_
                 staa    R_TMR,x
                 jmp     rm_obj
+
+; rob_obj: a robot at (rx, ry) on the room's object (if shown): the
+; object drawn again after the robots (ob_redraw)
+rob_obj:
+                tst     ob_on
+                beq     ro_r
+                ldaa    rx
+                suba    ob_x
+                adda    #AW
+                cmpa    #2*AW+1
+                bcc     ro_r
+                ldaa    ry
+                suba    ob_y
+                adda    #AH
+                cmpa    #2*AH+1
+                bcc     ro_r
+                inc     ob_redraw
+ro_r:           rts
 
 ; rgrow_x: A = x, B = y: a robot a pixel across (rdx) to there: carry
 ; set if it can't; rgrow_y the same down (rdy).  Where it is now is clear
@@ -3539,19 +3558,8 @@ rm_frame:       ldx     rp_             ; its legs: a step every 8 frames, a
                 bra     rm_fset
 rm_f1:          ldd     #thug1_dsc
 rm_fset:        std     O_SPR,x
-rm_obj:         tst     ob_on           ; on the room's object: it's drawn again
-                beq     rm_skip         ; ... after the robots
-                ldaa    rx
-                suba    ob_x
-                adda    #AW
-                cmpa    #2*AW+1
-                bcc     rm_skip
-                ldaa    ry
-                suba    ob_y
-                adda    #AH
-                cmpa    #2*AH+1
-                bcc     rm_skip
-                inc     ob_redraw
+rm_obj:         jsr     rob_obj         ; on the room's object: it's drawn again
+                                        ; ... after the robots
 rm_skip:        ldx     rp_
                 ldab    #OBJ_SIZE
                 abx

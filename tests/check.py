@@ -57,6 +57,7 @@ emulator (its tests/headless); make check runs it.
   rwalls   robots chasing Amos about four rooms, read every 10 frames:
            never on a wall
   far      a Thug far below Amos in a vertical hall: comes up toward him
+  objhop   a Dork hops off the room's question mark, each way: it's whole
   quick    a room's last Thug shot: Amos quick-steps (faster, quicker
            steps); the next room: his walking pace again
   reroll   room 001 entered again and again: its robots' count and its
@@ -534,6 +535,23 @@ o = mems(run(['frames:25', f'poke:{at("room")},07', f'poke:{at("ex")},3C02', f'p
               f'poke:{at("robs")},{59:02X}00{149:02X}0000000000{SYM["thug0_dsc"]:04X}0100A000',
               f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14), 'frames:120', f'mem:{SYM["robs"] + 2:04X},1']))
 check('far', o[0][0] + 1 < 140, f'a Thug 148 lines below Amos, 2 s on: at line {o[0][0] + 1} (from 150)')
+
+# objhop: a Dork on the room's question mark hops off it, each way: the
+# question mark whole after (its box's clearing wiped it, once)
+ENTER4 = ['frames:30', f'poke:{SYM["objs"] + 4:04X},14', f'poke:{at("room")},04', f'poke:{at("ex")},0C4E',
+          f'poke:{at("goto")},01', 'frames:20', f'until:{at("lp_end")}']
+ob = mems(run(ENTER4 + [OBI]))[0]
+oa = ob[5] * 256 + ob[6]
+ARTQ = [int(v, 16) for v in re.findall(r'\$([0-9A-F]{2})', open(os.path.join(BUILD, 'objects_art.inc')).read().split('obj_art:')[1])]
+bad = []
+for way in range(4):
+    o = mems(run(ENTER4 + [f'poke:{at("nodie")},A5',
+                           f'poke:{at("robs")},{ob[3] - 1:02X}00{ob[4] - 1:02X}0000000000{SYM["dork0_dsc"]:04X}030203{way:02X}',
+                           f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14), 'frames:60', f'until:{at("lp_end")}',
+                           f'mem:{oa:04X},{12 * 32}']))
+    if any(o[0][y * 32 + x] != ARTQ[ob[1] * 24 + y * 2 + x] for y in range(12) for x in range(2)):
+        bad.append('NESW'[[1, 3, 2, 0][way]])
+check('objhop', not bad, 'a Dork hopped off the question mark each way: it whole' if not bad else 'WIPED: ' + ' '.join(bad))
 
 # quick: room 001 with one Thug (put east of Amos, in his line), shot:
 # the room cleared, Amos quick-steps (speeds, steps); a room entered: his
