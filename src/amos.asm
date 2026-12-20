@@ -4060,6 +4060,9 @@ rdn_jloop:      ldaa    rdn_j
                 beq     rdn_jnext
                 subd    #rnone_dsc
                 beq     rdn_jnext
+                ldaa    rdn_j           ; (at its new place: only one drawn
+                cmpa    rdn_i           ; ... after it, in front, needs it;
+                bcs     rdn_old         ; ... one before it is behind it)
                 ldaa    O_X,x
                 suba    rdn_nx
                 adda    #10
