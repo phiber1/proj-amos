@@ -4,8 +4,10 @@
 #
 #   make                 build/amos.bin (RUNM"AMOS" on the MCX32-SD)
 #   make run             run it in the emulator (an SD folder: build/sd)
-#   make check           the world's rules and rooms, and the game run
-#                        headless (needs the VMC10 for Linux emulator)
+#   make check           the world's rules and rooms (when changed), and the
+#                        game run headless, its checks side by side (needs
+#                        the VMC10 for Linux emulator)
+#   make check ONLY="robots rshot"   those checks alone
 #   make map             build/world.png, the four areas' maps
 #   make DEBUG=0         release build: no debug-port writes
 #   make run CPPDEFS="-DSLIT_SPD=7"   the challenges' slits faster (quarter-
@@ -72,11 +74,22 @@ run: build/amos.bin
 	cp build/amos.bin $(SD)/AMOS.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"AMOS"\nEXEC\n'
 
-check: build/amos.bin
+# check: the world's proofs (only when what they prove has changed: a
+# stamp each), then the game's checks side by side (AMOS_JOBS at a time,
+# 8; ONLY="robots rshot" for those alone)
+WORLD_IN := tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt)
+check: build/amos.bin build/maps.ok build/rooms.ok build/world.ok
+	$(NICE) python3 tests/check.py $(ONLY)
+
+build/maps.ok: tools/maps.py $(wildcard maps/*) | build
 	$(NICE) python3 tools/maps.py check
+	touch $@
+build/rooms.ok: tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt) | build
 	$(NICE) python3 tools/rooms.py check
+	touch $@
+build/world.ok: $(WORLD_IN) | build
 	$(NICE) python3 tools/world.py check
-	$(NICE) python3 tests/check.py
+	touch $@
 
 map:
 	python3 tools/maps.py png build/world.png
