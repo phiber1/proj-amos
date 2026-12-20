@@ -548,6 +548,9 @@ start:          sei
                 clr     hiscore
                 clr     hiscore+1
                 clr     hiscore+2
+                clr     ob_on           ; (nothing on the screen yet: no object,
+                clr     gate_on         ; ... gate, walls to erase)
+                clr     chal_on
                 jsr     new_game
                 jsr     frame_init
 loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
@@ -2139,13 +2142,10 @@ ng_next:        inc     cx
                 staa    ey
                 ldaa    #AF_X
                 staa    frame
-                clr     ob_on
-                clr     gate_on
-                clr     chal_on
                 clr     chal_clr
                 clr     fire_cool
-                jsr     enter
-                rts
+                jsr     enter           ; (the last game's object, gate, walls
+                rts                     ; ... erased by it: nothing left over)
 
 ; kind_of: B = a room -> A its kind (0 open, 1 start, 2 lair, 3 challenge,
 ; 4 key challenge, 5 hall)

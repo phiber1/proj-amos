@@ -60,6 +60,8 @@ emulator (its tests/headless); make check runs it.
   objhop   a Dork hops off the room's question mark, each way: it's whole
   rshot    a Thug alone in Amos's line shoots him dead; a Goon's shots go
            only diagonally
+  newgame  GAME OVER, then the new game's Room 000: nothing of the last
+           game left on the screen
   quick    a room's last Thug shot: Amos quick-steps (faster, quicker
            steps); the next room: his walking pace again
   reroll   room 001 entered again and again: its robots' count and its
@@ -574,6 +576,15 @@ o = mems(run(cmds, robots=True))
 ways = {m[3] for m in o if m[0]}
 check('rshot', bool(thug_kills and ways and ways <= {1, 3, 5, 7} and all(m[4] == 9 for m in o if m[0])),
       f'a Thug in his line: {"shot him" if thug_kills else "DIDN'T SHOOT HIM"}; a Goon\'s shots: ways {sorted(ways)} (diagonals 1 3 5 7)')
+
+# newgame: GAME OVER in a room with its object shown (one life, a Thug on
+# him), the new game's Room 000: as its model but its own object (the
+# last game's object once left on the screen)
+o = mems(run(GO1 + [f'poke:{at("lives")},01', f'poke:{at("robs")},3B004B0000000000{SYM["thug0_dsc"]:04X}0100A000',
+                    'frames:330', f'until:{at("lp_end")}', f'mem:{at("room")},1', 'mem:4000,' + str(PLAY * 32),
+                    f'mem:{at("ax")},2', OBI, GTI]))
+fresh = o[0][0] == 0 and masked(unfig(o[1], *o[2]), o[3], o[4]) == masked(unfig(model(0), *o[2]), o[3], o[4])
+check('newgame', fresh, 'after GAME OVER, Room 000 as it should be' if fresh else f'room {o[0][0]}: LEFT OVER on the screen')
 
 # quick: room 001 with one Thug (put east of Amos, in his line), shot:
 # the room cleared, Amos quick-steps (speeds, steps); a room entered: his
