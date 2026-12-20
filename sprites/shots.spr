@@ -65,3 +65,17 @@ W.W..
 WW...
 WWW..
 end
+
+# The robots' shots: small, round, the shooter's color (a Thug's orange, a
+# Goon's blue), one shape every way.
+sprite shot_rt artifact
+OO
+OO
+OO
+end
+
+sprite shot_rg artifact
+BB
+BB
+BB
+end

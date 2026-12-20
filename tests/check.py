@@ -58,6 +58,8 @@ emulator (its tests/headless); make check runs it.
            never on a wall
   far      a Thug far below Amos in a vertical hall: comes up toward him
   objhop   a Dork hops off the room's question mark, each way: it's whole
+  rshot    a Thug alone in Amos's line shoots him dead; a Goon's shots go
+           only diagonally
   quick    a room's last Thug shot: Amos quick-steps (faster, quicker
            steps); the next room: his walking pace again
   reroll   room 001 entered again and again: its robots' count and its
@@ -212,13 +214,13 @@ check('touch', o[1][0] > 0 and o[0][1] == 59 and o2[1][0] > 0 and o2[0][0] == 2,
       f'(his brim at {o2[0][0] + 1}; 2 wanted)')
 
 # shoot: from the start's way in
-SH = f'mem:{at("shots")},8'
+SH = f'mem:{at("shots")},10'                # (Amos's two: 5 bytes each)
 o = mems(run(['frames:60', 'mpjoy:0,10', 'frames:3', 'mpjoy:0,18', 'frames:6', SH, 'frames:40', SH,
               'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:6', SH, 'frames:30', SH,
               'mpjoy:0,00', 'frames:2', f'until:{at("lp_end")}', 'mem:4000,' + str(PLAY * 32), f'mem:{at("ax")},2', OBI, GTI,
               'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:5', 'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5',
               'mpjoy:0,10', 'frames:1', 'mpjoy:0,18', 'frames:5', SH]))
-on = lambda m: sum(1 for i in (0, 4) if m[i])
+on = lambda m: sum(1 for i in (0, 5) if m[i])
 clean = masked(unfig(o[4], *o[5]), o[6], o[7]) == masked(unfig(model(start), *o[5]), o[6], o[7])
 check('shoot', on(o[0]) == 1 and o[0][3] == 2 and on(o[1]) == 0 and on(o[2]) == 1 and on(o[3]) == 0
       and clean and on(o[8]) == 2,
@@ -228,7 +230,7 @@ check('shoot', on(o[0]) == 1 and o[0][3] == 2 and on(o[1]) == 0 and on(o[2]) == 
 # diagonal: up, then right a frame later (fire held), in an open room's middle
 o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:40',
               'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:1', 'mpjoy:0,19', 'frames:6', SH]))
-on = [o[0][i*4:i*4+4] for i in range(2) if o[0][i*4]]
+on = [o[0][i*5:i*5+5] for i in range(2) if o[0][i*5]]
 check('diagonal', len(on) == 1 and on[0][3] == 1,
       f'{len(on)} shot(s), going {["N","NE","E","SE","S","SW","W","NW"][on[0][3]] if on else "-"}')
 
@@ -538,20 +540,40 @@ check('far', o[0][0] + 1 < 140, f'a Thug 148 lines below Amos, 2 s on: at line {
 
 # objhop: a Dork on the room's question mark hops off it, each way: the
 # question mark whole after (its box's clearing wiped it, once)
-ENTER4 = ['frames:30', f'poke:{SYM["objs"] + 4:04X},14', f'poke:{at("room")},04', f'poke:{at("ex")},0C4E',
-          f'poke:{at("goto")},01', 'frames:20', f'until:{at("lp_end")}']
-ob = mems(run(ENTER4 + [OBI]))[0]
+for st in range(1, 200):                        # (a seed that puts it in the middle box:
+    ENTER4 = ['frames:30', f'poke:{at("seed")},{st * 97 % 65000 + 1:04X}', f'poke:{SYM["objs"] + 4:04X},14',
+              f'poke:{at("room")},04', f'poke:{at("ex")},0C4E', f'poke:{at("goto")},01', 'frames:20',
+              f'until:{at("lp_end")}']                         # ... room to hop off it every way)
+    ob = mems(run(ENTER4 + [OBI, f'mem:{at("cur_spot")},1']))
+    if ob[1][0] == 4: break
+ob = ob[0]
 oa = ob[5] * 256 + ob[6]
 ARTQ = [int(v, 16) for v in re.findall(r'\$([0-9A-F]{2})', open(os.path.join(BUILD, 'objects_art.inc')).read().split('obj_art:')[1])]
 bad = []
 for way in range(4):
     o = mems(run(ENTER4 + [f'poke:{at("nodie")},A5',
                            f'poke:{at("robs")},{ob[3] - 1:02X}00{ob[4] - 1:02X}0000000000{SYM["dork0_dsc"]:04X}030203{way:02X}',
-                           f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14), 'frames:60', f'until:{at("lp_end")}',
-                           f'mem:{oa:04X},{12 * 32}']))
+                           f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14), 'frames:20', f'until:{at("lp_end")}',
+                           f'mem:{oa:04X},{12 * 32}']))    # (its hops done, before it darts again)
     if any(o[0][y * 32 + x] != ARTQ[ob[1] * 24 + y * 2 + x] for y in range(12) for x in range(2)):
         bad.append('NESW'[[1, 3, 2, 0][way]])
 check('objhop', not bad, 'a Dork hopped off the question mark each way: it whole' if not bad else 'WIPED: ' + ' '.join(bad))
+
+# rshot: a Thug (held still) in Amos's line, east of him, alone: within 4
+# s it fires west and its shot kills him (no robot touching him); a Goon
+# alone, off his diagonal: its shots go diagonally
+o = mems(run(GO1 + [f'poke:{at("rfreeze")},A5',
+                    f'poke:{at("robs")},5F004D0000000000{SYM["thug0_dsc"]:04X}0100A000',
+                    f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14), 'frames:240', f'mem:{at("deaths")},1'], robots=True))
+thug_kills = o[0][0] >= 1
+cmds = GO1 + [f'poke:{at("rfreeze")},A5', f'poke:{at("nodie")},A5',
+              f'poke:{at("robs")},4F001D0000000000{SYM["goon0_dsc"]:04X}0201C000',
+              f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14)]
+for _ in range(60): cmds += ['frames:5', f'mem:{SYM["shots"] + 3 * 5:04X},5']
+o = mems(run(cmds, robots=True))
+ways = {m[3] for m in o if m[0]}
+check('rshot', bool(thug_kills and ways and ways <= {1, 3, 5, 7} and all(m[4] == 9 for m in o if m[0])),
+      f'a Thug in his line: {"shot him" if thug_kills else "DIDN'T SHOOT HIM"}; a Goon\'s shots: ways {sorted(ways)} (diagonals 1 3 5 7)')
 
 # quick: room 001 with one Thug (put east of Amos, in his line), shot:
 # the room cleared, Amos quick-steps (speeds, steps); a room entered: his

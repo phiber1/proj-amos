@@ -64,10 +64,11 @@ def shots(spr, out):
     f = frames(spr)
     L = ["; shots_art.inc: made by tools/art.py from " + spr + " (don't edit)",
          "SHOT_ROWS       equ     6",
-         "SHOT_SIZE       equ     4*6*3"]
+         "SHOT_SIZE       equ     4*6*3",
+         "NSHAPES         equ     10"]
     halves = [[], []]
     data = []
-    for d in SHOTS:
+    for d in SHOTS + ["rt", "rg"]:          # (8 ways of Amos's; a Thug's, a Goon's)
         rows = [r for r in f["shot_" + d]]
         w, h = max(len(r) for r in rows), len(rows)
         if w > 6 or h > 6:

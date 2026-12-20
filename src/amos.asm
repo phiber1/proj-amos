@@ -177,11 +177,16 @@ AIM_T           equ     (4+UPDATE-1)/UPDATE ; passes a shot waits for its way (4
 SHOT_STEPS      equ     4*UPDATE        ; a shot's moves a pass (4 a frame: each a pixel
                                         ; ... across and/or 2 lines down: 4
                                         ; ... pixels, 8 lines a frame)
-SHREC           equ     4               ; a shot: on, its point's x, y, direction
+SHREC           equ     5               ; a shot: on, its point's x, y, direction, shape
+NSHOTS          equ     NSHOT+2         ; ... the table: Amos's, a Thug's, a Goon's
+RSHOT_STEPS     equ     2               ; a robot's shot's moves a frame (half Amos's)
+THUG_FIRE       equ     90              ; frames a Thug waits to fire (+0-63), its last
+GOON_FIRE       equ     120             ; ... shot gone; a Goon (+0-63)
 SH_ON           equ     0
 SH_X            equ     1
 SH_Y            equ     2
 SH_DIR          equ     3
+SH_SHAPE        equ     4               ; (0-7 Amos's, a way each; 8 a Thug's, 9 a Goon's)
 SH_FLYING       equ     1               ; (SH_ON: flying,
 SH_ENDING       equ     2               ; ... at a wall, its last frame,
 SH_NEW          equ     3               ; ... just fired: not drawn yet)
@@ -225,7 +230,7 @@ RT_GOON         equ     2               ; ... a Goon (diagonals only, wanders),
 RT_DORK         equ     3               ; ... a Dork (hops at right angles))
 GOON_SPD        equ     $C0             ; a Goon's speed down (across half: a true diagonal)
 DORK_HOP        equ     2               ; a Dork's thinks between hops,
-DORK_SQUAT      equ     20              ; ... squatting (thinks, at least)
+DORK_SQUAT      equ     6               ; ... squatting (thinks, at least: +0-15)
 RT_DIE          equ     $FF             ; (shot: scrambled, R_TMR frames left)
 RDIE_T          equ     12/UPDATE       ; passes a robot shot is scrambled (12 frames)
 THUG_SPD        equ     $A0             ; a Thug's step (5/8 of a pixel a move: a
@@ -269,6 +274,230 @@ objs            rmb     ROOMS_N         ; each room's object (OB_*: kind, spot, 
 #include "amos_art.inc"
 #include "shots_art.inc"
 #include "objects_art.inc"
+
+; ---------------------------------------------------------------- the
+; robots' shots (here, in the low segment: the main one is full)
+
+; robots_fire: a Thug's shot and a Goon's (one each in flight at most:
+; the shots table's last two): when its wait's run out (THUG_FIRE,
+; GOON_FIRE frames, +0-63, from the last's going), a robot of that kind
+; at random fires at Amos: a Thug the nearest of the 8 ways, a Goon the
+; nearest diagonal; its shot starts at its middle (rh_who: never it)
+robots_fire:
+                clr     rf_k            ; (0 a Thug, 1 a Goon)
+rf_kind:        ldab    rf_k            ; (its shot's slot: free?)
+                addb    #NSHOT
+                ldaa    #SHREC
+                mul
+                addd    #shots
+                std     shp
+                ldx     shp
+                tst     SH_ON,x
+                bne     rf_next
+                ldx     #rf_t           ; (its wait)
+                ldab    rf_k
+                abx
+                dec     0,x
+                bne     rf_next
+                jsr     rnd             ; (the next wait)
+                anda    #63
+                ldx     #rf_t
+                ldab    rf_k
+                abx
+                adda    #THUG_FIRE
+                tstb
+                beq     +
+                adda    #GOON_FIRE-THUG_FIRE
++               staa    0,x
+                jsr     rf_pick         ; (a robot of the kind: X, or none)
+                beq     rf_next
+                jsr     rf_aim          ; (its way: A)
+                ldx     shp
+                staa    SH_DIR,x
+                ldaa    rf_cx
+                staa    SH_X,x
+                ldaa    rf_cy
+                staa    SH_Y,x
+                ldaa    rf_k
+                adda    #8
+                staa    SH_SHAPE,x
+                ldaa    #SH_NEW
+                staa    SH_ON,x
+rf_next:        inc     rf_k
+                ldaa    rf_k
+                cmpa    #2
+                bne     rf_kind
+                rts
+
+; rf_pick: a live robot of kind rf_k (a Thug, a Goon) at random: X it
+; (Z clear), its middle in rf_cx, rf_cy, kept (rs_who); Z set if none
+rf_pick:
+                clr     rf_n            ; (how many)
+                ldx     #robs
+rfp_cnt:        bsr     rfp_is
+                bne     +
+                inc     rf_n
++               ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     rfp_cnt
+                ldaa    rf_n
+                beq     rfp_r
+                jsr     rnd             ; (which)
+                ldab    rf_n
+                mul
+                staa    rf_n
+                ldx     #robs
+rfp_find:       bsr     rfp_is
+                bne     rfp_fn
+                tst     rf_n
+                beq     rfp_got
+                dec     rf_n
+rfp_fn:         ldab    #OBJ_SIZE
+                abx
+                bra     rfp_find
+rfp_got:        ldaa    O_X,x
+                adda    #thug0_PADX+AW/2
+                staa    rf_cx
+                ldaa    O_Y,x
+                adda    #thug0_PADY+AH/2
+                staa    rf_cy
+                pshx
+                ldx     #rs_who         ; (its shot's shooter)
+                ldab    rf_k
+                aslb
+                abx
+                pula
+                pulb
+                std     0,x
+                ldaa    #1              ; (Z clear: one)
+rfp_r:          rts
+rfp_is:         ldd     O_SPR,x         ; (X a live robot of the kind? Z set)
+                beq     rfp_no
+                ldaa    R_TYPE,x
+                deca
+                cmpa    rf_k
+                rts
+rfp_no:         ldaa    #1
+                rts
+
+; rf_aim: the way from (rf_cx, rf_cy) to Amos's middle: A (0 N, 1 NE, 2 E,
+; 3 SE, 4 S, 5 SW, 6 W, 7 NW): a Thug's the nearest of the 8 (across
+; counted twice: wide pixels), a Goon's the nearest diagonal
+rf_aim:
+                clr     t2              ; (bit 0: left, bit 1: up)
+                ldaa    ax
+                adda    #AW/2
+                suba    rf_cx
+                bcc     +
+                nega
+                inc     t2
++               asla                    ; (across, twice; 255 at most)
+                bcc     +
+                ldaa    #$FF
++               staa    rf_n
+                ldaa    ay
+                adda    #AH/2
+                suba    rf_cy
+                bcc     +
+                nega
+                psha
+                ldaa    t2
+                oraa    #2
+                staa    t2
+                pula
++               tab                     ; (B: down)
+                tst     rf_k            ; (a Goon: a diagonal)
+                bne     rfa_diag
+                ldaa    rf_n            ; (down under half across: across)
+                lsra
+                staa    tmp
+                cmpb    tmp
+                bcc     +
+                ldaa    t2
+                anda    #1
+                beq     rfa_e
+                ldaa    #6              ; (W)
+                rts
+rfa_e:          ldaa    #2              ; (E)
+                rts
++               tba                     ; (across under half down: down)
+                lsra
+                cmpa    rf_n
+                bls     rfa_diag
+                ldaa    t2
+                anda    #2
+                beq     rfa_s
+                clra                    ; (N)
+                rts
+rfa_s:          ldaa    #4              ; (S)
+                rts
+rfa_diag:       ldab    t2              ; (NE 1, SE 3, SW 5, NW 7)
+                ldx     #rfa_tab
+                abx
+                ldaa    0,x
+                rts
+rfa_tab:        fcb     3,5,1,7         ; (right down, left down, right up, left up)
+
+; rshot_hit: A = x, B = y, a robot's shot's tip: carry set if it's spent:
+; on Amos (he dies), on one of his shots (both gone), on a robot (not its
+; shooter: gone, no points)
+rshot_hit:
+                staa    hx
+                stab    hy
+                tst     dead            ; (Amos: his box)
+                bne     rsh_shots
+                suba    ax
+                cmpa    #AW
+                bcc     rsh_shots
+                ldab    hy
+                subb    ay
+                cmpb    #AH
+                bcc     rsh_shots
+                jsr     amos_dies
+                sec
+                rts
+rsh_shots:      ldx     #shots          ; (his shots: drawn ones near it)
+rsh_s:          ldaa    SH_ON,x
+                beq     rsh_sn
+                cmpa    #SH_NEW
+                beq     rsh_sn
+                ldaa    SH_X,x
+                suba    hx
+                adda    #4
+                cmpa    #9
+                bcc     rsh_sn
+                ldaa    SH_Y,x
+                suba    hy
+                adda    #8
+                cmpa    #17
+                bcc     rsh_sn
+                ldaa    #SH_ENDING      ; (both gone: his drawn a frame more)
+                staa    SH_ON,x
+                sec
+                rts
+rsh_sn:         ldab    #SHREC
+                abx
+                cpx     #shots+NSHOT*SHREC
+                bne     rsh_s
+                ldx     shp             ; (a robot: not its shooter, no points)
+                ldab    SH_SHAPE,x
+                subb    #8
+                aslb
+                ldx     #rs_who
+                abx
+                ldx     0,x
+                stx     rh_who
+                inc     rh_nopts
+                ldaa    hx
+                ldab    hy
+                jsr     robot_hit
+                tpa                     ; (its carry kept: clr clears it)
+                ldx     #0
+                stx     rh_who
+                clr     rh_nopts
+                tap
+                rts
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -291,7 +520,7 @@ start:          sei
                 clr     aimdir
                 clr     aimrel
                 ldx     #shots          ; no shots
-                ldab    #NSHOT*SHREC
+                ldab    #NSHOTS*SHREC
 -               clr     0,x
                 inx
                 decb
@@ -391,6 +620,7 @@ lp_newg:        jsr     new_game
 +               jsr     control
                 PROF    6
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
+                jsr     robots_fire     ; (a Thug's shot, a Goon's)
                 PROF    8
 lp_draw:        jsr     chal_step       ; (the slits down a line)
                 PROF    10
@@ -893,10 +1123,8 @@ shoot:
                 ldaa    #NSHOT
 -               tst     SH_ON,x
                 beq     +
-                inx
-                inx
-                inx
-                inx
+                ldab    #SHREC
+                abx
                 deca
                 bne     -
 sh_none:        rts                     ; (all in flight)
@@ -921,6 +1149,7 @@ sh_none:        rts                     ; (all in flight)
                 stab    SH_Y,x
                 ldaa    sdir
                 staa    SH_DIR,x
+                staa    SH_SHAPE,x      ; (his: a shape a way)
                 ldaa    #SH_NEW         ; (first drawn a step out: it starts
                 staa    SH_ON,x         ; ... over Amos)
                 inc     fired           ; (the tests: shots fired)
@@ -1118,8 +1347,13 @@ sv_next:        ldx     shp
                 staa    sdx
                 ldaa    8,x             ; (dir_dy)
                 staa    sdy
-                ldaa    #SHOT_STEPS
-                staa    sstep
+                ldaa    #SHOT_STEPS     ; (a robot's: half as many)
+                ldx     shp
+                ldab    SH_SHAPE,x
+                cmpb    #8
+                bcs     +
+                ldaa    #RSHOT_STEPS
++               staa    sstep
 sv_step:        ldx     shp
                 ldaa    SH_X,x
                 adda    sdx
@@ -1132,7 +1366,16 @@ sv_step:        ldx     shp
                 bcs     sv_wall
                 jsr     cw_body         ; (a challenge's walls: its whole height)
                 bcs     sv_wall
-                jsr     chal_hit        ; (a challenge's object: hit, cleared)
+                psha                    ; (a robot's shot: its own ways)
+                ldx     shp
+                ldaa    SH_SHAPE,x
+                cmpa    #8
+                pula
+                bcs     sv_amos
+                jsr     rshot_hit       ; (Amos, his shots, another robot)
+                bcs     sv_absorb
+                bra     +
+sv_amos:        jsr     chal_hit        ; (a challenge's object: hit, cleared)
                 bcs     sv_absorb
                 jsr     robot_hit       ; (a robot: hit, gone)
                 bcc     +
@@ -1140,7 +1383,11 @@ sv_absorb:      ldx     shp             ; (absorbed: gone)
                 ldaa    #SH_ENDING
                 staa    SH_ON,x
                 jmp     sv_draw
-sv_wall:        jsr     cw_column       ; (a challenge's wall: the knock-back,
+sv_wall:        ldx     shp             ; (a robot's shot: no knock-back)
+                ldab    SH_SHAPE,x
+                cmpb    #8
+                bcc     sv_back
+                jsr     cw_column       ; (a challenge's wall: the knock-back,
                 bcc     sv_back         ; ... no shot for a moment: no firing
                 ldaa    #(CW_COOL+UPDATE-1)/UPDATE      ; ... blindly till one gets through:
                                         ; ... CW_COOL frames, in passes)
@@ -1169,7 +1416,8 @@ sv_back:        ldx     shp             ; its tip at a wall (or the edge): back
                 stab    SH_Y,x
 sv_drawj:       jmp     sv_draw
 +               dec     sstep
-                bne     sv_step
+                beq     sv_draw
+                jmp     sv_step
 sv_draw:        jsr     shot_xor_at     ; drawn where it is, then erased
 sv_old:         ldaa    sv_new          ; (just fired: nothing to erase)
                 cmpa    #SH_NEW
@@ -1180,12 +1428,10 @@ sv_old:         ldaa    sv_new          ; (just fired: nothing to erase)
                 staa    sx_y
                 jsr     shot_xor
 sv_skip:        ldx     shp
-                inx
-                inx
-                inx
-                inx
+                ldab    #SHREC
+                abx
                 stx     shp
-                cpx     #shots+NSHOT*SHREC
+                cpx     #shots+NSHOTS*SHREC
                 beq     +
                 jmp     sv_next
 +               rts
@@ -1208,11 +1454,9 @@ sfl_next:       stx     shp
                 beq     sfl_skp
                 jsr     shot_xor_at
 sfl_skp:        ldx     shp
-                inx
-                inx
-                inx
-                inx
-                cpx     #shots+NSHOT*SHREC
+                ldab    #SHREC
+                abx
+                cpx     #shots+NSHOTS*SHREC
                 bne     sfl_next
                 ldx     sfl_save
                 stx     shp
@@ -1264,15 +1508,13 @@ sn_rnx:         ldab    #OBJ_SIZE
                 cpx     #robs_end
                 bne     sn_rlp
 sn_nx:          ldx     shp
-                inx
-                inx
-                inx
-                inx
+                ldab    #SHREC
+                abx
                 stx     shp
                 ldx     snp
                 inx
                 stx     snp
-                cpx     #sh_near+NSHOT
+                cpx     #sh_near+NSHOTS
                 bne     sn_loop
                 rts
 shots_show:
@@ -1285,15 +1527,13 @@ sw_loop:        ldx     snp
                 beq     sw_nx
                 jsr     shot_xor_at
 sw_nx:          ldx     shp
-                inx
-                inx
-                inx
-                inx
+                ldab    #SHREC
+                abx
                 stx     shp
                 ldx     snp
                 inx
                 stx     snp
-                cpx     #sh_near+NSHOT
+                cpx     #sh_near+NSHOTS
                 bne     sw_loop
                 rts
 
@@ -1310,12 +1550,10 @@ shots_clear:
 +               ldx     shp
                 clr     SH_ON,x
 +               ldx     shp
-                inx
-                inx
-                inx
-                inx
+                ldab    #SHREC
+                abx
                 stx     shp
-                cpx     #shots+NSHOT*SHREC
+                cpx     #shots+NSHOTS*SHREC
                 bne     -
                 rts
 
@@ -1330,11 +1568,11 @@ shot_xor_at:
                 staa    sx_y
 shot_xor:
                 ldx     shp
-                ldab    SH_DIR,x
+                ldab    SH_SHAPE,x
                 ldx     #shot_half
                 abx
                 ldaa    0,x             ; (half its width, height)
-                ldab    8,x
+                ldab    NSHAPES,x
                 stab    t2
                 nega
                 adda    sx_x            ; its box's left pixel,
@@ -1345,7 +1583,7 @@ shot_xor:
                 anda    #3              ; its data: (direction*4 + shift) rows
                 staa    tmp
                 ldx     shp
-                ldaa    SH_DIR,x
+                ldaa    SH_SHAPE,x
                 asla
                 asla
                 adda    tmp
@@ -2815,6 +3053,11 @@ ro_skip:        ldx     rp_
 ; robots_on: the room's robots, placed
 robots_on:
                 jsr     rd_dirty        ; (all drawn afresh)
+                ldd     #THUG_FIRE*256+GOON_FIRE        ; (a while before the
+                std     rf_t            ; ... first shots)
+                clr     rh_nopts
+                ldx     #0
+                stx     rh_who
                 jsr     rcount
                 staa    tmp2
                 bne     rn_some
@@ -3106,9 +3349,9 @@ rd_aim:         ldx     rp_
                 ldx     rp_
 rd_aimok:
                 stab    R_AIM,x
-                jsr     rnd             ; (3 to 6 hops)
-                anda    #3
-                adda    #3
+                jsr     rnd             ; (1 or 2 hops: short darts, often; Mark)
+                anda    #1
+                inca
                 ldx     rp_
                 staa    R_SPD,x
                 ldaa    #1
@@ -3179,8 +3422,8 @@ rd_stop:        ldx     rp_
                 ldaa    R_AIM,x         ; (stopped by a wall: next time a way
                 oraa    #$80            ; ... at random)
                 staa    R_AIM,x
-rd_end:         jsr     rnd             ; (squats DORK_SQUAT to +31 thinks)
-                anda    #31
+rd_end:         jsr     rnd             ; (squats DORK_SQUAT to +15 thinks)
+                anda    #15
                 adda    #DORK_SQUAT
                 ldx     rp_
                 staa    R_TMR,x
@@ -3979,6 +4222,9 @@ robot_hit:
 rh_next:        ldd     O_SPR,x
                 bne     +
                 jmp     rh_skip
++               cpx     rh_who          ; (a robot's shot: not the one that
+                bne     +               ; ... fired it)
+                jmp     rh_skip
 +               ldaa    hx
                 suba    O_X,x
                 suba    #thug0_PADX
@@ -4024,6 +4270,8 @@ rh_in:          stx     rp_             ; hit: the shot's last image XORed off
                 staa    R_SPD,x
                 ldaa    #RDIE_T
                 staa    R_TMR,x
+                tst     rh_nopts        ; (shot by a robot: no points)
+                bne     rh_np
                 ldaa    rh_kind         ; (its points: 10 a Thug, 20 a Goon, 30
                 bne     +               ; ... a Dork: BCD, the tens; a kind of 0,
                 ldaa    #RT_THUG        ; ... a test's: a Thug's)
@@ -4033,7 +4281,7 @@ rh_in:          stx     rp_             ; hit: the shot's last image XORed off
                 asla
                 jsr     add_tens
                 jsr     st_score
-                ldx     #fx_robot
+rh_np:          ldx     #fx_robot
                 ldaa    #3
                 jsr     sfx
                 jsr     cleared         ; (the last: Amos quick-steps)
@@ -5795,11 +6043,19 @@ joyp            rmb     1               ; (this pass's keys: held, or pressed si
 aimdir          rmb     1               ; a gathering shot's way (direction bits),
 aimrel          rmb     1               ; ... its keys let go since (non-zero)
 sl_ptr          rmb     2               ; (solid: a wall's masks)
-shots           rmb     NSHOT*SHREC     ; Amos's shots
+shots           rmb     NSHOTS*SHREC    ; the shots: Amos's, then a Thug's, a Goon's
 tc_r0           rmb     1               ; (touch's quick look: the first row,
 tc_nr           rmb     1               ; ... the rows,
 tc_p            rmb     2               ; ... the first cell)
-rh_kind         rmb     1               ; (robot_hit: the kind shot)
+rh_kind         rmb     1               ; (robot_hit: the kind shot,
+rh_who          rmb     2               ; ... a robot not to hit (its shooter),
+rh_nopts        rmb     1               ; ... no points (a robot's shot))
+rf_t            rmb     2               ; (robots_fire: a Thug's wait, a Goon's,
+rs_who          rmb     4               ; ... the robot each shot's from,
+rf_n            rmb     1               ; ... (choosing: how many,
+rf_k            rmb     1               ; ... the kind),
+rf_cx           rmb     1               ; ... the shooter's middle)
+rf_cy           rmb     1
 rd_tab          rmb     3*MAXR
 rd_near         rmb     MAXR            ; (robots_draw: near one changed: again,
 rdk             rmb     1               ; ... each's number,
@@ -5814,7 +6070,7 @@ rdn_ox          rmb     1               ; ... where it was))
 rdn_oy          rmb     1          ; (robots_draw: each robot's last place, frame,
 rdp             rmb     2               ; ... its entry,
 rd_tbl          rmb     2               ; ... its draw table)
-sh_near         rmb     NSHOT           ; (shots_hide: each shot off by a robot,
+sh_near         rmb     NSHOTS          ; (shots_hide: each shot off by a robot,
 snp             rmb     2               ; ... its mark,
 sn_x            rmb     1               ; ... its point)
 sn_y            rmb     1
