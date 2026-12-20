@@ -4010,6 +4010,98 @@ rh_none:        ldaa    hx
 ; third frame or so.)  rd_dirty: all drawn afresh (placed, or a box
 ; cleared or scrambled by them).
 robots_draw:
+                ldx     #rd_near        ; (first: the robots near one that's
+                ldab    #MAXR           ; ... changed, at its new place or its
+rdn_clr:        clr     0,x             ; ... old, drawn again too, after it:
+                inx                     ; ... its drawing, its halo, would leave
+                decb                    ; ... them part wiped, robots going
+                bne     rdn_clr         ; ... through each other)
+                clr     rdn_i
+rdn_iloop:      ldaa    rdn_i
+                ldab    #OBJ_SIZE
+                mul
+                addd    #robs
+                std     rdn_pi
+                ldaa    rdn_i
+                ldab    #3
+                mul
+                addd    #rd_tab
+                std     rdn_ti
+                ldx     rdn_pi
+                ldd     O_SPR,x
+                beq     rdn_in2
+                subd    #rnone_dsc
+                bne     rdn_live
+rdn_in2:        jmp     rdn_inext
+rdn_live:       ldaa    O_X,x           ; (changed?)
+                staa    rdn_nx
+                ldaa    O_Y,x
+                staa    rdn_ny
+                ldaa    O_SPR+1,x
+                staa    rdn_s
+                ldx     rdn_ti
+                ldaa    0,x
+                staa    rdn_ox
+                ldab    1,x
+                stab    rdn_oy
+                cmpa    rdn_nx
+                bne     rdn_chg
+                cmpb    rdn_ny
+                bne     rdn_chg
+                ldaa    2,x
+                cmpa    rdn_s
+                beq     rdn_in2
+rdn_chg:        clr     rdn_j           ; (each other robot near it)
+                ldx     #robs
+rdn_jloop:      ldaa    rdn_j
+                cmpa    rdn_i
+                beq     rdn_jnext
+                ldd     O_SPR,x
+                beq     rdn_jnext
+                subd    #rnone_dsc
+                beq     rdn_jnext
+                ldaa    O_X,x
+                suba    rdn_nx
+                adda    #10
+                cmpa    #21
+                bcc     rdn_old
+                ldaa    O_Y,x
+                suba    rdn_ny
+                adda    #14
+                cmpa    #29
+                bcs     rdn_mark
+rdn_old:        ldaa    rdn_ox          ; (its old place: never drawn, none)
+                cmpa    #$FF
+                beq     rdn_jnext
+                ldaa    O_X,x
+                suba    rdn_ox
+                adda    #10
+                cmpa    #21
+                bcc     rdn_jnext
+                ldaa    O_Y,x
+                suba    rdn_oy
+                adda    #14
+                cmpa    #29
+                bcc     rdn_jnext
+rdn_mark:       pshx
+                ldx     #rd_near
+                ldab    rdn_j
+                abx
+                inc     0,x
+                pulx
+rdn_jnext:      ldab    #OBJ_SIZE
+                abx
+                inc     rdn_j
+                ldaa    rdn_j
+                cmpa    #MAXR
+                bne     rdn_jloop
+rdn_inext:      inc     rdn_i
+                ldaa    rdn_i
+                cmpa    #MAXR
+                beq     +
+                jmp     rdn_iloop
++
+                clr     rdk             ; then each: drawn if changed or near
                 ldx     #robs
                 stx     rp_
                 ldx     #rd_tab
@@ -4030,6 +4122,11 @@ rd_loop:        ldx     rp_
                 ldaa    O_SPR+1,x
                 ldx     rdp
                 cmpa    2,x
+                bne     rd_draw
+                ldx     #rd_near        ; (unchanged: near one that has?)
+                ldab    rdk
+                abx
+                tst     0,x
                 beq     rd_skip
 rd_draw:        ldx     rp_
                 ldaa    O_SPR+1,x
@@ -4052,7 +4149,8 @@ rd_draw:        ldx     rp_
                 ldab    O_Y,x
                 ldx     rd_tbl
 rd_call:        jsr     rd_call         ; (patched: its routine)
-rd_skip:        ldx     rp_
+rd_skip:        inc     rdk
+                ldx     rp_
                 ldab    #OBJ_SIZE
                 abx
                 stx     rp_
@@ -5650,7 +5748,18 @@ tc_r0           rmb     1               ; (touch's quick look: the first row,
 tc_nr           rmb     1               ; ... the rows,
 tc_p            rmb     2               ; ... the first cell)
 rh_kind         rmb     1               ; (robot_hit: the kind shot)
-rd_tab          rmb     3*MAXR          ; (robots_draw: each robot's last place, frame,
+rd_tab          rmb     3*MAXR
+rd_near         rmb     MAXR            ; (robots_draw: near one changed: again,
+rdk             rmb     1               ; ... each's number,
+rdn_i           rmb     1               ; ... (the marking: one changed,
+rdn_j           rmb     1               ; ... another,
+rdn_pi          rmb     2               ; ... its robot,
+rdn_ti          rmb     2               ; ... its last drawing,
+rdn_nx          rmb     1               ; ... where it is,
+rdn_ny          rmb     1
+rdn_s           rmb     1               ; ... its picture,
+rdn_ox          rmb     1               ; ... where it was))
+rdn_oy          rmb     1          ; (robots_draw: each robot's last place, frame,
 rdp             rmb     2               ; ... its entry,
 rd_tbl          rmb     2               ; ... its draw table)
 sh_near         rmb     NSHOT           ; (shots_hide: each shot off by a robot,
