@@ -56,6 +56,7 @@ emulator (its tests/headless); make check runs it.
            question mark: the room after as its model (no stray pixel)
   rwalls   robots chasing Amos about four rooms, read every 10 frames:
            never on a wall
+  far      a Thug far below Amos in a vertical hall: comes up toward him
   quick    a room's last Thug shot: Amos quick-steps (faster, quicker
            steps); the next room: his walking pace again
   reroll   room 001 entered again and again: its robots' count and its
@@ -524,6 +525,15 @@ for room in (49, 64, 22, 97):
                    for r in range((y - 1) // 6, (y + 12) // 6 + 1) for c in range((x - 1) // 4, (x + 8) // 4 + 1)):
                 bad.append(f'{room:03d} ({x},{y})')
 check('rwalls', samples > 100 and not bad, f'{samples} robots read: {"none on a wall" if not bad else "ON A WALL: " + " ".join(bad[:5])}')
+
+# far: a vertical hall (007), Amos at its top, a Thug 148 lines below
+# (more than a signed byte: it once walked away, down): 2 s on, it's
+# nearer him
+o = mems(run(['frames:25', f'poke:{at("room")},07', f'poke:{at("ex")},3C02', f'poke:{at("goto")},01', 'frames:20',
+              f'until:{at("lp_end")}', f'poke:{at("nodie")},A5',
+              f'poke:{at("robs")},{59:02X}00{149:02X}0000000000{SYM["thug0_dsc"]:04X}0100A000',
+              f'poke:{SYM["robs"] + 14:04X},' + '00' * (7 * 14), 'frames:120', f'mem:{SYM["robs"] + 2:04X},1']))
+check('far', o[0][0] + 1 < 140, f'a Thug 148 lines below Amos, 2 s on: at line {o[0][0] + 1} (from 150)')
 
 # quick: room 001 with one Thug (put east of Amos, in his line), shot:
 # the room cleared, Amos quick-steps (speeds, steps); a room entered: his

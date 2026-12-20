@@ -3425,30 +3425,40 @@ rm_go:          tst     rhalf           ; not its turn: stands
 +               jsr     rtarget         ; (where it heads: Amos, or the way to
                 clr     rdx             ; ... him round the barriers)
                 clr     rdy
-                ldaa    tgx             ; that way (a pixel's slack)
-                suba    rx
-                suba    #AW/2
+                ldaa    rx              ; that way (a pixel's slack; compared,
+                adda    #AW/2           ; ... not subtracted: a hall's 174 lines
+                staa    tmp             ; ... overflowed a signed byte, and one
+                ldaa    tgx             ; ... far below walked away)
+                cmpa    tmp
                 beq     rm_ay
-                bmi     rm_left
+                bhi     rm_right
+                ldaa    tmp
+                suba    tgx
+                cmpa    #1
+                bls     rm_ay
+                dec     rdx
+                bra     rm_ay
+rm_right:       suba    tmp
                 cmpa    #1
                 bls     rm_ay
                 inc     rdx
-                bra     rm_ay
-rm_left:        cmpa    #-1
-                bcc     rm_ay
-                dec     rdx
-rm_ay:          ldaa    tgy
-                suba    ry
-                suba    #AH/2
+rm_ay:          ldaa    ry
+                adda    #AH/2
+                staa    tmp
+                ldaa    tgy
+                cmpa    tmp
                 beq     rm_step
-                bmi     rm_up
+                bhi     rm_down
+                ldaa    tmp
+                suba    tgy
+                cmpa    #1
+                bls     rm_step
+                dec     rdy
+                bra     rm_step
+rm_down:        suba    tmp
                 cmpa    #1
                 bls     rm_step
                 inc     rdy
-                bra     rm_step
-rm_up:          cmpa    #-1
-                bcc     rm_step
-                dec     rdy
 rm_step:        clr     rblk
                 ldx     rp_             ; across: a pixel when the fraction carries
                 ldaa    rdx
@@ -3840,14 +3850,26 @@ rtarget:
                 ldx     rp_             ; (Amos, unless the way's round: a
                 ldab    R_AIM,x         ; ... little off his middle, its own
                 stab    t2              ; ... way: across one way, down the
-                ldaa    ax              ; ... other; no two the same)
-                adda    #AW/2
+                ldaa    ax              ; ... other; no two the same; kept on
+                adda    #AW/2           ; ... the screen: not below 0)
+                tst     t2
+                bpl     rta_xp
                 adda    t2
-                staa    tgx
+                bcs     rta_x           ; (a negative added: a carry if >= 0)
+                clra
+                bra     rta_x
+rta_xp:         adda    t2
+rta_x:          staa    tgx
                 ldaa    ay
                 adda    #AH/2
+                tst     t2
+                bmi     rta_yn
                 suba    t2
-                staa    tgy
+                bcc     rta_y
+                clra
+                bra     rta_y
+rta_yn:         suba    t2
+rta_y:          staa    tgy
                 tst     nav_on
                 beq     rt_ret
                 ldaa    rx
