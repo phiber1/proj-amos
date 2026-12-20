@@ -557,15 +557,15 @@ check('reroll', min(counts) >= 1 and len(set(counts)) > 1 and len(set(spots)) > 
 # a moment, then floor; the robot no longer a robot (not counted, no harm)
 # (room 001 without its object: a box's middle is where it dies)
 GO1X = ['frames:30', f'poke:{SYM["objs"] + 1:04X},00'] + GO1[1:]
-o = mems(run(GO1X + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+o = mems(run(GO1X + [f'poke:{a0},4F004D0000000000{SYM["thug0_dsc"]:04X}0100', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
                     f'until:{at("lp_end")}', RB, f'mem:{at("rowtab")},2'], robots=True))
 row = o[1][0]*256 + o[1][1]
-box = mems(run(GO1X + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+box = mems(run(GO1X + [f'poke:{a0},4F004D0000000000{SYM["thug0_dsc"]:04X}0100', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
                       f'until:{at("lp_end")}', f'mem:{row + 0x4D*32 + 0x4F//4:04X},3'] +
                [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(1, 14)], robots=True))
 px = [(b >> s_) & 3 for r in box for b in r for s_ in (6, 4, 2, 0)]
 messy = any(px) and all(p in (0, 2) for p in px)
-gone = mems(run(GO1X + [f'poke:{a0},4F004D00', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:30',
+gone = mems(run(GO1X + [f'poke:{a0},4F004D0000000000{SYM["thug0_dsc"]:04X}0100', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:30',
                        f'until:{at("lp_end")}', RB] +
                 [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(14)], robots=True))
 dying = [o[0][i*OS + 10] for i in range(8) if o[0][i*OS + 8] or o[0][i*OS + 9]]

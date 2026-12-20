@@ -3971,6 +3971,8 @@ rh_in:          stx     rp_             ; hit: the shot's last image XORed off
                 std     O_SPR,x
                 ldaa    #RT_DIE
                 staa    R_TYPE,x
+                ldaa    rh_kind         ; (its kind kept: its debris's outline)
+                staa    R_SPD,x
                 ldaa    #RDIE_T
                 staa    R_TMR,x
                 ldaa    rh_kind         ; (its points: 10 a Thug, 20 a Goon, 30
@@ -4166,7 +4168,27 @@ rbox_mess:
                 stx     rm_scr
                 anda    #3              ; (its pixel in the byte: the shift)
                 staa    rm_sh
-                ldx     #mess_mask
+                ldx     rp_             ; (its kind's outline: shot, its kind
+                ldab    R_TYPE,x        ; ... kept in R_SPD)
+                cmpb    #RT_DIE
+                bne     +
+                ldab    R_SPD,x
++               decb
+                cmpb    #2
+                bls     +
+                clrb                    ; (none known: a Thug's)
++               ldaa    #0              ; (its color: 0 orange, 1 blue, -1
+                cmpb    #1              ; ... white)
+                bcs     +
+                bne     rmc_w
+                inca
+                bra     +
+rmc_w:          deca
++               staa    rm_col
+                aslb
+                ldx     #mess_tab
+                abx
+                ldx     0,x
                 stx     rm_mp
                 jsr     rnd             ; (where in the specks it starts)
                 anda    #63
@@ -4198,22 +4220,35 @@ rm_put:         ldaa    rm_i            ; (3 bytes of specks, masked)
                 ldx     #specks
                 tab
                 abx
-                ldd     0,x
+                ldaa    0,x
                 anda    rm_b
-                andb    rm_b+1
-                pshb
-                ldab    2,x
-                andb    rm_b+2
+                bsr     rm_tint
+                staa    rm_o
+                ldaa    1,x
+                anda    rm_b+1
+                bsr     rm_tint
+                staa    rm_o+1
+                ldaa    2,x
+                anda    rm_b+2
+                bsr     rm_tint
                 ldx     rm_scr
-                staa    0,x
-                stab    2,x
-                pula
-                staa    1,x
+                staa    2,x
+                ldd     rm_o
+                std     0,x
                 ldab    #32
                 abx
                 stx     rm_scr
                 dec     cnt
                 bne     rm_line
+                rts
+rm_tint:        tst     rm_col          ; (A: orange specks in its kind's color:
+                beq     rmt_r           ; ... a Thug's orange; a Goon's blue,
+                bmi     rmt_w           ; ... each pair's bit a place down; a
+                lsra                    ; ... Dork's white, both)
+rmt_r:          rts
+rmt_w:          staa    rm_t
+                lsra
+                oraa    rm_t
                 rts
 
 ; specks: orange pixels at random, half of them (and 2 over: read 3 at
@@ -4222,8 +4257,9 @@ specks:         fcb     $8A,$28,$AA,$A2,$80,$88,$2A,$82,$A8,$28,$0A,$02,$88,$A2,
                 fcb     $AA,$2A,$A8,$0A,$AA,$8A,$82,$08,$A0,$02,$0A,$00,$A2,$2A,$08,$A8,$0A,$08,$02,$28,$82,$82,$0A,$02,$A2,$00,$82,$2A,$2A,$0A,$02,$A8
                 fcb     $8A,$28
 
-; mess_mask: a Thug's outline (both frames), 2 bits a pixel, a line a word
-mess_mask:
+; mess_mask, mess_goon, mess_dork: each kind's outline, 2 bits a pixel, a line a word
+mess_tab:       fdb     mess_mask,mess_goon,mess_dork   ; (each kind's outline)
+mess_mask:      ; (a Thug's)
                 fdb     %0000111111110000
                 fdb     %0011111111111100
                 fdb     %0011111111111100
@@ -4234,8 +4270,34 @@ mess_mask:
                 fdb     %1100111111110011
                 fdb     %0000111111110000
                 fdb     %0000110000110000
+                fdb     %0000110000110000
                 fdb     %0011110000111100
-                fdb     %0011110000111100
+mess_goon:      ; (a Goon's)
+                fdb     %1111000000001111
+                fdb     %1111110000111111
+                fdb     %0000110000110000
+                fdb     %0000001111000000
+                fdb     %0000111111110000
+                fdb     %0000111111110000
+                fdb     %0000111111110000
+                fdb     %0000111111110000
+                fdb     %0000001111000000
+                fdb     %0000110000110000
+                fdb     %1111110000111111
+                fdb     %1111000000001111
+mess_dork:      ; (a Dork's)
+                fdb     %0000111111110000
+                fdb     %0011111111111100
+                fdb     %0011111111111100
+                fdb     %0000111111110000
+                fdb     %0000001111000000
+                fdb     %0000110000110000
+                fdb     %0000001111000000
+                fdb     %0000110000110000
+                fdb     %0000001111000000
+                fdb     %0000110000110000
+                fdb     %0011111111111100
+                fdb     %1111111111111111
 
 ; rbox_clear: X = a robot: its padded box (its art and halo, 10 x 14)
 ; black, whole bytes (all floor: robots stand clear of walls)
@@ -5475,7 +5537,10 @@ rm_scr          rmb     2               ; ... (its debris: a screen byte,
 rm_mp           rmb     2               ; ... its outline's line,
 rm_sh           rmb     1               ; ... the shift,
 rm_i            rmb     1               ; ... where in the specks,
-rm_b            rmb     3               ; ... the line shifted),
+rm_b            rmb     3               ; ... the line shifted,
+rm_o            rmb     2               ; ... two bytes of it, specked,
+rm_col          rmb     1               ; ... its color,
+rm_t            rmb     1               ; ... (scratch)),
 rtry            rmb     1               ; ... (placing: tries),
 tmp2            rmb     1
 rc_c0           rmb     1               ; ... (rclear: cells),
