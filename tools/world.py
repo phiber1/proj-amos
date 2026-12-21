@@ -295,7 +295,7 @@ def wall_codes(w):
     return sorted(codes)
 
 
-NVAR = 64                       # placements a play picks from
+NVAR = 32                       # placements a play picks from (Mark: 32 plenty; 16 if memory is short)
 MAX_HELD = 6                    # keys a player may ever hold at once (the bar's room)
 
 
