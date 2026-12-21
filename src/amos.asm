@@ -220,6 +220,17 @@ CW_B2           equ     19              ; ... and 76-87 (12 pixels thick: a shot
 KEYS_Y          equ     PLAY+3          ; the keys held: the bar's line for them,
 KEYS_B          equ     10              ; ... their first byte across (pixel 40)
 
+O_X             equ     0               ; (a robot's bytes: the engine's sprite
+O_XF            equ     1               ; ... manager's object, no longer used:
+O_Y             equ     2               ; ... robots_draw draws them)
+O_YF            equ     3
+O_DX            equ     4
+O_DY            equ     6
+O_SPR           equ     8               ; (its picture's descriptor; 0 free)
+O_USER          equ     10
+OBJ_SIZE        equ     10+OBJ_EXTRA
+D_DRAW          equ     0               ; (a descriptor: its draw table,
+D_CALL          equ     4               ; ... its routine)
 MAXR            equ     8               ; robots in a room at most
 R_TYPE          equ     O_USER          ; a robot's own bytes: its type,
 R_TMR           equ     O_USER+1        ; ... frames left stepping aside,
@@ -507,7 +518,6 @@ start:          sei
                 ldaa    #$FF
                 staa    P1DDR           ; keyboard column strobes are outputs
                 jsr     gfx_init
-                clr     sm_band
                 clr     deaths
                 clr     dead
                 clr     respawn
@@ -538,10 +548,6 @@ start:          sei
                 inx
                 cpx     #robs_end
                 bne     -
-                ldx     #robs
-                stx     obj_first
-                ldx     #robs_end
-                stx     obj_end
                 ldd     FRC             ; (the dice: never zero)
                 orab    #1
                 std     seed
@@ -1936,11 +1942,14 @@ ad_where:
                 lsrb
                 abx
                 stx     dst
-                ldaa    tmp             ; (frame*4 + shift) * 72
+                ldab    t2              ; (frame*4 + shift) * 72 (his blank: at
+                andb    #3              ; ... one shift only, the last)
+                ldaa    tmp
+                cmpa    #AF_X
+                bne     +
+                clrb
++               asla
                 asla
-                asla
-                ldab    t2
-                andb    #3
                 aba
                 ldab    #AF_SIZE/4
                 mul
@@ -5852,7 +5861,6 @@ die_flash:      fcb     %11110001,%11000111,%00011100,%01110001,%11000111,%00011
 #include "input.asm"
 #include "text.asm"
 #include "sprite.asm"
-#include "sprman.asm"
 #include "robots_spr.inc"
 #include "world.inc"
                 if      NROOMS <> ROOMS_N

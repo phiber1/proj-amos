@@ -137,7 +137,7 @@ def main():
         rows = f["amos_" + k]
         if len(rows) != 12 or any(len(r) > 8 for r in rows):
             sys.exit(f"art: amos_{k}: not 8 x 12")
-        for s in range(4):
+        for s in range(1 if k == "x" else 4):   # (the blank: one shift does: it's nothing)
             b = shifted(rows, s)
             for i in range(0, len(b), 18):
                 L.append("                fcb     " + ",".join(f"${v:02X}" for v in b[i:i + 18]))
