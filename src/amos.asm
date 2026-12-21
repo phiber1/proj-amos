@@ -179,7 +179,7 @@ SHOT_STEPS      equ     4*UPDATE        ; a shot's moves a pass (4 a frame: each
                                         ; ... pixels, 8 lines a frame)
 SHREC           equ     5               ; a shot: on, its point's x, y, direction, shape
 NSHOTS          equ     NSHOT+2         ; ... the table: Amos's, a Thug's, a Goon's
-RSHOT_STEPS     equ     2               ; a robot's shot's moves a frame (half Amos's)
+RSHOT_STEPS     equ     1               ; a robot's shot's moves a frame (a quarter of Amos's: Mark, dodgeable)
 THUG_FIRE       equ     90              ; frames a Thug waits to fire (+0-63), its last
 GOON_FIRE       equ     120             ; ... shot gone; a Goon (+0-63)
 SH_ON           equ     0
