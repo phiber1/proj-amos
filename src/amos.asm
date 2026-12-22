@@ -66,7 +66,7 @@ AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
 INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
 HAZE_T          equ     900             ; HAZE: frames in a room before his alarm (15 s),
-HAZE_WARN       equ     7*A_Q/2+120       ; ... from it till he comes (the alarm, 2 s),
+HAZE_WARN       equ     9*A_Q/2+120       ; ... from it till he comes (the alarm, 2 s),
 QM_WAIT         equ     120             ; ... a question mark's alarm: 2 s after it,
 HAZE_FRZ        equ     120             ; ... stunned by a shot (2 s)
                 ifndef  HAZE_SPDX
@@ -6213,12 +6213,14 @@ fx_qmark:       JINGLE  J_C,J_DS,J_G
 fx_potion:      JINGLE  J_D,J_F,J_A
 fx_key:         JINGLE  J_E,J_G,J_B
 fx_open:        JINGLE  J_F,J_GS,J_C2
-fx_alarm:       ; HAZE's alarm (Mark's): D dotted quarter, E eighth, F
+fx_alarm:       ; HAZE's alarm (Mark's): D dotted quarter, quarter rest, E eighth, F
                 ; ... eighth, eighth rest, D eighth; plucked as the
                 ; ... objects' jingles (the first's ring through its length)
                 fcb     3*A_Q/2,SND_TONE|SND_PWM
                 fdb     J_D,0
                 fcb     128,A_DECAY
+                fcb     A_Q,SND_REST
+                fdb     0,0
                 fcb     A_Q/2,SND_TONE|SND_PWM
                 fdb     J_E,0
                 fcb     128,J_DECAY
