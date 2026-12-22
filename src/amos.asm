@@ -66,7 +66,7 @@ AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
 INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
 HAZE_T          equ     900             ; HAZE: frames in a room before his alarm (15 s),
-HAZE_WARN       equ     ALARM_N*16+120  ; ... from it till he comes (the alarm, 2 s),
+HAZE_WARN       equ     5*A_Q+120       ; ... from it till he comes (the alarm, 2 s),
 HAZE_FRZ        equ     120             ; ... stunned by a shot (2 s)
                 ifndef  HAZE_SPDX
 HAZE_SPDX       equ     $60             ; ... his speed across, down (Amos's walk)
@@ -74,7 +74,10 @@ HAZE_SPDX       equ     $60             ; ... his speed across, down (Amos's wal
                 ifndef  HAZE_SPDY
 HAZE_SPDY       equ     $70
                 endif
-ALARM_N         equ     4               ; (his alarm: high-low pairs)
+                ifndef  A_Q
+A_Q             equ     24              ; (his alarm: a quarter note's frames,
+                endif
+A_DECAY         equ     -3              ; ... its half note's ring)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
@@ -520,32 +523,6 @@ rsh_sn:         ldab    #SHREC
                 clr     rh_nopts
                 tap
                 rts
-; haze_hit: A, B = Amos's shot's tip: carry set if on HAZE (stunned)
-haze_hit:
-                tst     hz_on
-                beq     hh_no
-                psha
-                pshb
-                suba    hz_x
-                cmpa    #HZ_W
-                bcc     hh_out
-                subb    hz_y
-                cmpb    #HZ_ROWS
-                bcc     hh_out
-                pulb
-                pula
-                ldaa    #(HAZE_FRZ+UPDATE-1)/UPDATE
-                staa    hz_frz
-                ldx     #fx_stun
-                ldaa    #3
-                jsr     sfx
-                sec
-                rts
-hh_out:         pulb
-                pula
-hh_no:          clc
-                rts
-
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -6029,6 +6006,32 @@ hz_box:
 hb_no:          clc
                 rts
 
+; haze_hit: A, B = Amos's shot's tip: carry set if on HAZE (stunned)
+haze_hit:
+                tst     hz_on
+                beq     hh_no
+                psha
+                pshb
+                suba    hz_x
+                cmpa    #HZ_W
+                bcc     hh_out
+                subb    hz_y
+                cmpb    #HZ_ROWS
+                bcc     hh_out
+                pulb
+                pula
+                ldaa    #(HAZE_FRZ+UPDATE-1)/UPDATE
+                staa    hz_frz
+                ldx     #fx_stun
+                ldaa    #3
+                jsr     sfx
+                sec
+                rts
+hh_out:         pulb
+                pula
+hh_no:          clc
+                rts
+
 ; hz_corner: where HAZE comes in (hz_x, hz_y): see the rules above
 hz_corner:
                 ldaa    ey              ; the side Amos came in by (0-3: N,
@@ -6200,15 +6203,36 @@ fx_qmark:       JINGLE  J_C,J_DS,J_G
 fx_potion:      JINGLE  J_D,J_F,J_A
 fx_key:         JINGLE  J_E,J_G,J_B
 fx_open:        JINGLE  J_F,J_GS,J_C2
-fx_alarm:       rept    ALARM_N         ; HAZE's alarm: a two-tone siren
-                fcb     8,SND_TONE
-                fdb     900,0
-                fcb     8,SND_TONE
-                fdb     1200,0
-                endm
+fx_alarm:       ; HAZE's alarm (Mark's): D half, quarter rest, E eighth, F
+                ; ... eighth, eighth rest, D eighth; plucked as the
+                ; ... objects' jingles (the half's ring a long one)
+                fcb     2*A_Q,SND_TONE|SND_PWM
+                fdb     J_D,0
+                fcb     128,A_DECAY
+                fcb     A_Q,SND_REST
+                fdb     0,0
+                fcb     A_Q/2,SND_TONE|SND_PWM
+                fdb     J_E,0
+                fcb     128,J_DECAY
+                fcb     A_Q/2,SND_TONE|SND_PWM
+                fdb     J_F,0
+                fcb     128,J_DECAY
+                fcb     A_Q/2,SND_REST
+                fdb     0,0
+                fcb     A_Q/2,SND_TONE|SND_PWM
+                fdb     J_D,0
+                fcb     128,J_DECAY2
                 fcb     0
-fx_stun:        fcb     6,SND_TONE      ; HAZE shot: stunned, a falling blip
-                fdb     1500,80
+fx_stun:        ; HAZE shot: stunned, and mad: a low grunt, "hmph!"
+                fcb     2,SND_TONE
+                fdb     3600,-300
+                fcb     4,SND_TONE
+                fdb     3000,250
+                fcb     0
+fx_stun2:       ; (or a low growl: noise in a low tone)
+                fcb     6,SND_NOISE|SND_MIXT
+                fdb     250,0
+                fcb     14,0
                 fcb     0
 fx_die:         ; Amos's death: electrocuted, "tak-tak-tak..." (double time)
                 rept    DIE_N           ; (its bursts as his flashes: see

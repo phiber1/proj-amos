@@ -482,7 +482,7 @@ check('flash', ok, f'seen/not, the frames read ({len(seen)} of 59) as the bursts
 # from the south: a bottom corner.  And a shot: HAZE stunned (still).
 HZ = ['mem:4000,' + str(96 * 32)]
 def hz_read(): return [f'until:{at("lp_end")}', f'mem:{at("hz_st")},3', f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']
-cmds = ['frames:30', f'until:{at("lp_end")}'] + HZ + ['frames:850'] + hz_read() + ['frames:240'] + hz_read() + \
+cmds = ['frames:30', f'until:{at("lp_end")}'] + HZ + ['frames:850'] + hz_read() + ['frames:300'] + hz_read() + \
        ['frames:360'] + hz_read() + ['frames:30', f'until:{at("lp_end")}'] + HZ
 o = mems(run(cmds))
 before, after = o[0], o[-1]

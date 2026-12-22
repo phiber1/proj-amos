@@ -1,4 +1,4 @@
-# HAZE (Dr. Eggbert Hayes): a sinister egg (artifact: O orange, B blue,
+# HAZE (Dr. Eggbert Hayes): a sinister, cracked egg (Mark's pick) (artifact: O orange, B blue,
 # W white; . clear), at most 10 x 14, pre-shifted by tools/art.py (haze).
 # Drawn with XOR (twice: gone, what was under it back): he passes over
 # anything, walls and all, disturbing nothing.
@@ -6,13 +6,14 @@
 sprite haze artifact
 ...WWWW...
 ..WWWWWW..
-.WWWWWWWW.
-.W.WWWW.W.
-WWO.WW.OWW
-WWOO..OOWW
+.WWW.WWWW.
+.WWWW.WWW.
+WOOWW.WOOW
+W.OO..OO.W
+WW..WW..WW
 WWWWWWWWWW
-WW......WW
-WW.W.W.WWW
+W.W.W.W.WW
+W........W
 .WW.W.W.W.
 .WWWWWWWW.
 ..WWWWWW..
