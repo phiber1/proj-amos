@@ -2063,7 +2063,8 @@ enter:
                 jsr     pace_norm       ; (quick-step: in the room cleared only)
                 jsr     robots_off      ; (the last room's robots gone)
                 jsr     shots_clear
-                jsr     haze_reset      ; (HAZE gone, the room's clock afresh)
+                jsr     haze_reset      ; (HAZE gone, the room's clock afresh,
+                clr     hz_free         ; ... running: see new_game)
                 jsr     obj_erase_cur   ; (the room's object and gate off: they're
                 jsr     gate_erase      ; ... over floor the new room may keep)
                 jsr     chal_erase
@@ -2204,7 +2205,9 @@ ng_next:        inc     cx
                 clr     chal_clr
                 clr     fire_cool
                 jsr     enter           ; (the last game's object, gate, walls
-                rts                     ; ... erased by it: nothing left over)
+                                        ; ... erased by it: nothing left over)
+                inc     hz_free         ; (Mark: the start, a new game's first
+                rts                     ; ... time in it, no HAZE till he leaves)
 
 ; kind_of: B = a room -> A its kind (0 open, 1 start, 2 lair, 3 challenge,
 ; 4 key challenge, 5 hall)
@@ -5905,6 +5908,8 @@ hzf_r:          rts
 haze_tick:
                 tst     dead
                 bne     hzf_r
+                tst     hz_free         ; (a new game's start: no clock)
+                bne     hzf_r
                 ldaa    hz_st
                 cmpa    #2
                 beq     hz_out
@@ -6425,6 +6430,7 @@ hcount          rmb     1               ; ... how many
 hz_st           rmb     1               ; HAZE: 0 the clock running, 1 his alarm, 2 out,
 hz_t            rmb     2               ; ... the passes left till the next,
 hz_on           rmb     1               ; ... drawn,
+hz_free         rmb     1               ; ... (no clock: a new game's start),
 hz_x            rmb     1               ; ... where (hz_x, hz_y: together),
 hz_y            rmb     1
 hz_ox           rmb     1               ; ... where he was (together),

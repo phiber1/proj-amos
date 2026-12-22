@@ -472,7 +472,8 @@ check('flash', ok, f'seen/not, the frames read ({len(seen)} of 59) as the bursts
       f'{"yes" if ok else "NO: " + seq}')
 
 
-# haze: the start entered from the west, Amos standing: the clock runs out
+# haze: a new game's start: no clock (Mark), 30 s on, still none; the
+# start entered again from the west, Amos standing: the clock runs out
 # (15 s: the alarm), HAZE comes (2 s after it) in the top-left corner, goes
 # for Amos and kills him; the room back with the clock afresh, and the
 # score's corner and the way HAZE came as they were (nothing disturbed).
@@ -482,7 +483,8 @@ check('flash', ok, f'seen/not, the frames read ({len(seen)} of 59) as the bursts
 # from the south: a bottom corner.  And a shot: HAZE stunned (still).
 HZ = ['mem:4000,' + str(96 * 32)]
 def hz_read(): return [f'until:{at("lp_end")}', f'mem:{at("hz_st")},3', f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']
-cmds = ['frames:30', f'until:{at("lp_end")}'] + HZ + ['frames:850'] + hz_read() + ['frames:300'] + hz_read() + \
+GO0 = ['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:3']
+cmds = GO0 + [f'until:{at("lp_end")}'] + HZ + ['frames:850'] + hz_read() + ['frames:300'] + hz_read() + \
        ['frames:360'] + hz_read() + ['frames:30', f'until:{at("lp_end")}'] + HZ
 o = mems(run(cmds))
 before, after = o[0], o[-1]
@@ -506,8 +508,10 @@ o = mems(run(['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},3C4E', f'p
               'frames:20', f'until:{at("lp_end")}', f'mem:{at("hz_x")},2', f'mem:{at("hz_frz")},1', 'frames:60', f'until:{at("lp_end")}',
               f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']))
 stun = o[1][0] > 0 and o[0] == o[2] and o[3][0] == 0
-check('haze', timed and left and got == want and stun,
-      f'states {[s[0] for s in st]}, HAZE at {st[1][1:3]}, deaths {st[2][3]}; the corner and his way after: '
+free = mems(run(['frames:1830', f'until:{at("lp_end")}', f'mem:{at("hz_st")},1']))[0][0] == 0
+check('haze', free and timed and left and got == want and stun,
+      f'the new game\'s start after 30 s: {"no HAZE" if free else "HAZE\'S CLOCK RAN"}; '
+      f'again: states {[s[0] for s in st]}, HAZE at {st[1][1:3]}, deaths {st[2][3]}; the corner and his way after: '
       f'{"as before" if left else "DISTURBED"}; corners {got}{"" if got == want else " (WANT " + str(want) + ")"}; '
       f'shot: {"stunned" if stun else "NOT STUNNED " + str([m.hex() for m in o])}')
 
