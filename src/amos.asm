@@ -78,7 +78,7 @@ HAZE_SPDY       equ     $70
                 ifndef  A_Q
 A_Q             equ     24              ; (his alarm: a quarter note's frames,
                 endif
-A_DECAY         equ     -2              ; ... its half note's ring)
+A_DECAY         equ     -4              ; ... its first note's ring)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
@@ -6213,12 +6213,14 @@ fx_qmark:       JINGLE  J_C,J_DS,J_G
 fx_potion:      JINGLE  J_D,J_F,J_A
 fx_key:         JINGLE  J_E,J_G,J_B
 fx_open:        JINGLE  J_F,J_GS,J_C2
-fx_alarm:       ; HAZE's alarm (Mark's): D half, E eighth, F
+fx_alarm:       ; HAZE's alarm (Mark's): D quarter, quarter rest, E eighth, F
                 ; ... eighth, eighth rest, D eighth; plucked as the
-                ; ... objects' jingles (the half's ring a long one)
-                fcb     2*A_Q,SND_TONE|SND_PWM
+                ; ... objects' jingles (the first's ring through its quarter)
+                fcb     A_Q,SND_TONE|SND_PWM
                 fdb     J_D,0
                 fcb     128,A_DECAY
+                fcb     A_Q,SND_REST
+                fdb     0,0
                 fcb     A_Q/2,SND_TONE|SND_PWM
                 fdb     J_E,0
                 fcb     128,J_DECAY
