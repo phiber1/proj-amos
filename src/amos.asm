@@ -67,6 +67,7 @@ INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
 HAZE_T          equ     900             ; HAZE: frames in a room before his alarm (15 s),
 HAZE_WARN       equ     5*A_Q+120       ; ... from it till he comes (the alarm, 2 s),
+QM_WAIT         equ     120             ; ... a question mark's alarm: 2 s after it,
 HAZE_FRZ        equ     120             ; ... stunned by a shot (2 s)
                 ifndef  HAZE_SPDX
 HAZE_SPDX       equ     $60             ; ... his speed across, down (Amos's walk)
@@ -5870,17 +5871,21 @@ s_area:         fcc     "AREA "
 ; hall: the corner away from its way out, on his way in's side), after
 ; Amos through anything (walls, rock, robots: XORed, nothing disturbed);
 ; his touch kills; Amos's shot stuns him HAZE_FRZ frames.  A question
-; mark's alarm (never in the start) runs the clock out at once.
+; mark's alarm (never in the start): the clock cut to QM_WAIT (its jingle
+; heard, then his alarm).
 haze_reset:
                 jsr     haze_off
                 clr     hz_st
                 ldd     #HAZE_T/UPDATE
                 std     hz_t
                 rts
-haze_alarm:
+haze_alarm:                             ; (Mark: its jingle, 2 s, then the alarm)
                 tst     hz_st
                 bne     +
-                ldd     #1
+                ldd     hz_t
+                subd    #QM_WAIT/UPDATE
+                bls     +               ; (sooner anyway)
+                ldd     #QM_WAIT/UPDATE
                 std     hz_t
 +               rts
 ; haze_off: HAZE erased (gone); haze_flip: XORed off, then on by a second

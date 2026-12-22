@@ -510,3 +510,27 @@ check('haze', timed and left and got == want and stun,
       f'states {[s[0] for s in st]}, HAZE at {st[1][1:3]}, deaths {st[2][3]}; the corner and his way after: '
       f'{"as before" if left else "DISTURBED"}; corners {got}{"" if got == want else " (WANT " + str(want) + ")"}; '
       f'shot: {"stunned" if stun else "NOT STUNNED " + str([m.hex() for m in o])}')
+
+# qalarm: room 001 given a question mark, walked into (the dice tried till
+# its HAZE alarm comes up): its jingle, the clock cut to 2 s (HAZE_T's 15
+# s gone), no alarm yet at 1.6 s, the alarm by 2.3 s
+def qm(seed, walk):
+    pre = ['frames:60', f'poke:{SYM["objs"] + 1:04X},14', f'poke:{at("seed")},{seed:04X}', f'poke:{at("room")},01',
+           f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}', OBI]
+    if not walk:
+        return mems(run(pre))[0]
+    o = mems(run(pre))[0]
+    obx, oby = o[3], o[4]
+    pre[4] = f'poke:{at("ex")},{obx - 10:02X}{oby:02X}'
+    return mems(run(pre + ['mpjoy:0,08', 'frames:16', f'until:{at("lp_end")}', 'mpjoy:0,00', f'mem:{at("alarms")},1',
+                           f'mem:{at("hz_st")},3', f'mem:{at("snd_pri")},1', 'frames:80', f'until:{at("lp_end")}', f'mem:{at("hz_st")},1',
+                           'frames:50', f'until:{at("lp_end")}', f'mem:{at("hz_st")},1']))
+res = None
+for sd in range(0x1234, 0x1234 + 40 * 0x111, 0x111):
+    o = qm(sd, True)
+    if o[1][0]:
+        res = o; break
+ok = res is not None and res[2][0] == 0 and 100 <= res[2][1]*256 + res[2][2] <= 120 and res[3][0] == 4 \
+     and res[4][0] == 0 and res[5][0] == 1
+check('qalarm', ok, 'no alarm rolled' if res is None else
+      f'the clock after: {res[2][1]*256 + res[2][2]} passes, its jingle (priority {res[3][0]}); 1.6 s on: state {res[4][0]}, 2.3 s: {res[5][0]}')
