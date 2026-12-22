@@ -480,7 +480,8 @@ check('flash', ok, f'seen/not, the frames read ({len(seen)} of 59) as the bursts
 # Then the corners: L hall 002 in from the west (way out south): top left;
 # from the south (way out west): bottom right; straight hall 007 in from
 # the north, Amos left of the middle: top left; right of it: top right;
-# from the south: a bottom corner.  And a shot: HAZE stunned (still).
+# from the south: a bottom corner; dead ends 001 (open east) and 031 (open
+# west): the top corner opposite the opening.  And a shot: HAZE stunned.
 HZ = ['mem:4000,' + str(96 * 32)]
 def hz_read(): return [f'until:{at("lp_end")}', f'mem:{at("hz_st")},3', f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']
 GO0 = ['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:3']
@@ -498,8 +499,8 @@ def corner(room, ex, ey):
                   f'mem:{at("hz_x")},2']))
     x, y = o[0]
     return ('L' if x <= 1 else 'R' if x >= 116 else '?') + ('T' if y <= 1 else 'B' if y >= HZY - 1 else '?')
-got = [corner(2, 2, 78), corner(2, 60, 160), corner(7, 54, 2), corner(7, 66, 2), corner(7, 54, 160)]
-want = ['LT', 'RB', 'LT', 'RT', 'LB']
+got = [corner(2, 2, 78), corner(2, 60, 160), corner(7, 54, 2), corner(7, 66, 2), corner(7, 54, 160), corner(1, 118, 78), corner(31, 2, 78)]
+want = ['LT', 'RB', 'LT', 'RT', 'LB', 'LT', 'RT']
 # the stun: in the start's middle, HAZE put above Amos (59, 20), a shot
 # north: he stands still, stunned
 o = mems(run(['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3',

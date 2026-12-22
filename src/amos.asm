@@ -5873,7 +5873,8 @@ s_area:         fcc     "AREA "
 ; in, or back after a death), then HAZE's alarm; HAZE_WARN frames after
 ; it ends, HAZE himself: in a top corner on the side Amos came in by (a
 ; vertical way in: that end's corner on the side he's nearer then; an L
-; hall: the corner away from its way out, on his way in's side), after
+; hall: the corner away from its way out, on his way in's side; a dead
+; end: the top corner on the side opposite its one opening), after
 ; Amos through anything (walls, rock, robots: XORed, nothing disturbed);
 ; his touch kills; Amos's shot stuns him HAZE_FRZ frames.  A question
 ; mark's alarm (never in the start): the clock cut to QM_WAIT (its jingle
@@ -6065,6 +6066,7 @@ hc_in:          staa    hz_in
                 cmpa    #$FF
                 beq     +
                 inc     hz_n
+                stab    hz_lst          ; (a way)
                 cmpb    hz_in
                 beq     +
                 stab    hz_ex           ; (the way out)
@@ -6073,7 +6075,13 @@ hc_in:          staa    hz_in
                 cmpb    #4
                 bne     -
                 ldaa    hz_n
-                cmpa    #2
+                cmpa    #1              ; a dead end (Mark): as if in from the
+                bne     +               ; ... side opposite its one opening
+                ldaa    hz_lst
+                eora    #2
+                staa    hz_in
+                bra     hc_gen
++               cmpa    #2
                 bne     hc_gen
                 ldaa    hz_ex
                 eora    hz_in
@@ -6441,6 +6449,7 @@ hz_frz          rmb     1               ; ... stunned: passes left,
 hz_hid          rmb     1               ; ... off by a robot (shots_hide),
 hz_in           rmb     1               ; ... (coming: Amos's way in,
 hz_ex           rmb     1               ; ... an L's way out,
+hz_lst          rmb     1               ; ... a way it has,
 hz_n            rmb     1               ; ... its ways)
 hx_x            rmb     1               ; (hz_xor: where)
 hx_y            rmb     1
