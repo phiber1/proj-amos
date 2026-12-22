@@ -8,6 +8,7 @@ compiled sprites: ten frames of those would take 8K).
     art.py objects SPR AMOS OUT   OUT: obj_art, the objects (keys and
                             keyholes in their colors, potion, question
                             mark) and a life (Amos), 2 bytes x 12 rows
+    art.py haze SPR OUT     OUT: haze_pre, HAZE at the 4 shifts (XORed)
     art.py shots SPR OUT    OUT: shot_pre, the shots' shapes (shot_n,
                             shot_ne ... shot_nw: at most 6 x 6), each at
                             the 4 shifts, 6 rows of 3 bytes (XORed on and
@@ -121,7 +122,29 @@ def objects(spr, amos_spr, out):
     open(out, "w").write("\n".join(L) + "\n")
 
 
+def haze(spr, out):
+    """haze_pre: HAZE (Dr. Eggbert Hayes: the egg), at most 10 x 14, each
+    of the 4 shifts: HZ_ROWS rows of 4 bytes, XORed on and off"""
+    rows = frames(spr)["haze"]
+    w, h = max(len(r) for r in rows), len(rows)
+    if w > 10 or h > 14:
+        sys.exit("art: haze: bigger than 10 x 14")
+    L = ["; haze_art.inc: made by tools/art.py from " + spr + " (don't edit)",
+         f"HZ_W            equ     {w}",
+         f"HZ_ROWS         equ     {h}",
+         "haze_pre:"]
+    for s_ in range(4):
+        for r in rows:
+            v = 0
+            for i, c in enumerate(r):
+                v |= VAL.get(c, 0) << (30 - 2 * (s_ + i))
+            L.append("                fcb     " + ",".join(f"${(v >> k) & 255:02X}" for k in (24, 16, 8, 0)))
+    open(out, "w").write("\n".join(L) + "\n")
+
+
 def main():
+    if sys.argv[1] == "haze":
+        return haze(sys.argv[2], sys.argv[3])
     if sys.argv[1] == "objects":
         return objects(sys.argv[2], sys.argv[3], sys.argv[4])
     if sys.argv[1] == "shots":

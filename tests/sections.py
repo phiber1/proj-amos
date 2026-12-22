@@ -471,3 +471,42 @@ ok = len(seen) >= 25 and all(seq[k] == want[k] for k in seen)
 check('flash', ok, f'seen/not, the frames read ({len(seen)} of 59) as the bursts: '
       f'{"yes" if ok else "NO: " + seq}')
 
+
+# haze: the start entered from the west, Amos standing: the clock runs out
+# (15 s: the alarm), HAZE comes (2 s after it) in the top-left corner, goes
+# for Amos and kills him; the room back with the clock afresh, and the
+# score's corner and the way HAZE came as they were (nothing disturbed).
+# Then the corners: L hall 002 in from the west (way out south): top left;
+# from the south (way out west): bottom right; straight hall 007 in from
+# the north, Amos left of the middle: top left; right of it: top right;
+# from the south: a bottom corner.  And a shot: HAZE stunned (still).
+HZ = ['mem:4000,' + str(96 * 32)]
+def hz_read(): return [f'until:{at("lp_end")}', f'mem:{at("hz_st")},3', f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']
+cmds = ['frames:30', f'until:{at("lp_end")}'] + HZ + ['frames:850'] + hz_read() + ['frames:240'] + hz_read() + \
+       ['frames:360'] + hz_read() + ['frames:30', f'until:{at("lp_end")}'] + HZ
+o = mems(run(cmds))
+before, after = o[0], o[-1]
+st = [(o[k][0], o[k+1][0], o[k+1][1], o[k+2][0]) for k in (1, 4, 7)]
+left = [r[:8] for r in (before[i*32:i*32 + 8] for i in range(96))] == [r[:8] for r in (after[i*32:i*32 + 8] for i in range(96))]
+timed = st[0][0] == 0 and st[1][0] == 2 and st[1][1] <= 16 and st[2][3] == 1 and st[2][0] == 0
+HZY = SYM['HZ_YMAX'] if 'HZ_YMAX' in SYM else 161
+def corner(room, ex, ey):
+    o = mems(run(['frames:30', f'poke:{at("room")},{room:02X}', f'poke:{at("ex")},{ex:02X}{ey:02X}', f'poke:{at("goto")},01',
+                  'frames:3', f'until:{at("lp_end")}', f'poke:{at("hz_st")},010001', 'frames:2', f'until:{at("lp_end")}',
+                  f'mem:{at("hz_x")},2']))
+    x, y = o[0]
+    return ('L' if x <= 1 else 'R' if x >= 116 else '?') + ('T' if y <= 1 else 'B' if y >= HZY - 1 else '?')
+got = [corner(2, 2, 78), corner(2, 60, 160), corner(7, 54, 2), corner(7, 66, 2), corner(7, 54, 160)]
+want = ['LT', 'RB', 'LT', 'RT', 'LB']
+# the stun: in the start's middle, HAZE put above Amos (59, 20), a shot
+# north: he stands still, stunned
+o = mems(run(['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3',
+              f'until:{at("lp_end")}', f'poke:{at("hz_st")},010001', 'frames:2', f'until:{at("lp_end")}',
+              f'poke:{at("hz_x")},3B14', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:8', 'mpjoy:0,10',
+              'frames:20', f'until:{at("lp_end")}', f'mem:{at("hz_x")},2', f'mem:{at("hz_frz")},1', 'frames:60', f'until:{at("lp_end")}',
+              f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']))
+stun = o[1][0] > 0 and o[0] == o[2] and o[3][0] == 0
+check('haze', timed and left and got == want and stun,
+      f'states {[s[0] for s in st]}, HAZE at {st[1][1:3]}, deaths {st[2][3]}; the corner and his way after: '
+      f'{"as before" if left else "DISTURBED"}; corners {got}{"" if got == want else " (WANT " + str(want) + ")"}; '
+      f'shot: {"stunned" if stun else "NOT STUNNED " + str([m.hex() for m in o])}')

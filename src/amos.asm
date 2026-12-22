@@ -65,6 +65,16 @@ AX_MAX          equ     128-AW          ; (his box's left at the east edge)
 AY_MAX          equ     PLAY-AH         ; (its top at the south edge)
 INSET           equ     2               ; entering: this far in from the edge
 START_X         equ     16              ; the game's start: Amos's place across
+HAZE_T          equ     900             ; HAZE: frames in a room before his alarm (15 s),
+HAZE_WARN       equ     ALARM_N*16+120  ; ... from it till he comes (the alarm, 2 s),
+HAZE_FRZ        equ     120             ; ... stunned by a shot (2 s)
+                ifndef  HAZE_SPDX
+HAZE_SPDX       equ     $60             ; ... his speed across, down (Amos's walk)
+                endif
+                ifndef  HAZE_SPDY
+HAZE_SPDY       equ     $70
+                endif
+ALARM_N         equ     4               ; (his alarm: high-low pairs)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
@@ -285,6 +295,7 @@ objs            rmb     ROOMS_N         ; each room's object (OB_*: kind, spot, 
 #include "amos_art.inc"
 #include "shots_art.inc"
 #include "objects_art.inc"
+#include "haze_art.inc"
 
 ; ---------------------------------------------------------------- the
 ; robots' shots (here, in the low segment: the main one is full)
@@ -509,6 +520,32 @@ rsh_sn:         ldab    #SHREC
                 clr     rh_nopts
                 tap
                 rts
+; haze_hit: A, B = Amos's shot's tip: carry set if on HAZE (stunned)
+haze_hit:
+                tst     hz_on
+                beq     hh_no
+                psha
+                pshb
+                suba    hz_x
+                cmpa    #HZ_W
+                bcc     hh_out
+                subb    hz_y
+                cmpb    #HZ_ROWS
+                bcc     hh_out
+                pulb
+                pula
+                ldaa    #(HAZE_FRZ+UPDATE-1)/UPDATE
+                staa    hz_frz
+                ldx     #fx_stun
+                ldaa    #3
+                jsr     sfx
+                sec
+                rts
+hh_out:         pulb
+                pula
+hh_no:          clc
+                rts
+
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -557,6 +594,7 @@ start:          sei
                 clr     ob_on           ; (nothing on the screen yet: no object,
                 clr     gate_on         ; ... gate, walls to erase)
                 clr     chal_on
+                clr     hz_on
                 jsr     new_game
                 jsr     frame_init
 loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
@@ -606,6 +644,7 @@ loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
                 ldaa    #AF_S
                 staa    frame
                 jsr     pace_norm       ; (quick-step gone with him)
+                jsr     haze_reset      ; (HAZE gone, the clock afresh)
                 jsr     shots_clear     ; (the room afresh: its robots placed
                 jsr     robots_off      ; ... again, away from him, as many
                 jsr     obj_erase_cur   ; ... as chance has it; its object
@@ -630,6 +669,7 @@ lp_newg:        jsr     new_game
                 PROF    6
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
                 jsr     robots_fire     ; (a Thug's shot, a Goon's)
+                jsr     haze_tick       ; (the room's clock; HAZE)
                 PROF    8
 lp_draw:        jsr     chal_step       ; (the slits down a line)
                 PROF    10
@@ -865,6 +905,7 @@ amos_dies:
                 ldaa    frame           ; (his frame as he died: he flashes)
                 staa    dframe
                 inc     deaths
+                jsr     haze_off        ; (HAZE gone with him)
                 jsr     snd_stop        ; (all else silenced: the death alone)
                 ldx     #fx_die
                 ldaa    #5
@@ -1384,7 +1425,9 @@ sv_step:        ldx     shp
                 jsr     rshot_hit       ; (Amos, his shots, another robot)
                 bcs     sv_absorb
                 bra     +
-sv_amos:        jsr     chal_hit        ; (a challenge's object: hit, cleared)
+sv_amos:        jsr     haze_hit        ; (HAZE: stunned)
+                bcs     sv_absorb
+                jsr     chal_hit        ; (a challenge's object: hit, cleared)
                 bcs     sv_absorb
                 jsr     robot_hit       ; (a robot: hit, gone)
                 bcc     +
@@ -1467,6 +1510,7 @@ sfl_skp:        ldx     shp
                 abx
                 cpx     #shots+NSHOTS*SHREC
                 bne     sfl_next
+                jsr     haze_flip       ; (HAZE the same)
                 ldx     sfl_save
                 stx     shp
                 rts
@@ -1525,7 +1569,31 @@ sn_nx:          ldx     shp
                 stx     snp
                 cpx     #sh_near+NSHOTS
                 bne     sn_loop
-                rts
+                clr     hz_hid          ; HAZE the same
+                tst     hz_on
+                beq     sn_r
+                ldx     #robs
+sn_hlp:         ldd     O_SPR,x
+                beq     sn_hnx
+                subd    #rnone_dsc
+                beq     sn_hnx
+                ldaa    hz_x
+                suba    O_X,x
+                adda    #HZ_W+3
+                cmpa    #HZ_W+17
+                bcc     sn_hnx
+                ldaa    hz_y
+                suba    O_Y,x
+                adda    #HZ_ROWS+1
+                cmpa    #HZ_ROWS+16
+                bcc     sn_hnx
+                inc     hz_hid
+                jmp     hz_xor_at
+sn_hnx:         ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     sn_hlp
+sn_r:           rts
 shots_show:
                 ldx     #shots
                 stx     shp
@@ -1544,7 +1612,10 @@ sw_nx:          ldx     shp
                 stx     snp
                 cpx     #sh_near+NSHOTS
                 bne     sw_loop
-                rts
+                tst     hz_hid          ; (HAZE)
+                beq     +
+                jmp     hz_xor_at
++               rts
 
 ; shots_clear: every shot in flight erased and gone (leaving a room)
 shots_clear:
@@ -2014,6 +2085,7 @@ enter:
                 jsr     pace_norm       ; (quick-step: in the room cleared only)
                 jsr     robots_off      ; (the last room's robots gone)
                 jsr     shots_clear
+                jsr     haze_reset      ; (HAZE gone, the room's clock afresh)
                 jsr     obj_erase_cur   ; (the room's object and gate off: they're
                 jsr     gate_erase      ; ... over floor the new room may keep)
                 jsr     chal_erase
@@ -2475,7 +2547,9 @@ th_hole:        suba    #OB_HOLE        ; a keyhole: its key held?
                 orab    opened+1
                 stab    opened+1
                 jsr     taken
+                jsr     haze_flip
                 jsr     gate_erase
+                jsr     haze_flip
                 jsr     st_keys
                 ldx     #fx_open
                 jmp     th_sound
@@ -2501,6 +2575,7 @@ th_roll:        jsr     rnd             ; (400-1500: 4-15 hundreds)
                 anda    #3
                 bne     +
                 inc     alarms
+                jsr     haze_alarm
 +               ldaa    tmp
 th_pts:         jsr     add_hundreds
                 jsr     taken
@@ -2519,7 +2594,9 @@ taken:
                 ldaa    0,x
                 oraa    #OB_TAKEN
                 staa    0,x
-                jmp     obj_erase_cur
+                jsr     haze_flip       ; (HAZE off it a moment: see shots_flip)
+                jsr     obj_erase_cur
+                jmp     haze_flip
 
 ; unhold: A = a key: out of the held list, the ones after it moved up
 unhold:
@@ -2708,6 +2785,7 @@ status:
                 jsr     st_lives
                 jmp     st_keys
 st_score:
+                jsr     haze_flip       ; (HAZE off the corner a moment)
                 ldx     #SCREEN+1*32    ; the score's corner: black
                 ldab    #20
 -               clr     0,x
@@ -2736,8 +2814,10 @@ st_score:
                 staa    tx_n
                 ldx     #TXT_AT(12,1)
                 ldd     #hiscore
-                jmp     txt_bcd
+                jsr     txt_bcd
+                jmp     haze_flip
 st_lives:
+                jsr     haze_flip       ; (HAZE off the corner a moment)
                 ldx     #SCREEN+1*32+25 ; lives in reserve (but the one playing):
                 jsr     st_clear        ; ... black, then a little Amos each
                 clr     tmp
@@ -2754,7 +2834,7 @@ st_lives:
                 jsr     pic_at
                 inc     tmp
                 bra     -
-+               rts
++               jmp     haze_flip
 st_keys:
                 ldx     #SCREEN+KEYS_Y*32+KEYS_B ; the keys held: in the bar, between
                 ldab    #OBJ_H          ; ... the room's number and the area's,
@@ -5805,6 +5885,284 @@ s_room:         fcc     "ROOM "
 s_area:         fcc     "AREA "
                 fcb     0
 
+; ---------------------------------------------------------------- HAZE
+; The room's clock (Mark's rules): HAZE_T frames in a room (from coming
+; in, or back after a death), then HAZE's alarm; HAZE_WARN frames after
+; it ends, HAZE himself: in a top corner on the side Amos came in by (a
+; vertical way in: that end's corner on the side he's nearer then; an L
+; hall: the corner away from its way out, on his way in's side), after
+; Amos through anything (walls, rock, robots: XORed, nothing disturbed);
+; his touch kills; Amos's shot stuns him HAZE_FRZ frames.  A question
+; mark's alarm (never in the start) runs the clock out at once.
+haze_reset:
+                jsr     haze_off
+                clr     hz_st
+                ldd     #HAZE_T/UPDATE
+                std     hz_t
+                rts
+haze_alarm:
+                tst     hz_st
+                bne     +
+                ldd     #1
+                std     hz_t
++               rts
+; haze_off: HAZE erased (gone); haze_flip: XORed off, then on by a second
+; call (around writes where he may be: see shots_flip)
+haze_off:
+                tst     hz_on
+                beq     hzf_r
+                clr     hz_on
+                jmp     hz_xor_at
+haze_flip:
+                tst     hz_on
+                beq     hzf_r
+                jmp     hz_xor_at
+hzf_r:          rts
+
+; haze_tick: each pass, Amos alive: the clock; HAZE out: his move, his touch
+haze_tick:
+                tst     dead
+                bne     hzf_r
+                ldaa    hz_st
+                cmpa    #2
+                beq     hz_out
+                ldd     hz_t
+                subd    #1
+                std     hz_t
+                bne     hzf_r
+                inc     hz_st
+                ldaa    hz_st
+                cmpa    #2
+                beq     hz_enter
+                ldd     #HAZE_WARN/UPDATE       ; the alarm, then HAZE
+                std     hz_t
+                ldx     #fx_alarm
+                ldaa    #4
+                jmp     sfx
+hz_enter:       jsr     hz_corner
+                clr     hz_xf
+                clr     hz_yf
+                clr     hz_frz
+                inc     hz_on
+                jsr     hz_xor_at
+                jmp     hz_catch
+hz_out:         tst     hz_frz          ; (stunned: still)
+                beq     +
+                dec     hz_frz
+                jmp     hz_catch
++               ldaa    hz_x
+                staa    hz_ox
+                ldaa    hz_y
+                staa    hz_oy
+                ldaa    ax              ; after him: his middle, each axis
+                suba    #(HZ_W-AW)/2
+                bcc     +
+                clra
++               cmpa    #HZ_XMAX
+                bls     +
+                ldaa    #HZ_XMAX
++               ldab    #0
+                cmpa    hz_x
+                beq     +
+                incb
+                bcc     +
+                ldab    #-1
++               stab    hz_dx
+                ldaa    ay
+                cmpa    #HZ_YMAX
+                bls     +
+                ldaa    #HZ_YMAX
++               ldab    #0
+                cmpa    hz_y
+                beq     +
+                incb
+                bcc     +
+                ldab    #-1
++               stab    hz_dy
+                ldd     #HAZE_SPDX*256+HAZE_SPDY        ; (a diagonal: each
+                tst     hz_dx                           ; ... 1/sqrt 2)
+                beq     +
+                tst     hz_dy
+                beq     +
+                ldd     #(HAZE_SPDX*181/256)*256+HAZE_SPDY*181/256
++               adda    hz_xf
+                staa    hz_xf
+                bcc     +
+                ldaa    hz_x
+                adda    hz_dx
+                staa    hz_x
++               addb    hz_yf
+                stab    hz_yf
+                bcc     +
+                ldaa    hz_y
+                adda    hz_dy
+                staa    hz_y
++               ldd     hz_x            ; moved: drawn there, erased where
+                subd    hz_ox           ; ... he was (never missing)
+                beq     hz_catch
+                jsr     hz_xor_at
+                ldaa    hz_ox
+                staa    hx_x
+                ldaa    hz_oy
+                staa    hx_y
+                jsr     hz_xor
+hz_catch:       ldaa    ax              ; his touch: Amos's box (where he
+                ldab    ay              ; ... is, or still drawn) on his
+                jsr     hz_box
+                bcs     hz_kill
+                ldaa    dax
+                ldab    day
+                jsr     hz_box
+                bcs     hz_kill
+                rts
+hz_kill:        jmp     amos_dies
+; hz_box: A, B = Amos's box's left, top: carry set if it meets HAZE's
+hz_box:
+                suba    hz_x
+                adda    #AW-1
+                cmpa    #AW+HZ_W-1
+                bcc     hb_no
+                subb    hz_y
+                addb    #AH-1
+                cmpb    #AH+HZ_ROWS-1
+                rts
+hb_no:          clc
+                rts
+
+; hz_corner: where HAZE comes in (hz_x, hz_y): see the rules above
+hz_corner:
+                ldaa    ey              ; the side Amos came in by (0-3: N,
+                cmpa    #INSET          ; ... E, S, W)
+                bne     +
+                clra
+                bra     hc_in
++               cmpa    #AY_MAX-INSET
+                bne     +
+                ldaa    #2
+                bra     hc_in
++               ldaa    #3
+                ldab    ex
+                cmpb    #64
+                bcs     hc_in
+                ldaa    #1
+hc_in:          staa    hz_in
+                ldx     rp              ; an L hall: two ways, at right angles
+                                        ; ... (only halls turn)
+                clr     hz_n
+                clrb
+-               ldaa    R_DEST,x
+                cmpa    #$FF
+                beq     +
+                inc     hz_n
+                cmpb    hz_in
+                beq     +
+                stab    hz_ex           ; (the way out)
++               inx
+                incb
+                cmpb    #4
+                bne     -
+                ldaa    hz_n
+                cmpa    #2
+                bne     hc_gen
+                ldaa    hz_ex
+                eora    hz_in
+                cmpa    #2              ; (straight through)
+                beq     hc_gen
+                ldaa    hz_ex           ; the corner away from the way out,
+                eora    #2              ; ... on the way in's side
+                jsr     hz_at
+                bra     hc_inat
+hc_gen:         ldaa    hz_in           ; in at the top or bottom: that end,
+                bita    #1              ; ... the side he's nearer
+                bne     +
+                ldaa    #3
+                ldab    ax
+                cmpb    #64-AW/2
+                bcs     hc_x
+                ldaa    #1
+hc_x:           jsr     hz_at
+                bra     hc_inat
++               clra                    ; in at a side: its top corner
+                jsr     hz_at
+hc_inat:        ldaa    hz_in
+; hz_at: A = a side (0-3: N, E, S, W): HAZE against it
+hz_at:
+                tsta
+                beq     ha_n
+                cmpa    #2
+                beq     ha_s
+                bcs     ha_e
+                clr     hz_x
+                rts
+ha_n:           clr     hz_y
+                rts
+ha_s:           ldaa    #HZ_YMAX
+                staa    hz_y
+                rts
+ha_e:           ldaa    #HZ_XMAX
+                staa    hz_x
+                rts
+
+; hz_xor: HAZE XORed on (drawn) or off (erased) at (hx_x, hx_y) (his
+; picture pre-shifted: tools/art.py); hz_xor_at: where he is
+hz_xor_at:
+                ldaa    hz_x
+                staa    hx_x
+                ldaa    hz_y
+                staa    hx_y
+hz_xor:
+                ldaa    hx_x
+                anda    #3
+                ldab    #HZ_ROWS*4
+                mul
+                addd    #haze_pre
+                std     wptr
+                ldaa    hx_x
+                lsra
+                lsra
+                staa    tmp
+                ldab    hx_y
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    tmp
+                abx
+                ldab    #HZ_ROWS
+                stab    cnt
+hx_row:         stx     dst
+                ldx     wptr
+                ldd     0,x
+                std     arow
+                ldd     2,x
+                std     arow+2
+                inx
+                inx
+                inx
+                inx
+                stx     wptr
+                ldx     dst
+                ldaa    0,x
+                eora    arow
+                staa    0,x
+                ldaa    1,x
+                eora    arow+1
+                staa    1,x
+                ldaa    2,x
+                eora    arow+2
+                staa    2,x
+                ldaa    3,x
+                eora    arow+3
+                staa    3,x
+                ldab    #32
+                abx
+                dec     cnt
+                bne     hx_row
+                rts
+
+HZ_XMAX         equ     128-HZ_W        ; (his box's left at the east edge,
+HZ_YMAX         equ     PLAY-HZ_ROWS    ; ... its top at the south)
+
 ; The sounds (a footstep: click; priorities: a shot 2, a robot 3, an object 4,
 ; Amos's death 5: a higher one cuts a lower off; a tone's CPU cost is
 ; about 128 / HALF: kept low, in the game).
@@ -5842,6 +6200,16 @@ fx_qmark:       JINGLE  J_C,J_DS,J_G
 fx_potion:      JINGLE  J_D,J_F,J_A
 fx_key:         JINGLE  J_E,J_G,J_B
 fx_open:        JINGLE  J_F,J_GS,J_C2
+fx_alarm:       rept    ALARM_N         ; HAZE's alarm: a two-tone siren
+                fcb     8,SND_TONE
+                fdb     900,0
+                fcb     8,SND_TONE
+                fdb     1200,0
+                endm
+                fcb     0
+fx_stun:        fcb     6,SND_TONE      ; HAZE shot: stunned, a falling blip
+                fdb     1500,80
+                fcb     0
 fx_die:         ; Amos's death: electrocuted, "tak-tak-tak..." (double time)
                 rept    DIE_N           ; (its bursts as his flashes: see
                 fcb     2,SND_NOISE|SND_MIXT    ; ... die_flash; a tone in the
@@ -6025,6 +6393,24 @@ held            rmb     2               ; ... the keys held (a bit each: keys 0-
 opened          rmb     2               ; ... the keyholes opened (the same),
 hlist           rmb     MAX_HELD        ; ... the keys held, in the order taken,
 hcount          rmb     1               ; ... how many
+hz_st           rmb     1               ; HAZE: 0 the clock running, 1 his alarm, 2 out,
+hz_t            rmb     2               ; ... the passes left till the next,
+hz_on           rmb     1               ; ... drawn,
+hz_x            rmb     1               ; ... where (hz_x, hz_y: together),
+hz_y            rmb     1
+hz_ox           rmb     1               ; ... where he was (together),
+hz_oy           rmb     1
+hz_xf           rmb     1               ; ... the fractions,
+hz_yf           rmb     1
+hz_dx           rmb     1               ; ... his way,
+hz_dy           rmb     1
+hz_frz          rmb     1               ; ... stunned: passes left,
+hz_hid          rmb     1               ; ... off by a robot (shots_hide),
+hz_in           rmb     1               ; ... (coming: Amos's way in,
+hz_ex           rmb     1               ; ... an L's way out,
+hz_n            rmb     1               ; ... its ways)
+hx_x            rmb     1               ; (hz_xor: where)
+hx_y            rmb     1
 alarms          rmb     1               ; ... (HAZE's alarms raised: HAZE to come)
 over            rmb     1               ; GAME OVER: frames left (0: playing)
 seed            rmb     2               ; (the dice)

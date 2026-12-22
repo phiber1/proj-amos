@@ -71,6 +71,10 @@ emulator (its tests/headless); make check runs it.
            no longer a robot; then floor
   flash    Amos dead: seen and not in time with the death's bursts (AAA...
            eight times, by the frame), then gone till he's back
+  haze     the room's clock run out standing in the start: the alarm, then
+           HAZE in the top-left corner, after Amos, kills him (the room
+           back, the clock afresh, nothing he passed over disturbed); his
+           corners in an L hall and a vertical one; a shot stuns him
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
