@@ -76,9 +76,9 @@ HAZE_SPDX       equ     $60             ; ... his speed across, down (Amos's wal
 HAZE_SPDY       equ     $70
                 endif
                 ifndef  A_Q
-A_Q             equ     24              ; (his alarm: a quarter note's frames,
+A_Q             equ     12              ; (his alarm: a quarter note's frames,
                 endif
-A_DECAY         equ     -3              ; ... its first note's ring)
+A_DECAY         equ     -6              ; ... its first note's ring)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
