@@ -78,7 +78,7 @@ HAZE_SPDY       equ     $70
                 ifndef  A_Q
 A_Q             equ     24              ; (his alarm: a quarter note's frames,
                 endif
-A_DECAY         equ     -3              ; ... its half note's ring)
+A_DECAY         equ     -2              ; ... its half note's ring)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
