@@ -5930,6 +5930,8 @@ haze_tick:
                 ldaa    #4
                 jmp     sfx
 hz_enter:       jsr     hz_corner
+                ldd     hz_x            ; (where he goes: where he's drawn)
+                std     hz_lx
                 clr     hz_xf
                 clr     hz_yf
                 clr     hz_frz
@@ -5939,20 +5941,16 @@ hz_enter:       jsr     hz_corner
 hz_out:         tst     hz_frz          ; (stunned: still)
                 beq     +
                 dec     hz_frz
-                jmp     hz_catch
-+               ldaa    hz_x
-                staa    hz_ox
-                ldaa    hz_y
-                staa    hz_oy
-                ldaa    ax              ; after him: his middle, each axis
-                suba    #(HZ_W-AW)/2
-                bcc     +
-                clra
+                bra     hz_draw
++               ldaa    ax              ; after him: his middle, each axis
+                suba    #(HZ_W-AW)/2    ; ... (where he goes: each pass; drawn
+                bcc     +               ; ... there every other: half the
+                clra                    ; ... drawing)
 +               cmpa    #HZ_XMAX
                 bls     +
                 ldaa    #HZ_XMAX
 +               ldab    #0
-                cmpa    hz_x
+                cmpa    hz_lx
                 beq     +
                 incb
                 bcc     +
@@ -5963,7 +5961,7 @@ hz_out:         tst     hz_frz          ; (stunned: still)
                 bls     +
                 ldaa    #HZ_YMAX
 +               ldab    #0
-                cmpa    hz_y
+                cmpa    hz_ly
                 beq     +
                 incb
                 bcc     +
@@ -5974,23 +5972,29 @@ hz_out:         tst     hz_frz          ; (stunned: still)
                                                         ; ... quicker, Mark)
                 staa    hz_xf
                 bcc     +
-                ldaa    hz_x
+                ldaa    hz_lx
                 adda    hz_dx
-                staa    hz_x
+                staa    hz_lx
 +               addb    hz_yf
                 stab    hz_yf
-                bcc     +
-                ldaa    hz_y
+                bcc     hz_draw
+                ldaa    hz_ly
                 adda    hz_dy
-                staa    hz_y
-+               ldd     hz_x            ; moved: drawn there, erased where
-                subd    hz_ox           ; ... he was (never missing)
+                staa    hz_ly
+hz_draw:        com     hz_par          ; moved: drawn there (every other
+                bpl     hz_catch        ; ... pass), erased where he was
+                ldd     hz_lx           ; ... (never missing)
+                subd    hz_x
                 beq     hz_catch
+                ldd     hz_x            ; (where he was)
+                pshb
+                psha
+                ldd     hz_lx
+                std     hz_x
                 jsr     hz_xor_at
-                ldaa    hz_ox
-                staa    hx_x
-                ldaa    hz_oy
-                staa    hx_y
+                pula
+                pulb
+                std     hx_x
                 jsr     hz_xor
 hz_catch:       ldaa    ax              ; his touch: Amos's box (where he
                 ldab    ay              ; ... is, or still drawn) on his
@@ -6155,24 +6159,18 @@ hx_row:         stx     dst
                 std     arow
                 ldd     2,x
                 std     arow+2
-                inx
-                inx
-                inx
-                inx
+                ldab    #4
+                abx
                 stx     wptr
                 ldx     dst
-                ldaa    0,x
+                ldd     0,x             ; (two bytes at a time)
                 eora    arow
-                staa    0,x
-                ldaa    1,x
-                eora    arow+1
-                staa    1,x
-                ldaa    2,x
+                eorb    arow+1
+                std     0,x
+                ldd     2,x
                 eora    arow+2
-                staa    2,x
-                ldaa    3,x
-                eora    arow+3
-                staa    3,x
+                eorb    arow+3
+                std     2,x
                 ldab    #32
                 abx
                 dec     cnt
@@ -6439,8 +6437,9 @@ hz_on           rmb     1               ; ... drawn,
 hz_free         rmb     1               ; ... (no clock: a new game's start),
 hz_x            rmb     1               ; ... where (hz_x, hz_y: together),
 hz_y            rmb     1
-hz_ox           rmb     1               ; ... where he was (together),
-hz_oy           rmb     1
+hz_lx           rmb     1               ; ... where he's going (together),
+hz_ly           rmb     1
+hz_par          rmb     1               ; ... (drawn this pass: every other),
 hz_xf           rmb     1               ; ... the fractions,
 hz_yf           rmb     1
 hz_dx           rmb     1               ; ... his way,

@@ -505,7 +505,7 @@ want = ['LT', 'RB', 'LT', 'RT', 'LB', 'LT', 'RT']
 # north: he stands still, stunned
 o = mems(run(['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3',
               f'until:{at("lp_end")}', f'poke:{at("hz_st")},010001', 'frames:2', f'until:{at("lp_end")}',
-              f'poke:{at("hz_x")},3B14', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:8', 'mpjoy:0,10',
+              f'poke:{at("hz_x")},3B143B14', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,11', 'frames:8', 'mpjoy:0,10',
               'frames:20', f'until:{at("lp_end")}', f'mem:{at("hz_x")},2', f'mem:{at("hz_frz")},1', 'frames:60', f'until:{at("lp_end")}',
               f'mem:{at("hz_x")},2', f'mem:{at("deaths")},1']))
 stun = o[1][0] > 0 and o[0] == o[2] and o[3][0] == 0
