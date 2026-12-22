@@ -70,12 +70,12 @@ HAZE_WARN       equ     5*A_Q+120       ; ... from it till he comes (the alarm, 
 QM_WAIT         equ     120             ; ... a question mark's alarm: 2 s after it,
 HAZE_FRZ        equ     120             ; ... stunned by a shot (2 s)
                 ifndef  HAZE_SPDX
-HAZE_SPDX       equ     $80             ; ... his speed across, down (a third faster
-                                        ; ... than Amos's walk: Mark, shot-and-escape
-                                        ; ... too easy at his walk)
+HAZE_SPDX       equ     144             ; ... his speed across, down (half again
+                                        ; ... Amos's walk, diagonals not slowed:
+                                        ; ... Mark, shot-and-escape too easy)
                 endif
                 ifndef  HAZE_SPDY
-HAZE_SPDY       equ     $95
+HAZE_SPDY       equ     168
                 endif
                 ifndef  A_Q
 A_Q             equ     12              ; (his alarm: a quarter note's frames,
@@ -5968,13 +5968,9 @@ hz_out:         tst     hz_frz          ; (stunned: still)
                 bcc     +
                 ldab    #-1
 +               stab    hz_dy
-                ldd     #HAZE_SPDX*256+HAZE_SPDY        ; (a diagonal: each
-                tst     hz_dx                           ; ... 1/sqrt 2)
-                beq     +
-                tst     hz_dy
-                beq     +
-                ldd     #(HAZE_SPDX*181/256)*256+HAZE_SPDY*181/256
-+               adda    hz_xf
+                ldd     #HAZE_SPDX*256+HAZE_SPDY        ; (each axis its full
+                adda    hz_xf                           ; ... speed: a diagonal
+                                                        ; ... quicker, Mark)
                 staa    hz_xf
                 bcc     +
                 ldaa    hz_x
