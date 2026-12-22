@@ -70,10 +70,12 @@ HAZE_WARN       equ     5*A_Q+120       ; ... from it till he comes (the alarm, 
 QM_WAIT         equ     120             ; ... a question mark's alarm: 2 s after it,
 HAZE_FRZ        equ     120             ; ... stunned by a shot (2 s)
                 ifndef  HAZE_SPDX
-HAZE_SPDX       equ     $60             ; ... his speed across, down (Amos's walk)
+HAZE_SPDX       equ     $80             ; ... his speed across, down (a third faster
+                                        ; ... than Amos's walk: Mark, shot-and-escape
+                                        ; ... too easy at his walk)
                 endif
                 ifndef  HAZE_SPDY
-HAZE_SPDY       equ     $70
+HAZE_SPDY       equ     $95
                 endif
                 ifndef  A_Q
 A_Q             equ     12              ; (his alarm: a quarter note's frames,
