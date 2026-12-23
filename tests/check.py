@@ -77,6 +77,8 @@ emulator (its tests/headless); make check runs it.
            corners in an L hall and a vertical one; a shot stuns him
   qalarm   a question mark with HAZE's alarm: its jingle, the room's
            clock cut to 2 s, then the alarm
+  exits    every exit of every room walked out of (gates open): into the
+           room the map says, alive, just inside its far side
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

@@ -3,9 +3,10 @@
 # area, its door: locked by the area's solid key
 A 6,0 E  B 0,0 W  a     # A's door to B (solid blue): a plain keyhole
 B 8,0 E  C 0,0 W  d     # B's door to C (solid white): a challenge
-C 8,4 E  D 8,0 E  g     # C's door to D (solid orange): a challenge
+C 8,4 E  D 0,0 W  g     # C's door to D (solid orange): a challenge
 # lava tubes inside an area, doubling back on themselves
-D 2,2 W  D 1,0 N        # D's upper streets, round
+D 8,0 E  D 2,2 W        # D's upper streets, round (the top's east end
+                        # ... to the middle's west end)
 D 2,4 W  D 9,4 E        # D's lower street, round on itself
 # fixed keys (six: the doors' and three sub-areas'; the other three placed
 # at random each game, each within its area (RANDOM_AREA: all in C),

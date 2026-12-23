@@ -19,8 +19,10 @@ lines, links between them:
     -   a link across       |   a link down
     a-i a keyhole on that link (its color: one of nine)
 
-maps/links.txt: the links between areas (non-Euclidean: any side of a
-room to any side of another's), one a line:
+maps/links.txt: the links between areas (non-Euclidean: any room to any
+other, but always a side to its OPPOSITE: out east, in west; out north,
+in south.  Amos keeps his place across the opening, and an exit leads
+on the way he went (Mark): checked), one a line:
 
     A 6,2 E  B 0,1 W        area x,y side ... (cell coordinates)
     A 3,4 S  C 2,0 N  c     ... and a keyhole on it (in the first room)
@@ -197,6 +199,12 @@ def hall_type(w, n):
 
 def check_rules(w):
     errs = []
+    opp = {"N": "S", "S": "N", "E": "W", "W": "E"}
+    for n in sorted(w.at):  # (every link: a side to its opposite)
+        for side, (m, _) in w.exits[n].items():
+            back = [s for s, (k, _) in w.exits[m].items() if k == n]
+            if opp[side] not in back:
+                errs.append(f"{n:03d} {side} leads to {m:03d} {'/'.join(back)}: not the opposite side")
     if w.find("F") != 127:
         errs.append(f"the final room is {w.find('F'):03d}, not 127 (the last in D's reading order)")
     seen = set()

@@ -539,3 +539,28 @@ ok = res is not None and res[2][0] == 0 and 100 <= res[2][1]*256 + res[2][2] <= 
      and res[4][0] == 0 and res[5][0] == 1
 check('qalarm', ok, 'no alarm rolled' if res is None else
       f'the clock after: {res[2][1]*256 + res[2][2]} passes, its jingle (priority {res[3][0]}); 1.6 s on: state {res[4][0]}, 2.3 s: {res[5][0]}')
+
+# exits: every exit of every room walked out of (Amos just inside it, at
+# its middle, robots off, every gate open): in the room the map says, alive, his place on
+# the screen's play area by the side the link names (a link a side to its
+# opposite: no flipped or crossed ways in, as D had)
+OPPO = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}
+AXM, AYM = 128 - 8, SYM['PLAY'] - 12 if 'PLAY' in SYM else 162
+MIDY, MIDX = 10*6 + (9*6 - 12)//2, 60
+JOY = {'N': '01', 'S': '02', 'W': '04', 'E': '08'}
+todo = [(n, s, m) for n in sorted(W.at) for s, (m, _) in W.exits[n].items()]
+cmds = ['frames:30', f'poke:{at("opened")},FFFF']     # (every keyhole opened: its gate gone)
+for n, s, m in todo:
+    x, y = {'N': (MIDX, 1), 'S': (MIDX, AYM - 1), 'W': (1, MIDY), 'E': (AXM - 1, MIDY)}[s]
+    cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},{x:02X}{y:02X}', f'poke:{at("goto")},01', 'frames:3',
+             f'until:{at("lp_end")}', f'mpjoy:0,{JOY[s]}', 'frames:12', 'mpjoy:0,00', 'frames:20', f'until:{at("lp_end")}',
+             f'mem:{at("room")},1', f'mem:{at("ax")},2', f'mem:{at("deaths")},1']
+o = mems(run(cmds))
+bad, d0 = [], 0
+for k, (n, s, m) in enumerate(todo):
+    r, (x, y), d = o[3*k][0], o[3*k+1], o[3*k+2][0]
+    near = {'W': x < 12, 'E': x > AXM - 12, 'N': y < 12, 'S': y > AYM - 12}[OPPO[s]]
+    if r != m or d != d0 or not near:
+        bad.append(f'{n:03d} {s}: room {r:03d} (map {m:03d}) at ({x},{y}){" DEAD" if d != d0 else ""}')
+    d0 = d
+check('exits', not bad, f'{len(todo)} exits walked: ' + ('each into its room, alive, on the far side' if not bad else '; '.join(bad[:6])))
