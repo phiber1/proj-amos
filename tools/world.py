@@ -295,7 +295,7 @@ def wall_codes(w):
     return sorted(codes)
 
 
-NVAR = 16                       # placements a play picks from (Mark: 32 plenty; 16 if memory is short: it is)
+NVAR = 32                       # placements a play picks from (Mark: 32 plenty; on the SD now: the new game's overlay)
 MAX_HELD = 6                    # keys a player may ever hold at once (the bar's room)
 
 
@@ -367,10 +367,14 @@ def inc(w, out):
     L.append(f"MAX_HELD        equ     {MAX_HELD}")
     L.append(f"NFREE           equ     {nfree}")
     L.append(f"VAR_SIZE        equ     {9 + (nfree + 7) // 8}")
+    k = len(L)
     fcb("variants", [b for keys, bits, _ in V for b in keys + [(bits >> (8 * i)) & 255 for i in range((nfree + 7) // 8)]],
         9 + (nfree + 7) // 8)
-    L.append("rock_tab:       fdb     rock_a,rock_b,rock_c,rock_d")
+    var_lines, L[k:] = L[k:], []                     # (the placements: in the new game's
+    L.append("rock_tab:       fdb     rock_a,rock_b,rock_c,rock_d")   # ... overlay, variants.inc)
     open(out, "w").write("\n".join(L) + "\n")
+    open(os.path.join(os.path.dirname(out), "variants.inc"), "w").write(
+        "; variants.inc: made by tools/world.py (don't edit): the plays' placements\n" + "\n".join(var_lines) + "\n")
 
 
 def check(w):

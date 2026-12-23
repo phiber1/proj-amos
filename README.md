@@ -16,6 +16,14 @@ make check      # the rules, and 5000 random games solved
 make map        # build/world.png: the four areas drawn
 ```
 
+## Running it
+
+For an MC-10 with the 8K internal mod and the MCX32-SD. `make` builds
+`build/amos.bin` and `build/amos.ovl`: copy both to the SD card as
+`AMOS.BIN` and `AMOS.OVL` (the game reads parts of itself from the
+second as it needs them), then `RUNM"AMOS"`. `make run` plays it in the
+VMC10 emulator.
+
 ## License
 
 Public domain (the Unlicense): see `LICENSE`.

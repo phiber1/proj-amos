@@ -111,12 +111,15 @@ def segments():
     _segs.extend(out)
     return out
 segments()
+SDDIR = os.path.join(BUILD, 'sd_check')            # (the SD card: the overlays)
+os.makedirs(SDDIR, exist_ok=True)
+open(os.path.join(SDDIR, 'AMOS.OVL'), 'wb').write(open(os.path.join(BUILD, 'amos.ovl'), 'rb').read())
 
 def run(cmds, robots=False):
     """the game from its start, then cmds (robots off unless asked for: the
     room checks see the rooms alone)"""
     pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'), 'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'),
-           '8k', 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}'] + \
+           '8k', 'sd:' + SDDIR, 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}'] + \
           ([] if robots else [f'poke:{SYM["norobots"]:04X},A5'])
     return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
 

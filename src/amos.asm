@@ -81,6 +81,11 @@ HAZE_SPDY       equ     168
 A_Q             equ     12              ; (his alarm: a quarter note's frames,
                 endif
 A_DECAY         equ     -6              ; ... its first note's ring)
+OVL_SIZE        equ     2048            ; the overlays (overlay.asm): each's record,
+OVL_PHYS        equ     $C000           ; ... where they're assembled (ROM: no
+                                        ; ... program loads there),
+OVL_FILE        equ     1               ; ... AMOS.OVL's BIOS file number;
+OV_NEWGAME      equ     0               ; ... the new game's (its area: cells)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
@@ -2099,103 +2104,16 @@ enter:
                 rts
 
 ; ---------------------------------------------------------------- a play
-; new_game: score 0, lives, no keys; this play's objects (one of the
-; placements tools/world.py proved solvable, picked at random); the start
+; new_game: the new game's overlay (score, lives, keys, this play's
+; objects); the start
 new_game:
-                clr     score
-                clr     score+1
-                clr     score+2
-                ldaa    #LIVES0
-                staa    lives
-                clr     held
-                clr     held+1
-                clr     hcount
-                clr     opened
-                clr     opened+1
-                clr     over
-                clr     dead
-                clr     respawn
-                ldx     #objs           ; no objects
--               clr     0,x
-                inx
-                cpx     #objs+ROOMS_N
-                bne     -
-                clra                    ; the keyholes, spot 0
--               psha
-                tab
-                ldx     #kh_room
-                abx
-                ldab    0,x
-                ldx     #objs
-                abx
-                adda    #OB_HOLE
-                staa    0,x
-                pula
-                inca
-                cmpa    #9
-                bne     -
-                jsr     rnd             ; the placement
-                anda    #NVAR-1
-                ldab    #VAR_SIZE
-                mul
-                addd    #variants
-                std     vp
-                clra                    ; its keys' rooms (the fixed ones too)
-ng_k:           psha
-                tab
-                ldx     vp
-                abx
-                ldab    0,x             ; (the key's room)
-                ldx     #objs
-                abx
-                adda    #OB_KEY
-                staa    0,x
-                pula
-                inca
-                cmpa    #9
-                bne     ng_k
-ng_free:        ldaa    #OB_QMARK       ; the start's question mark (500)
-                staa    objs+START_ROOM
-                ldd     vp              ; the free rooms: a potion or a
-                addd    #9              ; ... question mark each (a bit each)
-                std     vp
-                ldaa    #1
-                staa    vbit
-                clr     cx              ; (the room)
-ng_room:        ldab    cx
-                cmpb    #START_ROOM
-                beq     ng_next
-                ldx     #objs
-                abx
-                tst     0,x
-                bne     ng_next         ; (a key's or keyhole's)
-                jsr     kind_of         ; (O or C: free)
-                cmpa    #0
-                beq     +
-                cmpa    #3
-                bne     ng_next
-+               ldx     vp
-                ldaa    0,x
-                anda    vbit
-                beq     +
-                ldaa    #OB_POTION
-                bra     ++
-+               ldaa    #OB_QMARK
-+               ldx     #objs
-                ldab    cx
-                abx
-                staa    0,x
-                asl     vbit            ; (the next bit)
-                bne     ng_next
-                ldaa    #1
-                staa    vbit
-                ldx     vp
-                inx
-                stx     vp
-ng_next:        inc     cx
-                ldaa    cx
-                cmpa    #NROOMS
-                bne     ng_room
+                ldaa    #OV_NEWGAME     ; this play's objects: the overlay
+                jsr     ovl_load        ; ... (from the SD: AMOS.OVL)
+                bcs     ng_nofile
+                jsr     OVL_BASE
+                jsr     ovl_drop        ; (its area the room's cells again:
+                ldaa    #$FF            ; ... the first room drawn whole)
+                staa    drawn_area
                 ldaa    #START_ROOM     ; Amos at the start
                 staa    room
                 ldaa    #START_X        ; ... in the west arm, its middle (the
@@ -2210,6 +2128,13 @@ ng_next:        inc     cx
                                         ; ... erased by it: nothing left over)
                 inc     hz_free         ; (Mark: the start, a new game's first
                 rts                     ; ... time in it, no HAZE till he leaves)
+
+ng_nofile:      ldx     #TXT_AT(BAR_Y,7)   ; (no AMOS.OVL on the SD: said, and
+                ldaa    #TXT_WHITE      ; ... stopped)
+                staa    txt_col
+                ldd     #s_nofile
+                jsr     txt_str
+-               bra     -
 
 ; kind_of: B = a room -> A its kind (0 open, 1 start, 2 lair, 3 challenge,
 ; 4 key challenge, 5 hall)
@@ -5861,6 +5786,10 @@ bar:
                 adda    #'A'
                 jsr     txt_char
                 rts
+s_nofile:       fcc     "AMOS.OVL NOT FOUND"
+                fcb     0
+s_ovl:          fcc     "AMOS.OVL"
+S_OVL_LEN       equ     8
 s_over:         fcc     "GAME OVER"
                 fcb     0
 s_room:         fcc     "ROOM "
@@ -6264,6 +6193,7 @@ die_flash:      fcb     %11110001,%11000111,%00011100,%01110001,%11000111,%00011
 #include "gfx.asm"
 #include "frame.asm"
 #include "sound.asm"
+#include "overlay.asm"
 #include "input.asm"
 #include "text.asm"
 #include "sprite.asm"
@@ -6278,6 +6208,113 @@ die_flash:      fcb     %11110001,%11000111,%00011100,%01110001,%11000111,%00011
 nav_all         rmb     NPLACES*NPLACES ; (the way: each place's next edge to
                                         ; ... each, a row a place: nav_init)
                 CODE_CHECK
+
+; ---------------------------------------------------------------- overlays
+; (on the SD in AMOS.OVL, read into the room's cells when needed: see
+; overlay.asm)
+OVL_BASE        equ     cells
+
+; the new game's overlay: score 0, lives, no keys; this play's objects (one
+; of the placements tools/world.py proved solvable, picked at random)
+                OVL_BEGIN OV_NEWGAME
+ov_newgame:
+                clr     score
+                clr     score+1
+                clr     score+2
+                ldaa    #LIVES0
+                staa    lives
+                clr     held
+                clr     held+1
+                clr     hcount
+                clr     opened
+                clr     opened+1
+                clr     over
+                clr     dead
+                clr     respawn
+                ldx     #objs           ; no objects
+-               clr     0,x
+                inx
+                cpx     #objs+ROOMS_N
+                bne     -
+                clra                    ; the keyholes, spot 0
+-               psha
+                tab
+                ldx     #kh_room
+                abx
+                ldab    0,x
+                ldx     #objs
+                abx
+                adda    #OB_HOLE
+                staa    0,x
+                pula
+                inca
+                cmpa    #9
+                bne     -
+                jsr     rnd             ; the placement
+                anda    #NVAR-1
+                ldab    #VAR_SIZE
+                mul
+                addd    #variants
+                std     vp
+                clra                    ; its keys' rooms (the fixed ones too)
+ng_k:           psha
+                tab
+                ldx     vp
+                abx
+                ldab    0,x             ; (the key's room)
+                ldx     #objs
+                abx
+                adda    #OB_KEY
+                staa    0,x
+                pula
+                inca
+                cmpa    #9
+                bne     ng_k
+ng_free:        ldaa    #OB_QMARK       ; the start's question mark (500)
+                staa    objs+START_ROOM
+                ldd     vp              ; the free rooms: a potion or a
+                addd    #9              ; ... question mark each (a bit each)
+                std     vp
+                ldaa    #1
+                staa    vbit
+                clr     cx              ; (the room)
+ng_room:        ldab    cx
+                cmpb    #START_ROOM
+                beq     ng_next
+                ldx     #objs
+                abx
+                tst     0,x
+                bne     ng_next         ; (a key's or keyhole's)
+                jsr     kind_of         ; (O or C: free)
+                cmpa    #0
+                beq     +
+                cmpa    #3
+                bne     ng_next
++               ldx     vp
+                ldaa    0,x
+                anda    vbit
+                beq     +
+                ldaa    #OB_POTION
+                bra     ++
++               ldaa    #OB_QMARK
++               ldx     #objs
+                ldab    cx
+                abx
+                staa    0,x
+                asl     vbit            ; (the next bit)
+                bne     ng_next
+                ldaa    #1
+                staa    vbit
+                ldx     vp
+                inx
+                stx     vp
+ng_next:        inc     cx
+                ldaa    cx
+                cmpa    #NROOMS
+                bne     ng_room
+                rts
+#include "variants.inc"
+                OVL_END
 
                 org     BSS             ; (here: OBJ_SIZE known by now)
 ex              rmb     1               ; Amos: where he came in (and comes

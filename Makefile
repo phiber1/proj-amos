@@ -2,7 +2,9 @@
 # the 8K internal mod and the MCX32-SD, built on mc10-game-engine (the
 # engine/ git submodule: `git submodule update --init` after cloning).
 #
-#   make                 build/amos.bin (RUNM"AMOS" on the MCX32-SD)
+#   make                 build/amos.bin and build/amos.ovl (its overlays:
+#                        AMOS.BIN and AMOS.OVL on the MCX32-SD's card;
+#                        RUNM"AMOS")
 #   make run             run it in the emulator (an SD folder: build/sd)
 #   make check           the world's rules and rooms (when changed), and the
 #                        game run headless, its checks side by side (needs
@@ -52,6 +54,7 @@ build/objects_art.inc: sprites/objects.spr sprites/amos.spr tools/art.py tools/m
 	python3 tools/art.py objects sprites/objects.spr sprites/amos.spr $@
 
 # the world: rooms, segments, the masks a cell is drawn with, rock
+build/variants.inc: build/world.inc
 build/world.inc: tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt) | build
 	python3 tools/world.py inc $@
 
@@ -64,16 +67,17 @@ FLAGS := build/flags-$(DEBUG)-$(shell echo '$(CPPDEFS)' | md5sum | cut -c1-8)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
-build/amos.s: src/amos.asm build/world.inc build/amos_art.inc build/shots_art.inc build/objects_art.inc build/haze_art.inc build/robots_spr.inc $(ENGSRC) $(FLAGS) | build
+build/amos.s: src/amos.asm build/world.inc build/variants.inc build/amos_art.inc build/shots_art.inc build/objects_art.inc build/haze_art.inc build/robots_spr.inc $(ENGSRC) $(FLAGS) | build
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/amos.p: build/amos.s
 	cd build && asl -q -L -U amos.s
 build/amos.bin: build/amos.p build/p2decb
-	build/p2decb $< $@ $(LOAD) $(SEGMENTS)
+	build/p2decb $< $@ $(LOAD) -o build/amos.ovl C000-FFFF $(SEGMENTS)
 
 run: build/amos.bin
 	mkdir -p $(SD)
 	cp build/amos.bin $(SD)/AMOS.BIN
+	cp build/amos.ovl $(SD)/AMOS.OVL
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"AMOS"\nEXEC\n'
 
 # check: the world's proofs (only when what they prove has changed: a
