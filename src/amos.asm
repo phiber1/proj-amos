@@ -2686,7 +2686,7 @@ gd_row:         ldab    #CY
                 bne     -
                 rts
 
-; status: the corners: score and high score (top left), lives (top
+; status: the corners: high score and score (top left), lives (top
 ; right), keys held (bottom right); st_score, st_lives, st_keys each alone
 status:
                 jsr     st_score
@@ -2713,15 +2713,15 @@ st_score:
                 staa    txt_col
                 ldaa    #3
                 staa    tx_n
-                ldx     #TXT_AT(4,1)
-                ldd     #score
-                jsr     txt_bcd
+                ldx     #TXT_AT(4,1)    ; (Mark: the high score white on top,
+                ldd     #hiscore        ; ... this game's orange under it, as
+                jsr     txt_bcd         ; ... the bar's room and area)
                 ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldaa    #3
                 staa    tx_n
                 ldx     #TXT_AT(12,1)
-                ldd     #hiscore
+                ldd     #score
                 jsr     txt_bcd
                 jmp     haze_flip
 st_lives:

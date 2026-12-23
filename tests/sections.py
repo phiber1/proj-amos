@@ -145,7 +145,7 @@ o = mems(run(['frames:60', f'poke:{at("room")},00', f'poke:{at("ex")},1051', f'p
 obx, oby = o[3], o[4]
 o = mems(run(['frames:60', f'poke:{at("room")},00', f'poke:{at("ex")},{obx - 10:02X}{oby:02X}', f'poke:{at("goto")},01',
               'frames:20', 'mpjoy:0,08', 'frames:30', f'until:{at("lp_end")}', f'mem:{at("score")},3', OBI,
-              f'mem:{at("objs")},1', f'mem:{0x4000 + 4*32:04X},7']))
+              f'mem:{at("objs")},1', f'mem:{0x4000 + 12*32:04X},7']))
 check('pickup', o[0].hex() == '000500' and o[1][0] == 0 and o[2][0] & 0x80 and any(o[3]),
       f'score {o[0].hex()}, shown {o[1][0]}, taken {bool(o[2][0] & 0x80)}')
 
