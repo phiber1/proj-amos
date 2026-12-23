@@ -617,3 +617,84 @@ check('entries', not bad, f'{k} ways in (each exit at its opening\'s edges and m
 import subprocess as _sp
 _o = _sp.run([sys.executable, os.path.join(ROOT, 'tests', 'soak.py'), '2', '8000', '2'], capture_output=True, text=True).stdout
 check('soak', _o.strip().endswith('(8000 frames each)') and '2/2 runs clean' in _o, _o.strip().replace('\n', '; '))
+
+# reach: every room, from every way in (its gates shut, a keyhole solid
+# where it stands), by Amos's whole box on the model's floor (stricter
+# than his pixels): every exit not gated reached, every one of the nine
+# grid spots an open room's object may be rolled into touched (a key there
+# out of reach: a game no one can finish), a keyhole or challenge object
+# touched; and with the keyhole gone and gates open, every exit
+from collections import deque
+START_ROOM_N = 0
+OPP2 = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}
+AXM, AYM = 128 - 8, PLAY - 12
+SPOTS9 = [(c, r) for r in (5, 14, 23) for c in (11, 16, 21)]
+HOLES = {maps.keyhole_room(W, k) for k in maps.KEYS}
+FIXED = set(world.fixed_spot_rooms(W))
+def fits(p, blocks):
+    """fit[y][x]: Amos's box at (x, y) all floor, none of it on a block
+    (x0, y0, x1, y1: pixels, inclusive)"""
+    free = [[((p[y*32 + x//4] >> (6 - 2*(x % 4))) & 3) == 0 for x in range(128)] for y in range(PLAY)]
+    for x0, y0, x1, y1 in blocks:
+        for y in range(max(0, y0), min(PLAY, y1 + 1)):
+            for x in range(max(0, x0), min(128, x1 + 1)):
+                free[y][x] = False
+    run = [[0]*129 for _ in range(PLAY)]          # (free pixels from x rightward)
+    for y in range(PLAY):
+        for x in range(127, -1, -1):
+            run[y][x] = run[y][x + 1] + 1 if free[y][x] else 0
+    h = [[run[y][x] >= 8 for x in range(AXM + 1)] for y in range(PLAY)]
+    return [[all(h[y + j][x] for j in range(12)) for x in range(AXM + 1)] for y in range(AYM + 1)]
+def flood(fit, starts):
+    seen = [[False]*(AXM + 1) for _ in range(AYM + 1)]
+    q = deque()
+    for x, y in starts:
+        if fit[y][x] and not seen[y][x]:
+            seen[y][x] = True
+            q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx <= AXM and 0 <= ny <= AYM and fit[ny][nx] and not seen[ny][nx]:
+                seen[ny][nx] = True
+                q.append((nx, ny))
+    return seen
+def edge(side):
+    return {'W': [(0, y) for y in range(AYM + 1)], 'E': [(AXM, y) for y in range(AYM + 1)],
+            'N': [(x, 0) for x in range(AXM + 1)], 'S': [(x, AYM) for x in range(AXM + 1)]}[side]
+def obox(c, r):
+    return ((c - 1)*4, r*6 - 3, (c - 1)*4 + 7, r*6 - 3 + 11)
+def touches(seen, b):
+    x0, y0, x1, y1 = b
+    return any(seen[y][x] for y in range(max(0, y0 - 11), min(AYM, y1) + 1) for x in range(max(0, x0 - 7), min(AXM, x1) + 1))
+bad, ways = [], 0
+for n in sorted(W.at):
+    p, ex = model(n), W.exits[n]
+    gated = [s for s, (m, key) in ex.items() if key]
+    gblocks = [(0, 60, 3, 113) if s == 'W' else (124, 60, 127, 113) for s in gated]
+    spot = world.first_spot(n) if n in FIXED else None
+    hole = n in HOLES and spot
+    shut = fits(p, gblocks + ([obox(*spot)] if hole else []))
+    ins = [s for s in ex if s not in gated] + (['W'] if n == START_ROOM_N else [])
+    for s in ins:
+        starts = edge(s) if not (n == START_ROOM_N and s == 'W' and 'W' not in ex) else [(16, 81)]
+        seen = flood(shut, starts)
+        ways += 1
+        for s2 in ex:
+            if s2 not in gated and not any(seen[y][x] for x, y in edge(s2)):
+                bad.append(f'{n:03d} in {s}: its {s2} exit out of reach')
+        b = obox(*spot) if spot else None           # (a keyhole solid: touched from next to it)
+        if spot and not touches(seen, (b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1) if hole else b):
+            bad.append(f'{n:03d} in {s}: its {"keyhole" if hole else "object"} at {spot} out of reach')
+        if W.kind(n) in 'OS' and not hole:
+            for c, r in SPOTS9:
+                if not touches(seen, obox(c, r)):
+                    bad.append(f'{n:03d} in {s}: grid spot {(c, r)} out of reach')
+    if gated or hole:
+        open_ = fits(p, [])
+        for s in ex:
+            seen = flood(open_, edge(s))
+            for s2 in ex:
+                if not any(seen[y][x] for x, y in edge(s2)):
+                    bad.append(f'{n:03d} opened, in {s}: its {s2} exit out of reach')
+check('reach', not bad, f'{ways} ways in, every room: ' + ('every exit, spot and object in reach' if not bad else '; '.join(bad[:8])))

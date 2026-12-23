@@ -83,6 +83,10 @@ emulator (its tests/headless); make check runs it.
            (where Amos fits, both sides): in alive, and alive standing (no
            way in, so no place he's put back after a death, that kills)
   soak     two short random plays (tests/soak.py; make soak for long ones)
+  reach    every room from every way in (gates shut, keyholes solid), by
+           Amos's whole box on the model's floor: every exit, every grid
+           spot an object may be rolled into, every keyhole and challenge
+           object in reach; opened, every exit (no unreachable key, ever)
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
