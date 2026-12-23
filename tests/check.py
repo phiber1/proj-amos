@@ -216,6 +216,47 @@ def slit_ok():
     return _slit[0]
 
 
+# (Amos's reach on a room's model: the reach check, the play-through)
+from collections import deque
+AXM, AYM = 128 - 8, PLAY - 12
+def fits(p, blocks):
+    """fit[y][x]: Amos's box at (x, y) all floor, none of it on a block
+    (x0, y0, x1, y1: pixels, inclusive)"""
+    free = [[((p[y*32 + x//4] >> (6 - 2*(x % 4))) & 3) == 0 for x in range(128)] for y in range(PLAY)]
+    for x0, y0, x1, y1 in blocks:
+        for y in range(max(0, y0), min(PLAY, y1 + 1)):
+            for x in range(max(0, x0), min(128, x1 + 1)):
+                free[y][x] = False
+    run = [[0]*129 for _ in range(PLAY)]          # (free pixels from x rightward)
+    for y in range(PLAY):
+        for x in range(127, -1, -1):
+            run[y][x] = run[y][x + 1] + 1 if free[y][x] else 0
+    h = [[run[y][x] >= 8 for x in range(AXM + 1)] for y in range(PLAY)]
+    return [[all(h[y + j][x] for j in range(12)) for x in range(AXM + 1)] for y in range(AYM + 1)]
+def flood(fit, starts):
+    seen = [[False]*(AXM + 1) for _ in range(AYM + 1)]
+    q = deque()
+    for x, y in starts:
+        if fit[y][x] and not seen[y][x]:
+            seen[y][x] = True
+            q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx <= AXM and 0 <= ny <= AYM and fit[ny][nx] and not seen[ny][nx]:
+                seen[ny][nx] = True
+                q.append((nx, ny))
+    return seen
+def edge(side):
+    return {'W': [(0, y) for y in range(AYM + 1)], 'E': [(AXM, y) for y in range(AYM + 1)],
+            'N': [(x, 0) for x in range(AXM + 1)], 'S': [(x, AYM) for x in range(AXM + 1)]}[side]
+def obox(c, r):
+    return ((c - 1)*4, r*6 - 3, (c - 1)*4 + 7, r*6 - 3 + 11)
+def touches(seen, b):
+    x0, y0, x1, y1 = b
+    return any(seen[y][x] for y in range(max(0, y0 - 11), min(AYM, y1) + 1) for x in range(max(0, x0 - 7), min(AXM, x1) + 1))
+
+
 # ---------------------------------------------------------------- the runner
 def sections():
     """the checks: sections.py split at its "# name:" lines (a part with no

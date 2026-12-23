@@ -91,6 +91,11 @@ FRAMES ?= 20000
 soak: build/amos.bin
 	$(NICE) python3 tests/soak.py $(SEEDS) $(FRAMES)
 
+# play: every placement's game played through, first key to the lair
+# (tests/play.py: some minutes)
+play: build/amos.bin
+	$(NICE) python3 tests/play.py --all
+
 check: build/amos.bin build/maps.ok build/rooms.ok build/world.ok
 	$(NICE) python3 tests/check.py $(ONLY)
 
@@ -110,5 +115,5 @@ map:
 clean:
 	rm -rf build
 
-.PHONY: soak all run check map clean
+.PHONY: play soak all run check map clean
 .PRECIOUS: build/amos.s build/amos.p
