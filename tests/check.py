@@ -87,6 +87,9 @@ emulator (its tests/headless); make check runs it.
            Amos's whole box on the model's floor: every exit, every grid
            spot an object may be rolled into, every keyhole and challenge
            object in reach; opened, every exit (no unreachable key, ever)
+  nolock   every state a player can come to in each placement, by any
+           order of choices: the lair still reachable from each (no bad
+           choice locks anyone out); keys held within the bar
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

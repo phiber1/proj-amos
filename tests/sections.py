@@ -662,3 +662,56 @@ for n in sorted(W.at):
                 if not any(seen[y][x] for x, y in edge(s2)):
                     bad.append(f'{n:03d} opened, in {s}: its {s2} exit out of reach')
 check('reach', not bad, f'{ways} ways in, every room: ' + ('every exit, spot and object in reach' if not bad else '; '.join(bad[:8])))
+
+# nolock: no choice ever locks a player out: for each of the plays'
+# placements (build/variants.inc), every state a player can come to by any
+# order of choices (keys taken, keyholes opened, as the map allows: one at
+# a time, any order) is listed, and from every one the lair can still be
+# reached (keys never lost, a key opens only its own keyhole, gates stay
+# open); the keys held never more than the bar's MAX_HELD
+nums, on = [], False
+for line in open(os.path.join(BUILD, 'variants.inc')):
+    on = on or line.startswith('variants:')
+    if on and 'fcb' in line:
+        nums += [int(v.strip().lstrip('$'), 16) for v in line.split('fcb')[1].split(';')[0].split(',')]
+VS = int(next(l.split()[2] for l in open(os.path.join(BUILD, 'world.inc')) if l.startswith('VAR_SIZE')))
+MH = int(next(l.split()[2] for l in open(os.path.join(BUILD, 'world.inc')) if l.startswith('MAX_HELD')))
+START_, FINAL_ = W.find('S'), W.find('F')
+KR = {k: maps.keyhole_room(W, k) for k in maps.KEYS}
+bad, total, held_top = [], 0, 0
+for vi in range(len(nums) // VS):
+    placed = {k: nums[vi*VS + i] for i, k in enumerate(maps.KEYS)}
+    reach_c = {}
+    def reach(op):
+        if op not in reach_c:
+            reach_c[op] = set(W.reach(START_, set(op)))
+        return reach_c[op]
+    seen, stack = {(frozenset(), frozenset())}, [(frozenset(), frozenset())]
+    while stack:
+        taken, op = stack.pop()
+        r = reach(op)
+        held_top = max(held_top, len(taken - op))
+        nxt = [(taken | {k}, op) for k in maps.KEYS if k not in taken and placed[k] in r] + \
+              [(taken, op | {k}) for k in taken - op if KR[k] in r]
+        for s in nxt:
+            if s not in seen:
+                seen.add(s)
+                stack.append(s)
+    total += len(seen)
+    for taken, op in seen:                          # (from each: on to the lair, greedily)
+        t, o = set(taken), set(op)
+        while FINAL_ not in reach(frozenset(o)):
+            r = reach(frozenset(o))
+            more = {k for k in maps.KEYS if k not in t and placed[k] in r}
+            doors = {k for k in t - o if KR[k] in r}
+            if not more and not doors:
+                bad.append(f'placement {vi}: stuck after taking {"".join(sorted(taken))}, opening {"".join(sorted(op))}')
+                break
+            t |= more
+            o |= doors
+        if len(bad) > 5:
+            break
+check('nolock', not bad and held_top <= MH,
+      f'{len(nums) // VS} placements, {total} states a player can come to by any choices: '
+      + ('from every one the lair still reachable' if not bad else '; '.join(bad[:5]))
+      + f'; keys held at most {held_top} (the bar: {MH})')
