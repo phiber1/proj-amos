@@ -564,3 +564,56 @@ for k, (n, s, m) in enumerate(todo):
         bad.append(f'{n:03d} {s}: room {r:03d} (map {m:03d}) at ({x},{y}){" DEAD" if d != d0 else ""}')
     d0 = d
 check('exits', not bad, f'{len(todo)} exits walked: ' + ('each into its room, alive, on the far side' if not bad else '; '.join(bad[:6])))
+
+# entries: every exit walked out of at the first, middle and last place
+# across its opening where Amos fits (his box all floor, there and where
+# he comes in: the model's pixels), every gate open, robots off: he must
+# come in alive and stay alive standing (no way in that kills him: a
+# death there would put him back there, dying again and again)
+AXM, AYM = 128 - 8, PLAY - 12
+JOY = {'N': '01', 'S': '02', 'W': '04', 'E': '08'}
+todo = [(n, s, m) for n in sorted(W.at) for s, (m, _) in W.exits[n].items()]
+def floor_box(p, x, y):
+    if not (0 <= x <= 128 - 8 and 0 <= y <= PLAY - 12):
+        return False
+    return all(((p[(y + j)*32 + (x + i)//4] >> (6 - 2*((x + i) % 4))) & 3) == 0 for j in range(12) for i in range(8))
+MOD = {n: model(n) for n in W.at}
+tries = []
+for n, s, m in todo:
+    if s in 'EW':
+        out_x, in_x = (AXM, 2) if s == 'E' else (0, AXM - 2)
+        ok = [y for y in range(PLAY - 11) if floor_box(MOD[n], out_x, y) and floor_box(MOD[m], in_x, y)]
+        pos = [(out_x - (1 if s == 'E' else -1), y) for y in ok]
+    else:
+        out_y, in_y = (AYM, 2) if s == 'S' else (0, AYM - 2)
+        ok = [x for x in range(128 - 7) if floor_box(MOD[n], x, out_y) and floor_box(MOD[m], x, in_y)]
+        pos = [(x, out_y - (1 if s == 'S' else -1)) for x in ok]
+    if not pos:
+        tries.append((n, s, m, None))
+        continue
+    for k in sorted({0, len(pos)//2, len(pos) - 1}):
+        tries.append((n, s, m, pos[k]))
+cmds = ['frames:30', f'poke:{at("opened")},FFFF']
+for n, s, m, xy in tries:
+    if xy is None:
+        continue
+    cmds += [f'poke:{at("room")},{n:02X}', f'poke:{at("ex")},{xy[0]:02X}{xy[1]:02X}', f'poke:{at("goto")},01', 'frames:3',
+             f'until:{at("lp_end")}', f'mpjoy:0,{JOY[s]}', 'frames:12', 'mpjoy:0,00', 'frames:40', f'until:{at("lp_end")}',
+             f'mem:{at("room")},1', f'mem:{at("deaths")},1']
+o = mems(run(cmds))
+bad, d0, k = [f'{n:03d} {s}: Amos fits nowhere across it' for n, s, m, xy in tries if xy is None], 0, 0
+for n, s, m, xy in tries:
+    if xy is None:
+        continue
+    r, d = o[2*k][0], o[2*k+1][0]
+    if r != m or d != d0:
+        bad.append(f'{n:03d} {s} at {xy}: room {r:03d} (map {m:03d}){" DEAD" if d != d0 else ""}')
+    d0, k = d, k + 1
+check('entries', not bad, f'{k} ways in (each exit at its opening\'s edges and middle): '
+      + ('all alive, each into its room' if not bad else '; '.join(bad[:6])))
+
+# soak: two short random plays (tests/soak.py; make soak for long ones):
+# nothing that can't happen
+import subprocess as _sp
+_o = _sp.run([sys.executable, os.path.join(ROOT, 'tests', 'soak.py'), '2', '8000', '2'], capture_output=True, text=True).stdout
+check('soak', _o.strip().endswith('(8000 frames each)') and '2/2 runs clean' in _o, _o.strip().replace('\n', '; '))

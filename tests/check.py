@@ -79,6 +79,10 @@ emulator (its tests/headless); make check runs it.
            clock cut to 2 s, then the alarm
   exits    every exit of every room walked out of (gates open): into the
            room the map says, alive, just inside its far side
+  entries  every exit walked out of at its opening's two edges and middle
+           (where Amos fits, both sides): in alive, and alive standing (no
+           way in, so no place he's put back after a death, that kills)
+  soak     two short random plays (tests/soak.py; make soak for long ones)
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

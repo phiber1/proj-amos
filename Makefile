@@ -84,6 +84,13 @@ run: build/amos.bin
 # stamp each), then the game's checks side by side (AMOS_JOBS at a time,
 # 8; ONLY="robots rshot" for those alone)
 WORLD_IN := tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt)
+# soak: long random plays checked for what can't happen (tests/soak.py):
+# make soak SEEDS=64 FRAMES=60000
+SEEDS  ?= 8
+FRAMES ?= 20000
+soak: build/amos.bin
+	$(NICE) python3 tests/soak.py $(SEEDS) $(FRAMES)
+
 check: build/amos.bin build/maps.ok build/rooms.ok build/world.ok
 	$(NICE) python3 tests/check.py $(ONLY)
 
@@ -103,5 +110,5 @@ map:
 clean:
 	rm -rf build
 
-.PHONY: all run check map clean
+.PHONY: soak all run check map clean
 .PRECIOUS: build/amos.s build/amos.p
