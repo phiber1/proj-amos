@@ -113,24 +113,7 @@ lr_draw:        jsr     shots_hide      ; (as the game's own loop)
                 jsr     lr_shots        ; (shots on the booth, the missile)
                 PROF    14
                 jsr     lr_flashes
-                clr     lr_hz           ; (HAZE on Amos, harmless here: off
-                tst     hz_on           ; ... a moment while Amos is drawn,
-                beq     lr_ad           ; ... else his XOR, drawn over, comes
-                ldaa    ax              ; ... back as a ghost of him)
-                ldab    ay
-                jsr     hz_box
-                bcs     +
-                ldaa    dax
-                ldab    day
-                jsr     hz_box
-                bcc     lr_ad
-+               inc     lr_hz
-                jsr     hz_xor_at
-lr_ad:          jsr     amos_draw
-                tst     lr_hz
-                beq     +
-                jsr     hz_xor_at
-+
+                jsr     amos_drawh      ; (HAZE off him a moment if on him)
                 PROF    16
                 tst     lr_regate       ; (Amos moved off the seal: it again)
                 beq     +

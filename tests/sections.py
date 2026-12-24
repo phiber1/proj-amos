@@ -933,3 +933,17 @@ outside = [b for r in rows for i, b in enumerate(r) if not 11 <= i < 20]
 inside = [b for r in rows for i, b in enumerate(r) if 11 <= i < 20]
 check('overbar', o[0][0] > 0 and not any(outside) and any(inside),
       f'GAME OVER {"showing" if o[0][0] else "NOT SHOWING"}; the bar beside it {"clear" if not any(outside) else "NOT CLEARED"}')
+
+# hazestays: HAZE kills Amos in an ordinary room: HAZE stays on the screen,
+# still, while Amos dies (Mark); Amos back: the room afresh (HAZE gone, the
+# clock running), nothing of either left where they met
+GO0 = ['frames:30', f'poke:{at("room")},00', f'poke:{at("ex")},1051', f'poke:{at("goto")},01', 'frames:3']
+o = mems(run(GO0 + [f'until:{at("lp_end")}'] + ['mem:4000,' + str(96 * 32)] +
+             ['frames:1210', f'until:{at("lp_end")}', f'mem:{at("dead")},1', f'mem:{at("hz_on")},1', f'mem:{at("hz_x")},2',
+              'frames:10', f'until:{at("lp_end")}', f'mem:{at("hz_x")},2', 'frames:120', f'until:{at("lp_end")}',
+              f'mem:{at("hz_on")},1', f'mem:{at("hz_st")},1', 'mem:4000,' + str(96 * 32)]))
+before, dead, on, hx, hx2, on2, st2, after = o[0], o[1][0], o[2][0], o[3], o[4], o[5][0], o[6][0], o[7]
+same = [r[:8] for r in (before[i*32:i*32 + 8] for i in range(96))] == [r[:8] for r in (after[i*32:i*32 + 8] for i in range(96))]
+check('hazestays', dead > 0 and on == 1 and hx == hx2 and on2 == 0 and st2 == 0 and same,
+      f'Amos dying: HAZE {"on the screen, still" if on == 1 and hx == hx2 else "GONE or moving"}; Amos back: HAZE '
+      f'{"gone, the clock afresh" if on2 == 0 and st2 == 0 else "STILL THERE"}; where they met: {"as before" if same else "DISTURBED"}')

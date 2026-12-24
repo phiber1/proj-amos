@@ -194,7 +194,6 @@ lg_tp:          fdb     0               ; ... (a kind's timer,
 lg_t:           fcb     0,0,0           ; ... each kind's: passes till one comes)
 lg_n:           fcb     0,0,0           ; ... (each kind's alive)
 lr_regate:      fcb     0               ; ... (the seal to draw again)
-lr_hz:          fcb     0               ; ... (HAZE off round Amos's drawing)
 lr_hits:        fcb     0               ; ... the booth's hits,
 lr_pat:         fdb     $FFFF           ; ... its border's pattern (lines by twos),
 lr_fl:          fcb     0               ; ... a flash's passes,

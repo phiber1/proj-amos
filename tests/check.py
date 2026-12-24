@@ -120,6 +120,8 @@ emulator (its tests/headless); make check runs it.
            there; round over the missile, its top right; straight on,
            under it
   overbar  the last life lost in the lair: GAME OVER alone in the bar
+  hazestays HAZE kills Amos in an ordinary room: HAZE stays, still, while he
+           dies; Amos back: the room afresh, nothing left where they met
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

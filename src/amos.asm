@@ -686,7 +686,7 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 PROF    18
                 jsr     chal_after      ; (a challenge cleared: its walls gone)
                 PROF    20
-                jsr     amos_draw
+                jsr     amos_drawh
                 PROF    22
                 if      DEBUG
                 inc     loops           ; (the tests: passes made, the
@@ -905,10 +905,8 @@ amos_dies:
                 ldaa    frame           ; (his frame as he died: he flashes)
                 staa    dframe
                 inc     deaths
-                tst     hz_goal         ; (HAZE gone with him; in his booth, in
-                bne     +               ; ... the lair, kept)
-                jsr     haze_off
-+
+                                        ; (HAZE stays, still: Mark; the room's
+                                        ; ... afresh when he's back)
                 jsr     snd_stop        ; (all else silenced: the death alone)
                 ldx     #fx_die
                 ldaa    #5
@@ -6035,6 +6033,28 @@ hz_catch:       tst     hz_goal         ; (going to his goal: harmless)
                 bcs     hz_kill
 hz_cr:          rts
 hz_kill:        jmp     amos_dies
+; amos_drawh: amos_draw, HAZE (if he's on Amos: Amos dying under him, or
+; the lair's harmless HAZE passing) XORed off a moment round it: else his
+; XOR, drawn over, comes back as a ghost of Amos
+amos_drawh:
+                clr     hz_ad
+                tst     hz_on
+                beq     ah_d
+                ldaa    ax
+                ldab    ay
+                bsr     hz_box
+                bcs     +
+                ldaa    dax
+                ldab    day
+                bsr     hz_box
+                bcc     ah_d
++               inc     hz_ad
+                jsr     hz_xor_at
+ah_d:           jsr     amos_draw
+                tst     hz_ad
+                beq     +
+                jmp     hz_xor_at
++               rts
 ; hz_box: A, B = Amos's box's left, top: carry set if it meets HAZE's
 hz_box:
                 suba    hz_x
@@ -6702,6 +6722,7 @@ hz_gx           rmb     1               ; ... it (his middle less half Amos's
 hz_gy           rmb     1               ; ... width: as Amos's left),
 lair_hold       rmb     1               ; (the lair: Amos held back, its lights not up)
 lair_rec        rmb     ROOM_SIZE       ; (the lair's record, while the table's lent)
+hz_ad           rmb     1               ; ... (off round Amos's drawing),
 hz_lst          rmb     1               ; ... a way it has,
 hz_n            rmb     1               ; ... its ways)
 hx_x            rmb     1               ; (hz_xor: where)
