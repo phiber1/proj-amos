@@ -715,3 +715,17 @@ check('nolock', not bad and held_top <= MH,
       f'{len(nums) // VS} placements, {total} states a player can come to by any choices: '
       + ('from every one the lair still reachable' if not bad else '; '.join(bad[:5]))
       + f'; keys held at most {held_top} (the bar: {MH})')
+
+# alarmcut: HAZE's alarm sounding as Amos leaves the room: cut off there
+# (Mark: not heard on in the next room); another sound (a jingle) through a
+# room change: heard to its end
+GO3 = [f'poke:{at("room")},03', f'poke:{at("ex")},0251', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}']
+o = mems(run(['frames:30', f'poke:{at("room")},01', f'poke:{at("ex")},3C4E', f'poke:{at("goto")},01', 'frames:3',
+              f'until:{at("lp_end")}', f'poke:{at("hz_st")},000001', 'frames:10', f'until:{at("lp_end")}',
+              f'mem:{at("snd_ptr")},2'] + GO3 + [f'mem:{at("snd_ptr")},2', f'mem:{at("snd_pri")},1']))
+mid, after, pri = o[0][0]*256 + o[0][1], o[1][0]*256 + o[1][1], o[2][0]
+cut = SYM['fx_alarm'] <= mid < SYM['fx_stun'] and after == 0 and pri == 0
+o = mems(run(['frames:30', f'poke:{at("sndtest")},{SYM["fx_qmark"]:04X}', 'frames:3'] + GO3 + [f'mem:{at("snd_ptr")},2']))
+kept = o[0][0]*256 + o[0][1] != 0
+check('alarmcut', cut and kept, f'the alarm as Amos left: {"cut off" if cut else "NOT CUT (ptr %04X then %04X)" % (mid, after)}; '
+      f'a jingle through a room change: {"heard on" if kept else "CUT TOO"}')

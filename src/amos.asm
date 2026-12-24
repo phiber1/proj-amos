@@ -5809,7 +5809,13 @@ s_area:         fcc     "AREA "
 ; mark's alarm (never in the start): the clock cut to QM_WAIT (its jingle
 ; heard, then his alarm).
 haze_reset:
-                jsr     haze_off
+                ldx     snd_ptr         ; (his alarm playing: cut off where it
+                cpx     #fx_alarm       ; ... is, not heard on in the next room:
+                bcs     +               ; ... Mark)
+                cpx     #fx_stun
+                bcc     +
+                jsr     snd_stop
++               jsr     haze_off
                 clr     hz_st
                 ldd     #HAZE_T/UPDATE
                 std     hz_t

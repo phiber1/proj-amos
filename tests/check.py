@@ -90,6 +90,7 @@ emulator (its tests/headless); make check runs it.
   nolock   every state a player can come to in each placement, by any
            order of choices: the lair still reachable from each (no bad
            choice locks anyone out); keys held within the bar
+  alarmcut HAZE's alarm sounding as Amos leaves: cut off (a jingle isn't)
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
