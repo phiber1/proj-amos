@@ -111,6 +111,9 @@ emulator (its tests/headless); make check runs it.
            death, at x 8); the seal's pixels whole
   lairghost Amos in the doorway as the lair starts: moved clear of the
            seal; walking off later, nothing of him left where he stood
+  lairmore HAZE stays in his booth while Amos dies there; Amos above the
+           booth past the missile: guards over its top; fire held through
+           GAME OVER: no shot in the new game
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

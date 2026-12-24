@@ -905,7 +905,10 @@ amos_dies:
                 ldaa    frame           ; (his frame as he died: he flashes)
                 staa    dframe
                 inc     deaths
-                jsr     haze_off        ; (HAZE gone with him)
+                tst     hz_goal         ; (HAZE gone with him; in his booth, in
+                bne     +               ; ... the lair, kept)
+                jsr     haze_off
++
                 jsr     snd_stop        ; (all else silenced: the death alone)
                 ldx     #fx_die
                 ldaa    #5
@@ -2133,30 +2136,7 @@ new_game:
                 ldaa    #$FF            ; ... the first room drawn whole)
                 staa    drawn_area
 #ifdef START_AT
-                if      DEBUG           ; (make run CPPDEFS="-DSTART_AT=126":
-                ldd     #$FFFF          ; ... every game in that room, every
-                std     opened          ; ... gate open, its object taken (a
-                ldx     #objs+START_AT  ; ... challenge's walls down): Mark's
-                ldaa    0,x             ; ... tests of the end; any room)
-                oraa    #OB_TAKEN
-                staa    0,x
-                ldaa    #START_AT
-                staa    room
-                ldab    #START_AT       ; (in by its west, else east, else north)
-                ldaa    #ROOM_SIZE
-                mul
-                addd    #rooms
-                std     tmpx
-                ldx     tmpx
-                ldd     #INSET*256+10*CY+(9*CY-AH)/2
-                tst     R_DEST+3,x
-                bpl     +
-                ldaa    #AX_MAX-INSET
-                tst     R_DEST+1,x
-                bpl     +
-                ldd     #60*256+INSET
-+               staa    ex
-                stab    ey
+                if      DEBUG           ; (a test's start: the overlay set it up)
                 bra     ng_at
                 endif
 #endif
@@ -2172,8 +2152,13 @@ ng_at:          ldaa    #AF_X
                 clr     fire_cool
                 jsr     enter           ; (the last game's object, gate, walls
                                         ; ... erased by it: nothing left over)
+#ifdef START_AT
+                ldaa    room            ; (a test's other start: the clock runs)
+                cmpa    #START_ROOM
+                bne     ng_nf
+#endif
                 inc     hz_free         ; (Mark: the start, a new game's first
-                rts                     ; ... time in it, no HAZE till he leaves)
+ng_nf:          rts                     ; ... time in it, no HAZE till he leaves)
 
 ng_nofile:      ldx     #TXT_AT(BAR_Y,7)   ; (no AMOS.OVL on the SD: said, and
                 ldaa    #TXT_WHITE      ; ... stopped)
@@ -6381,6 +6366,11 @@ LAIR_B_LEN      equ     kh_room-wall_col
 ; of the placements tools/world.py proved solvable, picked at random)
                 OVL_BEGIN OV_NEWGAME
 ov_newgame:
+                clr     klatch          ; (no key pressed in the last game's end
+                clr     kheld           ; ... kept: Mark, a shot at the start)
+                clr     krel
+                clr     krelp
+                clr     aiming
                 clr     score
                 clr     score+1
                 clr     score+2
@@ -6475,6 +6465,33 @@ ng_next:        inc     cx
                 ldaa    cx
                 cmpa    #NROOMS
                 bne     ng_room
+#ifdef START_AT
+                if      DEBUG           ; (make run CPPDEFS="-DSTART_AT=126":
+                ldd     #$FFFF          ; ... every game in that room, every
+                std     opened          ; ... gate open, its object taken (a
+                ldx     #objs+START_AT  ; ... challenge's walls down): Mark's
+                ldaa    0,x             ; ... tests of the end; any room)
+                oraa    #OB_TAKEN
+                staa    0,x
+                ldaa    #START_AT
+                staa    room
+                ldab    #START_AT       ; (in by its west, else east, else north)
+                ldaa    #ROOM_SIZE
+                mul
+                addd    #rooms
+                std     tmpx
+                ldx     tmpx
+                ldd     #INSET*256+10*CY+(9*CY-AH)/2
+                tst     R_DEST+3,x
+                bpl     +
+                ldaa    #AX_MAX-INSET
+                tst     R_DEST+1,x
+                bpl     +
+                ldd     #60*256+INSET
++               staa    ex
+                stab    ey
+                endif
+#endif
                 rts
 #include "variants.inc"
                 OVL_END

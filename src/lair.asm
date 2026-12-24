@@ -20,7 +20,7 @@ LAIR_IN         equ     8               ; Amos's way back in: clear of the seal
 GUARD_T         equ     60/UPDATE       ; a guard fallen: the next of its kind a
                 endif                   ; ... second later (passes)
                 ifndef  LAUNCH_S
-LAUNCH_S        equ     $45             ; the launch's countdown (BCD seconds)
+LAUNCH_S        equ     $30             ; the launch's countdown (BCD seconds)
                 endif
 BOOTH_HITS      equ     3               ; hits on the booth: the self-destruct
 FLASH_T         equ     3               ; a hit's flash: passes
@@ -148,8 +148,7 @@ lr_back:
                 jsr     pace_norm
                 jsr     shots_clear
                 jsr     robots_off      ; (the guards sent out afresh)
-                inc     hz_on           ; (gone with his death: again)
-                jmp     hz_xor_at
+                rts                     ; (HAZE: in his booth all along)
 
 ; lr_step: the finale's course: 0 HAZE going to his booth; 1 the lights
 ; coming up (3 steps); 2 the fight: the countdown, the guards; 3 the booth
@@ -442,7 +441,14 @@ lg_send:        ldx     #robs           ; a free slot (carry set: none, or no
                 sec
                 rts
 +               stx     rp_
-                ldx     #lg_spots       ; a spot
+                ldx     #lg_spots       ; a spot: Amos's side of the booth (Mark:
+                ldaa    ay              ; ... above it, past the missile, come
+                cmpa    #BOOTH_Y-AH-8   ; ... over its top: the booth's top;
+                bcc     lg_spot         ; ... else its left)
+                ldaa    ax
+                cmpa    #MISSILE_X+16
+                bcs     lg_spot
+                ldx     #lg_tops
 lg_spot:        ldaa    0,x
                 bne     +
                 sec                     ; (none clear)
@@ -517,6 +523,11 @@ lg_spots:       fcb     BOOTH_X-14,BOOTH_Y+2    ; (the booth's spots: all to its
                 fcb     BOOTH_X-28,BOOTH_Y+18   ; ... way out (the east arm, over
                 fcb     BOOTH_X-14,BOOTH_Y+24   ; ... the booth) kept clear: Mark;
                 fcb     BOOTH_X-28,BOOTH_Y+24   ; ... a box's left, top)
+                fcb     0
+lg_tops:        fcb     BOOTH_X+2,BOOTH_Y-16    ; (and over it: Amos above)
+                fcb     BOOTH_X+14,BOOTH_Y-16
+                fcb     BOOTH_X-12,BOOTH_Y-16
+                fcb     BOOTH_X-12,BOOTH_Y-2
                 fcb     0
 
 ; lr_shots: each shot flying: in the booth's box, gone (Amos's: a hit);

@@ -867,3 +867,26 @@ o = mems(run(G0 + ['frames:400', LE, 'mpjoy:0,08', 'frames:60', 'mpjoy:0,00', 'f
 left = [b for m in o[2:] for b in m]
 check('lairghost', o[0][0] > 24 and o[1][0] == 0 and not any(left),
       f'walked off to x {o[0][0]} ({o[1][0]} deaths); where he stood: {"clear" if not any(left) else "A GHOST: " + bytes(left).hex()}')
+
+# lairmore: (Mark's play) HAZE stays in his booth while Amos dies in the
+# lair; Amos above the booth past the missile: the guards come over the
+# booth's top (else its left); fire pressed through GAME OVER: no shot in
+# the new game (the keys latched then not kept)
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE]
+o = mems(run(G0 + [f'poke:{at("ax")},2A51', 'mpjoy:0,08', 'frames:44', 'mpjoy:0,00', 'frames:4', LE, f'mem:{at("dead")},1',
+                   f'mem:{at("hz_on")},1', f'mem:{0x4000 + 136*32 + 26:04X},2']))
+stays = o[0][0] > 0 and o[1][0] == 1 and any(o[2])
+def above(m): return [m[k*14 + 2] for k in range(8) if (m[k*14 + 8] or m[k*14 + 9]) and m[k*14 + 10] != 0xFF]
+o2 = mems(run(G0[:-2] + [f'poke:{at("nodie")},A5', 'frames:480', LE, f'poke:{at("ax")},6446', 'frames:2', LE,
+                         f'poke:{at("robs")},' + '00' * 112, 'frames:66', LE, f'mem:{at("robs")},112'], robots=True))
+ys = above(o2[0])
+tops = bool(ys) and all(y < 128 for y in ys)
+o3 = mems(run(['frames:30', f'poke:{at("lives")},01', 'mpjoy:0,01', 'frames:80', 'mpjoy:0,18', 'frames:100',
+               f'mem:{at("fired")},1', 'mpjoy:0,00', 'frames:150', f'until:{at("lp_end")}', f'mem:{at("fired")},1', f'mem:{at("room")},1']))
+nokey = o3[0][0] == o3[1][0] and o3[2][0] == 0
+check('lairmore', stays and tops and nokey,
+      f'Amos dying: HAZE {"in his booth" if stays else "GONE"}; above the booth: guards at lines {ys} '
+      f'({"over its top" if tops else "NOT OVER IT"}); fire held through GAME OVER: shots {o3[0][0]} then {o3[1][0]} '
+      f'({"none" if nokey else "ONE CARRIED OVER"})')
