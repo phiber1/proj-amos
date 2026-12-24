@@ -129,13 +129,14 @@ class Game:
             return self.bad(f'{n:03d}: no moment of its slit lets a shot through from the {s}')
         x, y = ARM[s]
         d = 0x18 if s == 'W' else 0x14
-        self.cmds += [f'poke:{at("ax")},{x:02X}{y:02X}', 'frames:2', f'poke:{at("slit_y")},{sl:02X}', 'mpjoy:0,10',
-                      'frames:2', f'mpjoy:0,{d:02X}', 'frames:20', 'mpjoy:0,00', 'frames:5', END]
-        on = self.read([f'mem:{at("chal_on")},1'])[0][0]
-        if on:
-            return self.bad(f'{n:03d}: shot through its slit, the walls still up')
-        say(f'  {n:03d}: challenge cleared (slit {sl})')
-        return True
+        for t in (sl, sl - 1, sl + 1, sl - 2, sl + 2, sl - 3, sl + 3):     # (the moment found from a fresh
+            shot = [f'poke:{at("ax")},{x:02X}{y:02X}', 'frames:2', f'poke:{at("slit_y")},{t:02X}', 'mpjoy:0,10',   # ... start:
+                    'frames:2', f'mpjoy:0,{d:02X}', 'frames:20', 'mpjoy:0,00', 'frames:5', END]   # ... its neighbours
+            if not mems(run(self.cmds + shot + [END, f'mem:{at("chal_on")},1']))[0][0]:     # ... too, here)
+                self.cmds += shot
+                say(f'  {n:03d}: challenge cleared (slit {t})')
+                return True
+        return self.bad(f'{n:03d}: shot through its slit (and the moments round it), the walls still up')
 
     def touch(self, n, s):
         """Amos put next to the room's object, in reach of his way in, and
