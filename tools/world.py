@@ -339,7 +339,11 @@ def inc(w, out):
         L.append(f"{label}:")
         for i in range(0, len(vals), per):
             L.append("                fcb     " + ",".join(f"${v:02X}" for v in vals[i:i + per]))
-    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)], per=10)
+    k = len(L)              # (the rooms' records: rooms_tab.inc, here and in the
+    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)], per=10)   # ... lair's restoring overlay)
+    tab, L[k + 1:] = L[k + 1:], ['#include "rooms_tab.inc"']
+    open(os.path.join(os.path.dirname(out), "rooms_tab.inc"), "w").write(
+        "; rooms_tab.inc: made by tools/world.py (don't edit): the rooms' records\n" + "\n".join(tab) + "\n")
     fcb("rspots", [v for n in fixed_spot_rooms(w) for v in (n,) + first_spot(n)] + [0xFF])
     fcb("seg_tab", [v for s in segs() for v in s])
     L.append(f"MAX_WALLS       equ     {walls_listed(w)}")

@@ -746,3 +746,22 @@ check('lair', inside and sealed and killed,
       f'from 126 through its gate: {"in the lair" if inside else "NOT IN (room %03d, %d deaths)" % (o[0][0], o[2][0])}; '
       f'escape {"sealed" if sealed else "NOT SEALED (gate %s)" % o[1].hex()}; into the seal: '
       f'{"dead" if killed else "NOT DEAD (%d deaths, room %03d)" % (o[3][0], o[4][0])}')
+
+# lairopen: the lair's 2 s out: its overlay over the rooms' table, HAZE to
+# his booth, the lights up; Amos into the missile: dead; his last life lost
+# there: the rooms' table put back as it was, GAME OVER, a new game in 000
+GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', f'until:{at("lp_end")}']
+RT = f'mem:{at("rooms")},{128*10}'
+o = mems(run(['frames:30', RT]))
+table = o[0]
+o = mems(run(GL + [RT, f'mem:{at("hz_x")},2', f'poke:{at("lives")},01', f'poke:{at("ax")},2A51', 'mpjoy:0,08', 'frames:40',
+                   'mpjoy:0,00', f'mem:{at("deaths")},1', 'frames:400', f'until:{at("lp_end")}', RT, f'mem:{at("room")},1']))
+lent = o[0] != table
+booth = tuple(o[1]) == (103, 133)
+dead = o[2][0] == 1
+back = o[3] == table and o[4][0] == 0
+check('lairopen', lent and booth and dead and back,
+      f'the overlay over the table: {"yes" if lent else "NO"}; HAZE at his booth: {"yes" if booth else "NO " + str(tuple(o[1]))}; '
+      f'into the missile: {"dead" if dead else "NOT DEAD"}; GAME OVER: table {"back" if o[3] == table else "NOT BACK"}, '
+      f'room {o[4][0]:03d}')

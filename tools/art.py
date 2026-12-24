@@ -142,7 +142,46 @@ def haze(spr, out):
     open(out, "w").write("\n".join(L) + "\n")
 
 
+def lair(spr, out):
+    """the lair's missile: runs of like rows (REPEAT n ROW in the file: n
+    rows), each: its rows, its left and right pixel, its 4 bytes"""
+    rows, name = [], None
+    for line in open(spr):
+        t = line.rstrip("\n")
+        if t.startswith("sprite "):
+            name = t.split()[1]
+        elif t.strip() == "end":
+            name = None
+        elif name == "missile" and t.strip():
+            if t.startswith("REPEAT "):
+                _, n, r = t.split()
+                rows += [r] * int(n)
+            else:
+                rows.append(t)
+    runs = []
+    for r in rows:
+        if len(r) != 16:
+            sys.exit(f"art: missile row not 16 wide: {r!r}")
+        if runs and runs[-1][1] == r:
+            runs[-1][0] += 1
+        else:
+            runs.append([1, r])
+    L = ["; lair_art.inc: made by tools/art.py from " + spr + " (don't edit)",
+         f"MISSILE_H       equ     {len(rows)}",
+         "missile:                                ; (rows, left, right, 4 bytes)"]
+    for n, r in runs:
+        px = [i for i, c in enumerate(r) if c in "OBW"]
+        v = 0
+        for i, c in enumerate(r):
+            v = v << 2 | VAL.get(c, 0)
+        L.append(f"                fcb     {n},{px[0]},{px[-1]}," + ",".join(f"${(v >> k) & 255:02X}" for k in (24, 16, 8, 0)))
+    L.append("                fcb     0")
+    open(out, "w").write("\n".join(L) + "\n")
+
+
 def main():
+    if sys.argv[1] == "lair":
+        return lair(sys.argv[2], sys.argv[3])
     if sys.argv[1] == "haze":
         return haze(sys.argv[2], sys.argv[3])
     if sys.argv[1] == "objects":

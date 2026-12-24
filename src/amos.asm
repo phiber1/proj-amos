@@ -85,7 +85,11 @@ OVL_SIZE        equ     2048            ; the overlays (overlay.asm): each's rec
 OVL_PHYS        equ     $C000           ; ... where they're assembled (ROM: no
                                         ; ... program loads there),
 OVL_FILE        equ     1               ; ... AMOS.OVL's BIOS file number;
-OV_NEWGAME      equ     0               ; ... the new game's (its area: cells)
+OV_NEWGAME      equ     0               ; ... the new game's (its area: cells),
+OV_WORLD        equ     1               ; ... the rooms' table (put back after
+OV_LAIR         equ     2               ; ... the lair: its area, the table)
+ROOMS_PAGES     equ     5               ; (the rooms' table: 1280 bytes)
+LAIR_T          equ     120             ; the lair: 2 s, then its finale
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
@@ -2079,6 +2083,7 @@ enter:
                 staa    frame           ; ... draws over it where it differs,
                 jsr     amos_draw       ; ... the rest stays floor)
                 jsr     build
+                jsr     haze_lair       ; (the lair: its clock, now it's known)
                 jsr     draw
                 jsr     bar
                 ldab    room            ; (its object: a spot afresh)
@@ -5842,9 +5847,14 @@ haze_reset:
                 jsr     snd_stop
 +               jsr     haze_off
                 clr     hz_st
+                clr     hz_goal         ; (after Amos)
                 ldd     #HAZE_T/UPDATE
                 std     hz_t
-                rts
+haze_lair:      jsr     in_lair         ; (the lair: its own clock, 2 s: then
+                bne     +               ; ... the finale, lair_go; entering:
+                ldd     #LAIR_T/UPDATE  ; ... called once it's built)
+                std     hz_t
++               rts
 haze_alarm:                             ; (Mark: its jingle, 2 s, then the alarm)
                 tst     hz_st
                 bne     +
@@ -5880,7 +5890,10 @@ haze_tick:
                 subd    #1
                 std     hz_t
                 bne     hzf_r
-                inc     hz_st
+                jsr     in_lair         ; (the lair: its finale)
+                bne     +
+                jmp     lair_go
++               inc     hz_st
                 ldaa    hz_st
                 cmpa    #2
                 beq     hz_enter
@@ -5902,8 +5915,11 @@ hz_out:         tst     hz_frz          ; (stunned: still)
                 beq     +
                 dec     hz_frz
                 bra     hz_draw
-+               ldaa    ax              ; after him: his middle, each axis
-                suba    #(HZ_W-AW)/2    ; ... (where he goes: each pass; drawn
++               ldaa    ax              ; after him (or his goal: the lair's
+                tst     hz_goal         ; ... booth), his middle, each axis
+                beq     +
+                ldaa    hz_gx
++               suba    #(HZ_W-AW)/2    ; ... (where he goes: each pass; drawn
                 bcc     +               ; ... there every other: half the
                 clra                    ; ... drawing)
 +               cmpa    #HZ_XMAX
@@ -5917,7 +5933,10 @@ hz_out:         tst     hz_frz          ; (stunned: still)
                 ldab    #-1
 +               stab    hz_dx
                 ldaa    ay
-                cmpa    #HZ_YMAX
+                tst     hz_goal
+                beq     +
+                ldaa    hz_gy
++               cmpa    #HZ_YMAX
                 bls     +
                 ldaa    #HZ_YMAX
 +               ldab    #0
@@ -5956,7 +5975,9 @@ hz_draw:        com     hz_par          ; moved: drawn there (every other
                 pulb
                 std     hx_x
                 jsr     hz_xor
-hz_catch:       ldaa    ax              ; his touch: Amos's box (where he
+hz_catch:       tst     hz_goal         ; (going to his goal: harmless)
+                bne     hz_cr
+                ldaa    ax              ; his touch: Amos's box (where he
                 ldab    ay              ; ... is, or still drawn) on his
                 jsr     hz_box
                 bcs     hz_kill
@@ -5964,7 +5985,7 @@ hz_catch:       ldaa    ax              ; his touch: Amos's box (where he
                 ldab    day
                 jsr     hz_box
                 bcs     hz_kill
-                rts
+hz_cr:          rts
 hz_kill:        jmp     amos_dies
 ; hz_box: A, B = Amos's box's left, top: carry set if it meets HAZE's
 hz_box:
@@ -5978,6 +5999,46 @@ hz_box:
                 rts
 hb_no:          clc
                 rts
+
+; lair_go: the lair's clock out (2 s in): its entrance sealed (no way
+; back: nothing beyond needs the rooms' table now), its record kept aside,
+; the lair's overlay read over the rooms' table, and run (it never comes
+; back: it ends at lair_end)
+lair_go:
+                ldaa    #5              ; (sealed both ways, orange)
+                staa    gate_side
+                jsr     gate_draw
+                ldx     rp              ; (its record kept)
+                ldd     0,x
+                std     lair_rec
+                ldd     2,x
+                std     lair_rec+2
+                ldd     4,x
+                std     lair_rec+4
+                ldd     6,x
+                std     lair_rec+6
+                ldd     8,x
+                std     lair_rec+8
+                ldx     #lair_rec
+                stx     rp
+                ldaa    #OV_LAIR
+                ldx     #rooms
+                ldab    #ROOMS_PAGES
+                jsr     ovl_load_to
+                bcc     +
+                jmp     ng_nofile
++               jmp     rooms
+; lair_end: the finale over: the rooms' table put back (its overlay: the
+; same records), the game on as ever (GAME OVER showing, or a new game)
+lair_end:
+                ldaa    #OV_WORLD
+                ldx     #rooms
+                ldab    #ROOMS_PAGES
+                jsr     ovl_load_to
+                bcc     +
+                jmp     ng_nofile
++               lds     #STACK_TOP
+                jmp     loop
 
 ; haze_hit: A, B = Amos's shot's tip: carry set if on HAZE (stunned)
 haze_hit:
@@ -6347,6 +6408,19 @@ ng_next:        inc     cx
 #include "variants.inc"
                 OVL_END
 
+; the rooms' table, as it is: put back after the lair (which borrows it)
+                OVL_BEGIN_AT OV_WORLD,rooms
+#include "rooms_tab.inc"
+                OVL_END
+
+; the lair's finale: read over the rooms' table (lair_go)
+                OVL_BEGIN_AT OV_LAIR,rooms
+#include "lair.asm"
+                if      * > rooms+NROOMS*ROOM_SIZE
+                error   "the lair's overlay: bigger than the rooms' table"
+                endif
+                OVL_END
+
                 org     BSS             ; (here: OBJ_SIZE known by now)
 ex              rmb     1               ; Amos: where he came in (and comes
 ey              rmb     1               ; ... back after a death),
@@ -6516,6 +6590,10 @@ hz_frz          rmb     1               ; ... stunned: passes left,
 hz_hid          rmb     1               ; ... off by a robot (shots_hide),
 hz_in           rmb     1               ; ... (coming: Amos's way in,
 hz_ex           rmb     1               ; ... an L's way out,
+hz_goal         rmb     1               ; ... going to a goal (the lair's booth),
+hz_gx           rmb     1               ; ... it (his middle less half Amos's
+hz_gy           rmb     1               ; ... width: as Amos's left),
+lair_rec        rmb     ROOM_SIZE       ; (the lair's record, while the table's lent)
 hz_lst          rmb     1               ; ... a way it has,
 hz_n            rmb     1               ; ... its ways)
 hx_x            rmb     1               ; (hz_xor: where)

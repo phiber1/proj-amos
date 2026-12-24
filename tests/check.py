@@ -93,6 +93,9 @@ emulator (its tests/headless); make check runs it.
   alarmcut HAZE's alarm sounding as Amos leaves: cut off (a jingle isn't)
   lair     room 127 entered through 126's gate: its escape sealed east;
            walking into the seal kills (electrified, as its walls)
+  lairopen the lair's 2 s out: its overlay over the rooms' table, HAZE to
+           his booth, the lights up; the missile deadly; GAME OVER there:
+           the table put back as it was, a new game in 000
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
