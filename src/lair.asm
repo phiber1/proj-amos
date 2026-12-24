@@ -16,6 +16,9 @@ BOOTH_W         equ     24              ; ... its size
 BOOTH_H         equ     32
 LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
 LAIR_IN         equ     8               ; Amos's way back in: clear of the seal
+                ifndef  GUARD_T
+GUARD_T         equ     60/UPDATE       ; a guard fallen: the next of its kind a
+                endif                   ; ... second later (passes)
                 ifndef  LAUNCH_S
 LAUNCH_S        equ     $45             ; the launch's countdown (BCD seconds)
                 endif
@@ -58,6 +61,10 @@ lr_loop:        jsr     frame_wait      ; a pass every UPDATE frames (as the
                 bcs     lr_loop
                 ldaa    frame_count
                 staa    pass_t
+                if      DEBUG           ; (the tests: passes made, timed)
+                inc     loops
+                endif
+                PROF    0
                 jsr     snd_steps
                 tst     respawn         ; back after a death: at the way in
                 beq     +
@@ -75,19 +82,27 @@ lr_loop:        jsr     frame_wait      ; a pass every UPDATE frames (as the
                 bcs     +
                 jsr     lr_ending
                 jmp     lr_loop
-+               jsr     control
++               PROF    2
+                jsr     control
+                PROF    4
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
+                PROF    6
                 jsr     robots_fire
                 jsr     haze_tick
+                PROF    8
                 jsr     lr_touch        ; (the missile, the booth: deadly)
                 jsr     lr_step         ; (what happens next)
+                PROF    10
 lr_draw:        jsr     shots_hide      ; (as the game's own loop)
                 jsr     robots_draw
                 jsr     shots_show
+                PROF    12
                 jsr     shots_move
                 jsr     lr_shots        ; (shots on the booth, the missile)
+                PROF    14
                 jsr     lr_flashes
                 jsr     amos_draw
+                PROF    16
                 tst     lr_regate       ; (Amos moved off the seal: it again)
                 beq     +
                 clr     lr_regate
@@ -334,28 +349,58 @@ lr_guards:
                 rts
 +
                 endif
-                ldaa    #1              ; each kind
-lg_kind:        staa    lg_k
-lg_again:       clrb                    ; (how many alive)
+                ldx     #lg_n           ; (how many of each kind alive: one
+                clr     0,x             ; ... look at the table)
+                clr     1,x
+                clr     2,x
                 ldx     #robs
--               pshb
-                ldd     O_SPR,x
-                pulb
+-               ldd     O_SPR,x
                 beq     +
-                ldaa    R_TYPE,x
-                cmpa    lg_k
-                bne     +
-                incb
-+               pshb
-                ldab    #OBJ_SIZE
+                ldab    R_TYPE,x
+                decb
+                cmpb    #3
+                bcc     +
+                pshx
+                ldx     #lg_n
                 abx
-                pulb
+                inc     0,x
+                pulx
++               ldab    #OBJ_SIZE
+                abx
                 cpx     #robs_end
                 bne     -
+                ldaa    #1              ; each kind
+lg_kind:        staa    lg_k
+                tab
+                ldx     #lg_t-1         ; (its timer: a second, one short,
+                abx                     ; ... before one comes)
+                stx     lg_tp
+                ldx     #lg_n-1
+                abx
+                ldab    0,x
+                ldx     lg_tp
                 cmpb    #2
-                bcc     lg_nk
-                jsr     lg_send         ; (one sent: then count again)
-                bcc     lg_again
+                bcs     +
+                clr     0,x             ; (all there: its timer off)
+                bra     lg_nk
++               tst     0,x             ; (one short: its second starts,
+                bne     +               ; ... then counts down)
+                ldaa    #GUARD_T+1
+                staa    0,x
++               dec     0,x
+                bne     lg_nk
+                jsr     lg_send         ; (its second out: sent; no spot
+                ldx     lg_tp           ; ... clear: a few passes more)
+                bcs     +
+                ldab    lg_k            ; (one more of it alive)
+                pshx
+                ldx     #lg_n-1
+                abx
+                inc     0,x
+                pulx
+                bra     lg_nk
++               ldaa    #6
+                staa    0,x
 lg_nk:          ldaa    lg_k
                 inca
                 cmpa    #4
@@ -472,7 +517,11 @@ lh_next:        stx     shp
                 bcc     lh_nx
                 jsr     lr_hit
                 bra     lh_nx
-lh_mis:         ldab    #MISSILE_Y      ; the missile?
+lh_mis:         ldaa    SH_X,x          ; the missile? (quick: across its 16
+                suba    #MISSILE_X      ; ... pixels, or not)
+                cmpa    #16
+                bcc     lh_nx
+                ldab    #MISSILE_Y
                 ldx     #missile
 lm_run:         ldaa    0,x
                 beq     lh_nx
@@ -574,7 +623,11 @@ lr_touch:
                 suba    #BOOTH_Y-AH+1
                 cmpa    #BOOTH_H+AH-1
                 bcs     lt_die
-lt_m:           ldab    #MISSILE_Y      ; the missile: run by run, its rows
+lt_m:           ldaa    ax              ; the missile (quick: nowhere near its
+                suba    #MISSILE_X-AW+1 ; ... 16 pixels across: no)
+                cmpa    #16+AW-1
+                bcc     lt_r
+                ldab    #MISSILE_Y      ; the missile: run by run, its rows
                 ldx     #missile        ; ... on his, its pixels across his
 lt_run:         ldaa    0,x
                 beq     lt_r

@@ -1569,9 +1569,11 @@ sn_nx:          ldx     shp
                 stx     snp
                 cpx     #sh_near+NSHOTS
                 bne     sn_loop
-                clr     hz_hid          ; HAZE the same
-                tst     hz_on
+                clr     hz_hid          ; HAZE the same (but in the lair's
+                tst     hz_on           ; ... booth: no robot reaches him)
                 beq     sn_r
+                tst     hz_goal
+                bne     sn_r
                 ldx     #robs
 sn_hlp:         ldd     O_SPR,x
                 beq     sn_hnx
@@ -2980,11 +2982,15 @@ touch:
                 lsrb
                 ldx     tc_p
                 abx
-tc_q:           ldaa    0,x
-                oraa    1,x
-                oraa    2,x
+tc_q:           ldab    #3              ; (each cell floor: the lair's missile,
+-               ldaa    0,x             ; ... booth too, to him: see solid)
+                beq     +
+                cmpa    #CELL_LAIR
                 bne     tc_full
-                ldab    #CROW
++               inx
+                decb
+                bne     -
+                ldab    #CROW-3
                 abx
                 dec     tc_nr
                 bne     tc_q
