@@ -99,6 +99,9 @@ emulator (its tests/headless); make check runs it.
   lairfight the lair's fight: three shots into the booth, each a hit (its
            border speckled white, blue, red), the third the self-destruct's
            start; the launch's countdown run out: GAME OVER, its message
+  lairend  the booth's third hit: the self-destruct, the east open; out by
+           the east: won (dark, its message), a new game; caught inside:
+           the detonation, GAME OVER
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

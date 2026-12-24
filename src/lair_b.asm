@@ -199,6 +199,7 @@ s_launch:       fcc     "LAUNCH"
                 fcb     0
 s_won:          fcc     "OH NO! HAZE HAS WON!!!"
                 fcb     0
+
 fx_beep:        fcb     3,SND_TONE      ; the countdown's beep: calm, routine
                 fdb     900,0
                 fcb     0

@@ -23,6 +23,10 @@ SPAWN_X         equ     BOOTH_X-14      ; a robot sent out: here, beside the
 SPAWN_Y         equ     BOOTH_Y+10      ; ... booth (its box's left, top),
 SPAWN_T         equ     60/UPDATE       ; ... a second apart at most
 FLASH_T         equ     3               ; a hit's flash: passes
+                ifndef  SD_S
+SD_S            equ     $10             ; the self-destruct's countdown (BCD s)
+                endif
+END_T           equ     150/UPDATE      ; the end's show: passes before GAME OVER
 
 lair:
                 jsr     hz_corner       ; HAZE out of his corner, as on a
@@ -62,6 +66,11 @@ lr_loop:        jsr     frame_wait      ; a pass every UPDATE frames (as the
                 beq     +
                 jsr     dying
                 bra     lr_draw
++               ldaa    lr_phase        ; (the end: everything still, its show)
+                cmpa    #8
+                bcs     +
+                jsr     lr_ending
+                jmp     lr_loop
 +               jsr     control
                 jsr     robots_move     ; (the robots: their moves, Amos caught)
                 jsr     robots_fire
@@ -134,7 +143,9 @@ ls_1:           cmpa    #1
                 clr     lr_sub
                 clr     lr_spawn
                 rts
-ls_2:           cmpa    #2
+ls_2:           cmpa    #3              ; (the self-destruct)
+                beq     ls_3
+                cmpa    #2
                 bne     ls_r
                 jsr     lr_guards       ; (the guards kept up)
                 dec     lr_sub          ; a second gone?
@@ -145,11 +156,113 @@ ls_2:           cmpa    #2
                 adda    #$99
                 daa
                 staa    lr_secs
-                beq     lr_launch
-                jsr     lr_bar          ; (the bar: the countdown)
+                bne     +
+                jmp     lr_launch
++               jsr     lr_bar          ; (the bar: the countdown)
                 ldx     #fx_beep        ; (a beep: all as HAZE planned)
                 ldaa    #4
                 jmp     sfx
+; ls_3: the self-destruct: the guards kept up; Amos out by the east: won;
+; its countdown (a pluck a second, loud) out: the lair blown up with him
+ls_3:           jsr     lr_guards
+                ldaa    ax              ; (out: at the east edge, in its arm)
+                cmpa    #AX_MAX
+                bcs     +
+                jmp     lr_win
++               dec     lr_sub
+                bpl     ls_r3
+                ldaa    #60/UPDATE-1
+                staa    lr_sub
+                ldaa    lr_secs
+                adda    #$99
+                daa
+                staa    lr_secs
+                beq     lr_boom
+                jsr     sd_bar
+                ldx     #fx_pluck       ; (its alarm)
+                ldaa    #4
+                jmp     sfx
+ls_r3:          rts
+; lr_sd: the booth's last hit: the self-destruct; the way out east open
+lr_sd:          ldaa    #3
+                staa    lr_phase
+                ldaa    #SD_S+1         ; (shown at once)
+                staa    lr_secs
+                clr     lr_sub
+                jsr     shots_flip
+                ldaa    #4              ; (the east seal gone, the west kept)
+                staa    gate_side
+                clr     gate_pat
+                jsr     gate_draw
+                ldaa    #1
+                staa    gate_side
+                ldaa    #$28
+                staa    gate_pat
+                jmp     shots_flip
+; lr_win: Amos out before it blew: the room dark, the explosion heard (the
+; ending's show: to come), won
+lr_win:         ldx     #s_out
+                bsr     lr_end
+                jsr     dark
+                ldx     #fx_boom
+                ldaa    #5
+                jmp     snd_play
+; lr_boom: the countdown out, Amos inside: a flash, the blast, lost
+lr_boom:        ldx     #s_boom
+                bsr     lr_end
+                jsr     lr_flash
+                ldx     #fx_boom
+                ldaa    #5
+                jmp     snd_play
+; lr_end: the end (X its message, white, centered: 30 characters at most):
+; everything stopped, END_T passes, then GAME OVER (the game's own loop)
+lr_end:         ldaa    #8
+                staa    lr_phase
+                ldaa    #END_T
+                staa    lr_t
+                pshx
+                jsr     snd_stop
+                jsr     shots_clear
+                jsr     bar_clear
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                pulx                    ; (its length: to center it)
+                pshx
+                clrb
+-               tst     0,x
+                beq     +
+                inx
+                incb
+                bra     -
++               negb
+                addb    #32
+                lsrb
+                ldx     #TXT_AT(BAR_Y,0)
+                abx
+                pula
+                pulb
+                jmp     txt_str
+lr_ending:      jsr     snd_steps
+                jsr     lr_flashes
+                dec     lr_t
+                bne     +
+                clr     lives
+                ldaa    #OVER_T
+                staa    over
++               rts
+; dark: the play area all black (the lights out)
+dark:           jsr     robots_off
+                jsr     haze_off
+                ldaa    #AF_X           ; (Amos gone too: out of the room)
+                staa    frame
+                staa    dfr
+                ldx     #SCREEN
+-               clr     0,x
+                inx
+                cpx     #SCREEN+PLAY*32
+                bne     -
+                rts
+
 ; lr_launch: the countdown out: the missile away (its show: to come), the
 ; game lost
 lr_launch:
@@ -178,6 +291,19 @@ lr_bar:
                 ldaa    #1
                 staa    tx_n
                 ldx     #TXT_AT(BAR_Y,(32-9)/2+7)
+                ldd     #lr_secs
+                jmp     txt_bcd
+; sd_bar: the bar: SELF DESTRUCT nn, centered, white
+sd_bar:
+                jsr     bar_clear
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldx     #TXT_AT(BAR_Y,(32-16)/2)
+                ldd     #s_sd
+                jsr     txt_str
+                ldaa    #1
+                staa    tx_n
+                ldx     #TXT_AT(BAR_Y,(32-16)/2+14)
                 ldd     #lr_secs
                 jmp     txt_bcd
 bar_clear:      ldx     #SCREEN+PLAY*32 ; (the bar: cleared)
@@ -384,8 +510,7 @@ lr_hit:
                 ldaa    lr_hits
                 cmpa    #BOOTH_HITS
                 bcs     lht_r
-                ldaa    #3              ; (the self-destruct: to come)
-                staa    lr_phase
+                jmp     lr_sd
 lht_r:          rts
 lr_flash:       ldaa    #FLASH_T*2      ; (on, then back: lr_flashes)
                 staa    lr_fl
@@ -450,3 +575,19 @@ lt_nx:          ldab    lt_y2
 lt_die:         jmp     amos_dies
 lt_r:           rts
 
+; (the end's messages and sounds)
+s_sd:           fcc     "SELF DESTRUCT"
+                fcb     0
+s_out:          fcc     "THE MISSILE IS DESTROYED!"
+                fcb     0
+s_boom:         fcc     "DETONATION! AMOS IS A GONER!!!"
+                fcb     0
+fx_pluck:       fcb     14,SND_TONE|SND_PWM     ; the self-destruct's alarm: a
+                fdb     1000,0                  ; ... loud pluck a second
+                fcb     128,-8
+                fcb     0
+fx_boom:        fcb     20,SND_NOISE            ; the blast: a long roar,
+                fdb     300,0                   ; ... falling away
+                fcb     70,SND_NOISE
+                fdb     300,4
+                fcb     0

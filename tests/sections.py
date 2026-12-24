@@ -791,3 +791,25 @@ ok2 = o2[1][0] > 0 and any(o2[2])          # (the phase: gone with the overlay, 
 check('lairfight', ok1 and ok2, f'fight on: {phase0 == 2} (LAUNCH {secs0:02X}); hits {hits}, the border {b0} then {pats}; '
       f'after: phase {phase1}, deaths {deaths}; the countdown out: GAME OVER {"yes" if o2[1][0] else "NO"}, '
       f'its message {"shown" if any(o2[2]) else "MISSING"}')
+
+# lairend: the booth's third hit: the self-destruct (its countdown shown,
+# the east seal gone); Amos out by the east: won (the room dark, "THE
+# MISSILE IS DESTROYED!"), then a new game; or the countdown out, Amos in:
+# "DETONATION! ...", GAME OVER
+LE = f'until:{at("lr_loop")}'
+GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE,
+      f'poke:{at("lr_hits")},02', f'poke:{at("ax")},4C88', 'frames:2', LE, 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+      'mpjoy:0,10', 'frames:30', 'mpjoy:0,00', 'frames:70', LE]
+BAR = f'mem:{0x4000 + 182*32:04X},32'
+o = mems(run(GL + [f'mem:{at("lr_phase")},1', f'mem:{at("gate_on")},2', BAR, f'poke:{at("ax")},7051', 'mpjoy:0,08', 'frames:40',
+                   'mpjoy:0,00', 'frames:4', LE, f'mem:{at("lr_phase")},1', BAR, f'mem:{0x4000 + 60*32:04X},1024',
+                   'frames:400', f'until:{at("lp_end")}', f'mem:{at("room")},1']))
+sd = o[0][0] == 3 and o[1][1] == 1 and any(o[2])
+won = o[3][0] == 8 and any(o[4]) and not any(o[5]) and o[6][0] == 0
+o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:6', LE, f'mem:{at("lr_phase")},1', BAR,
+                    'frames:400', f'until:{at("lp_end")}', f'mem:{at("over")},1', f'mem:{at("room")},1']))
+boom = o2[0][0] == 8 and any(o2[1]) and o2[3][0] == 0
+check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east open" if sd else "NOT (phase %d, gate %s)" % (o[0][0], o[1].hex())}; '
+      f'out by the east: {"won (dark, its message), then a new game" if won else "NOT WON (phase %d, room %03d)" % (o[3][0], o[6][0])}; '
+      f'the countdown out inside: {"the detonation, GAME OVER" if boom else "NOT (phase %d)" % o2[0][0]}')
