@@ -485,14 +485,12 @@ lg_out:         ldx     rp_             ; out it comes (as robots_on places one)
                 jsr     rd_dirty        ; (drawn)
                 clc
                 rts
-lg_spots:       fcb     BOOTH_X-14,BOOTH_Y+10   ; (the booth's spots, round it to
-                fcb     BOOTH_X-14,BOOTH_Y-14   ; ... the left and above, clear of
-                fcb     BOOTH_X+4,BOOTH_Y-16    ; ... the missile's fins: a box's
-                fcb     BOOTH_X-14,BOOTH_Y+26   ; ... left, top)
-                fcb     BOOTH_X-28,BOOTH_Y+10
-                fcb     BOOTH_X+16,BOOTH_Y-16
-                fcb     BOOTH_X-28,BOOTH_Y+26
-                fcb     BOOTH_X-10,BOOTH_Y-30
+lg_spots:       fcb     BOOTH_X-14,BOOTH_Y+2    ; (the booth's spots: all to its
+                fcb     BOOTH_X-14,BOOTH_Y+18   ; ... left, level with it or below
+                fcb     BOOTH_X-28,BOOTH_Y+2    ; ... its top, never above it: the
+                fcb     BOOTH_X-28,BOOTH_Y+18   ; ... way out (the east arm, over
+                fcb     BOOTH_X-14,BOOTH_Y+24   ; ... the booth) kept clear: Mark;
+                fcb     BOOTH_X-28,BOOTH_Y+24   ; ... a box's left, top)
                 fcb     0
 
 ; lr_shots: each shot flying: in the booth's box, gone (Amos's: a hit);
