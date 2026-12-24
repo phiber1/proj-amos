@@ -15,7 +15,6 @@ BOOTH_Y         equ     128             ; ... (bytes 24-29), its top line,
 BOOTH_W         equ     24              ; ... its size
 BOOTH_H         equ     32
 LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
-HZ_LAIR         equ     110*256+61      ; HAZE's corner (his box's left, top),
 LAIR_IN         equ     8               ; Amos's way back in: clear of the seal,
 BACK_X          equ     40              ; ... or, dead further in, back over the
 BACK_TOP        equ     84*256+24       ; ... missile's top right (round it),
@@ -49,11 +48,8 @@ lair:
                 pula
                 staa    frame
                 inc     lr_regate
-+               ldd     #HZ_LAIR        ; HAZE out of a corner (the floor's top
-                std     hz_x            ; ... right, over his booth: down to it
-                                        ; ... over the floor alone, through no
-                                        ; ... wall, rock or lives: XORed over
-                                        ; ... them he showed dark streaks: Mark)
++               jsr     hz_corner       ; HAZE out of his corner, as on a
+                ldd     hz_x            ; ... room's time-out
                 std     hz_lx
                 clr     hz_xf
                 clr     hz_yf
