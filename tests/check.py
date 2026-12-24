@@ -116,6 +116,9 @@ emulator (its tests/headless); make check runs it.
            GAME OVER: no shot in the new game
   clockafter a game lost in the lair: the new game's clock full (15 s),
            not the lair's 2 s carried over
+  lairback dead in the lair, Amos back by where he died: by the way in,
+           there; round over the missile, its top right; straight on,
+           under it
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

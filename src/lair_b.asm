@@ -200,7 +200,7 @@ lr_pat:         fdb     $FFFF           ; ... its border's pattern (lines by two
 lr_fl:          fcb     0               ; ... a flash's passes,
 lc_x0:          fcb     0               ; ... (lr_cells: pixels across)
 lc_x1:          fcb     0
-s_launch:       fcc     "LAUNCH"
+s_launch:       fcc     "COUNTDOWN TO LAUNCH:"
                 fcb     0
 s_won:          fcc     "OH NO! HAZE HAS WON!!!"
                 fcb     0

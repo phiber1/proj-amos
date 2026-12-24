@@ -785,12 +785,13 @@ hits = [o[3 + 2*k][0] for k in range(3)]
 pats = [o[4 + 2*k].hex() for k in range(3)]
 secs1, phase1, deaths = o[9][0], o[10][0], o[11][0]
 ok1 = phase0 == 2 and hits == [1, 2, 3] and pats == ['cccc', '4444', '8888'] and phase1 == 3 and secs1 == o[9][0] and deaths == 0
-o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:20', f'mem:{at("lr_phase")},1',
-                    f'mem:{at("over")},1', f'mem:{0x4000 + 182*32 + 5:04X},22']))
-ok2 = o2[1][0] > 0 and any(o2[2])          # (the phase: gone with the overlay, the table back)
+o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:20', f'mem:{at("snd_ptr")},2',
+                    f'mem:{0x4000 + 182*32 + 5:04X},22', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("over")},1']))
+laugh = SYM['fx_laugh'] <= o2[0][0]*256 + o2[0][1] < SYM['fx_laugh'] + 64
+ok2 = laugh and any(o2[1]) and o2[2][0] > 0     # (HAZE laughs, its message; then GAME OVER, the table back)
 check('lairfight', ok1 and ok2, f'fight on: {phase0 == 2} (LAUNCH {secs0:02X}); hits {hits}, the border {b0} then {pats}; '
-      f'after: phase {phase1}, deaths {deaths}; the countdown out: GAME OVER {"yes" if o2[1][0] else "NO"}, '
-      f'its message {"shown" if any(o2[2]) else "MISSING"}')
+      f'after: phase {phase1}, deaths {deaths}; the countdown out: HAZE {"laughs" if laugh else "SILENT"}, '
+      f'its message {"shown" if any(o2[1]) else "MISSING"}, then GAME OVER {"yes" if o2[2][0] else "NO"}')
 
 # lairend: the booth's third hit: the self-destruct (its countdown shown,
 # the east seal gone); Amos out by the east: won (the room dark, "THE
@@ -845,7 +846,7 @@ LE = f'until:{at("lr_loop")}'
 G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
       'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:12', 'mpjoy:0,00', 'frames:600', LE]
 SEAL = [f'mem:{0x4000 + y*32:04X},1' for y in range(60, 114)]
-o = mems(run(G0 + [f'mem:{at("ax")},1'] + SEAL + [f'poke:{at("ax")},2A51', 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00',
+o = mems(run(G0 + [f'mem:{at("ax")},1'] + SEAL + [f'poke:{at("ax")},1451', 'mpjoy:0,04', 'frames:60', 'mpjoy:0,00',
                    'frames:120', LE, 'frames:4', LE, f'mem:{at("ax")},1', f'mem:{at("deaths")},1'] + SEAL))
 x0, s0 = o[0][0], b''.join(o[1:55])
 x1, d1, s1 = o[55][0], o[56][0], b''.join(o[57:111])
@@ -902,3 +903,20 @@ o = mems(run(['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E',
 t = o[1][0]*256 + o[1][1]
 check('clockafter', o[0][0] == 0 and t > 800 and o[2][0] == 0,
       f'after a lair game, the new game\'s room {o[0][0]:03d}: its clock {t} passes ({"15 s" if t > 800 else "SHORT"}), held back: {o[2][0]}')
+
+# lairback: dead in the lair, Amos comes back by where he died (Mark): by
+# the way in, there (x 8); round over the missile (above the booth), its top
+# right; straight on (lower), under the missile; the bar's countdown
+# "COUNTDOWN TO LAUNCH: nn"
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE]
+def back(x, y, joy):                    # (put there, walked into the missile/booth/wall: where back?)
+    o = mems(run(G0 + [f'poke:{at("ax")},{x:02X}{y:02X}', 'frames:2', LE, f'mpjoy:0,{joy}', 'frames:60', 'mpjoy:0,00',
+                       'frames:120', LE, 'frames:2', LE, f'mem:{at("ax")},2', f'mem:{at("deaths")},1']))
+    return tuple(o[0]), o[1][0]
+r = [back(20, 81, '04'), back(80, 10, '01'), back(50, 118, '08')]      # (into the seal; up into the ceiling; low, into the fins)
+want = [(8, 81), (84, 24), (60, 130)]
+bar = mems(run(G0 + ['frames:70', LE, f'mem:{0x4000 + 182*32:04X},32']))[0]
+check('lairback', [p for p, _ in r] == want and all(d == 1 for _, d in r) and any(bar),
+      f'back at {[p for p, _ in r]} (want {want}), deaths {[d for _, d in r]}')

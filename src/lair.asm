@@ -15,7 +15,10 @@ BOOTH_Y         equ     128             ; ... (bytes 24-29), its top line,
 BOOTH_W         equ     24              ; ... its size
 BOOTH_H         equ     32
 LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
-LAIR_IN         equ     8               ; Amos's way back in: clear of the seal
+LAIR_IN         equ     8               ; Amos's way back in: clear of the seal,
+BACK_X          equ     40              ; ... or, dead further in, back over the
+BACK_TOP        equ     84*256+24       ; ... missile's top right (round it),
+BACK_LOW        equ     60*256+130      ; ... or under it (straight on)
                 ifndef  GUARD_T
 GUARD_T         equ     60/UPDATE       ; a guard fallen: the next of its kind a
                 endif                   ; ... second later (passes)
@@ -139,10 +142,18 @@ lr_ad:          jsr     amos_draw
 lr_back:
                 clr     respawn
                 inc     lr_regate       ; (the seal: whole after his death)
-                ldaa    ex
-                staa    ax
-                ldaa    ey
-                staa    ay
+                ldaa    ax              ; where he comes back (Mark), by where
+                cmpa    #BACK_X         ; ... he died: still by the way in,
+                bcs     lb_in           ; ... there; on, coming round over the
+                ldaa    ay              ; ... missile (above the booth's level),
+                cmpa    #BOOTH_Y-AH-8   ; ... its top right; else, straight on,
+                ldd     #BACK_TOP       ; ... under the missile (ldd: the carry
+                bcs     lb_at           ; ... kept)
+                ldd     #BACK_LOW
+                bra     lb_at
+lb_in:          ldd     #LAIR_IN*256+10*CY+(9*CY-AH)/2
+lb_at:          staa    ax
+                stab    ay
                 ldaa    #AF_S
                 staa    frame
                 jsr     pace_norm
@@ -291,8 +302,7 @@ lr_end:         ldaa    #8
                 pula
                 pulb
                 jmp     txt_str
-lr_ending:      jsr     snd_steps
-                jsr     lr_flashes
+lr_ending:      jsr     lr_flashes      ; (the sound: stepped at the loop's top)
                 dec     lr_t
                 bne     +
                 clr     lives
@@ -315,44 +325,37 @@ dark:           jsr     robots_off
 ; lr_launch: the countdown out: the missile away (its show: to come), the
 ; game lost
 lr_launch:
-                ldaa    #9
-                staa    lr_phase
-                jsr     bar_clear
-                ldx     #TXT_AT(BAR_Y,(32-22)/2)
-                ldaa    #TXT_WHITE
-                staa    txt_col
-                ldd     #s_won
-                jsr     txt_str
-                clr     lives           ; (GAME OVER: the game's own loop)
-                ldaa    #OVER_T
-                staa    over
-                rts
+                ldx     #s_won          ; (everything stopped, its message: the
+                jsr     lr_end          ; ... launch's show to come)
+                ldx     #fx_laugh       ; HAZE's laugh (Mark's)
+                ldaa    #5
+                jmp     snd_play
 lr_masks:       fcb     $C0,$CC,$FF     ; (the lights: a pixel of 4, 2, all)
 
-; lr_bar: the bar: the countdown, LAUNCH nn, centered
+; lr_bar: the bar: the countdown, COUNTDOWN TO LAUNCH: nn, centered
 lr_bar:
                 jsr     bar_clear
                 ldaa    #TXT_ORANGE
                 staa    txt_col
-                ldx     #TXT_AT(BAR_Y,(32-9)/2)
+                ldx     #TXT_AT(BAR_Y,(32-23)/2)
                 ldd     #s_launch
                 jsr     txt_str
                 ldaa    #1
                 staa    tx_n
-                ldx     #TXT_AT(BAR_Y,(32-9)/2+7)
+                ldx     #TXT_AT(BAR_Y,(32-23)/2+21)
                 ldd     #lr_secs
                 jmp     txt_bcd
-; sd_bar: the bar: SELF DESTRUCT nn, centered, white
+; sd_bar: the bar: SELF DESTRUCT: nn, centered, white
 sd_bar:
                 jsr     bar_clear
                 ldaa    #TXT_WHITE
                 staa    txt_col
-                ldx     #TXT_AT(BAR_Y,(32-16)/2)
+                ldx     #TXT_AT(BAR_Y,(32-17)/2)
                 ldd     #s_sd
                 jsr     txt_str
                 ldaa    #1
                 staa    tx_n
-                ldx     #TXT_AT(BAR_Y,(32-16)/2+14)
+                ldx     #TXT_AT(BAR_Y,(32-17)/2+15)
                 ldd     #lr_secs
                 jmp     txt_bcd
 bar_clear:      ldx     #SCREEN+PLAY*32 ; (the bar: cleared)
@@ -693,7 +696,7 @@ lt_die:         jmp     amos_dies
 lt_r:           rts
 
 ; (the end's messages and sounds)
-s_sd:           fcc     "SELF DESTRUCT"
+s_sd:           fcc     "SELF DESTRUCT:"
                 fcb     0
 s_out:          fcc     "THE MISSILE IS DESTROYED!"
                 fcb     0
@@ -707,4 +710,16 @@ fx_boom:        fcb     20,SND_NOISE            ; the blast: a long roar,
                 fdb     300,0                   ; ... falling away
                 fcb     70,SND_NOISE
                 fdb     300,4
+                fcb     0
+fx_laugh:       ; (HAZE's gloating laugh: nasal plucked syllables, falling)
+                irp     h,2400,2600,2800,3000
+                fcb     5,SND_TONE|SND_PWM
+                fdb     h,0
+                fcb     40,-6
+                fcb     4,SND_REST
+                fdb     0,0
+                endm
+                fcb     34,SND_TONE|SND_PWM
+                fdb     3200,30
+                fcb     72,-2
                 fcb     0
