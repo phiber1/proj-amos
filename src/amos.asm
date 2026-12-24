@@ -5891,6 +5891,8 @@ haze_reset:
                 ldd     #HAZE_T/UPDATE
                 std     hz_t
 haze_lair:      clr     lair_hold
+                ldd     #HAZE_T/UPDATE  ; (set whole, the room now known: not
+                std     hz_t            ; ... the last room's, the lair's 2 s)
                 jsr     in_lair         ; (the lair: its own clock, 2 s: then
                 bne     +               ; ... the finale, lair_go; entering:
                 ldd     #LAIR_T/UPDATE  ; ... called once it's built; held

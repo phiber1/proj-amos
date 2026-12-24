@@ -114,6 +114,8 @@ emulator (its tests/headless); make check runs it.
   lairmore HAZE stays in his booth while Amos dies there; Amos above the
            booth past the missile: guards over its top; fire held through
            GAME OVER: no shot in the new game
+  clockafter a game lost in the lair: the new game's clock full (15 s),
+           not the lair's 2 s carried over
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

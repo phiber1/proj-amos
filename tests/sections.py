@@ -890,3 +890,15 @@ check('lairmore', stays and tops and nokey,
       f'Amos dying: HAZE {"in his booth" if stays else "GONE"}; above the booth: guards at lines {ys} '
       f'({"over its top" if tops else "NOT OVER IT"}); fire held through GAME OVER: shots {o3[0][0]} then {o3[1][0]} '
       f'({"none" if nokey else "ONE CARRIED OVER"})')
+
+# clockafter: a game lost in the lair: the next game's first room's clock
+# full (15 s: there the start's exempt, but a START_AT room isn't), not the
+# lair's 2 s carried over (Mark)
+LE = f'until:{at("lr_loop")}'
+o = mems(run(['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+              'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE,
+              f'poke:{at("lives")},01', f'poke:{at("ax")},2A51', 'mpjoy:0,08', 'frames:44', 'mpjoy:0,00', 'frames:300',
+              f'until:{at("lp_end")}', f'mem:{at("room")},1', f'mem:{at("hz_t")},2', f'mem:{at("lair_hold")},1']))
+t = o[1][0]*256 + o[1][1]
+check('clockafter', o[0][0] == 0 and t > 800 and o[2][0] == 0,
+      f'after a lair game, the new game\'s room {o[0][0]:03d}: its clock {t} passes ({"15 s" if t > 800 else "SHORT"}), held back: {o[2][0]}')
