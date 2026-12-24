@@ -1086,7 +1086,8 @@ dy_bit:         tsta
 dy_gone:        ldaa    #AF_X
                 staa    frame
                 rts
-dy_over:        ldx     #TXT_AT(BAR_Y,11)  ; none left: GAME OVER a while
+dy_over:        jsr     bar_clr         ; none left: GAME OVER a while (the bar
+                ldx     #TXT_AT(BAR_Y,11)  ; ... cleared of what it said: Mark)
                 ldaa    #TXT_WHITE
                 staa    txt_col
                 ldd     #s_over
@@ -5819,12 +5820,15 @@ cl_wall:        ldaa    5*TILE_W,x      ; a wall: (rock & rock mask & ~wall
                 rts
 
 ; bar: the line under the play: the room and the area
-bar:
-                ldx     #SCREEN+PLAY*32 ; clear it
+; bar_clr: the bar cleared (black)
+bar_clr:        ldx     #SCREEN+PLAY*32
 -               clr     0,x
                 inx
                 cpx     #SCREEN_END+1
                 bne     -
+                rts
+bar:
+                bsr     bar_clr
                 ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldx     #TXT_AT(BAR_Y,1)

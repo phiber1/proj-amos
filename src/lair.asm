@@ -358,12 +358,7 @@ sd_bar:
                 ldx     #TXT_AT(BAR_Y,(32-17)/2+15)
                 ldd     #lr_secs
                 jmp     txt_bcd
-bar_clear:      ldx     #SCREEN+PLAY*32 ; (the bar: cleared)
--               clr     0,x
-                inx
-                cpx     #SCREEN_END+1
-                bne     -
-                rts
+bar_clear       equ     bar_clr         ; (the bar: cleared)
 
 ; lr_guards: the guards kept up (Mark: one falls, one of its kind comes at
 ; once): of each kind (a Thug, a Goon, a Dork) two; one short: sent out at

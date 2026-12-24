@@ -920,3 +920,16 @@ want = [(8, 81), (84, 24), (60, 130)]
 bar = mems(run(G0 + ['frames:70', LE, f'mem:{0x4000 + 182*32:04X},32']))[0]
 check('lairback', [p for p, _ in r] == want and all(d == 1 for _, d in r) and any(bar),
       f'back at {[p for p, _ in r]} (want {want}), deaths {[d for _, d in r]}')
+
+# overbar: the last life lost in the lair (its countdown in the bar): GAME
+# OVER alone in the bar (cleared of what it said first: Mark)
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:540', LE]
+o = mems(run(G0 + [f'poke:{at("lives")},01', f'poke:{at("ax")},1451', 'mpjoy:0,04', 'frames:60', 'mpjoy:0,00', 'frames:70',
+                   f'mem:{at("over")},1'] + [f'mem:{0x4000 + y*32:04X},32' for y in range(180, 187)]))
+rows = o[1:]
+outside = [b for r in rows for i, b in enumerate(r) if not 11 <= i < 20]
+inside = [b for r in rows for i, b in enumerate(r) if 11 <= i < 20]
+check('overbar', o[0][0] > 0 and not any(outside) and any(inside),
+      f'GAME OVER {"showing" if o[0][0] else "NOT SHOWING"}; the bar beside it {"clear" if not any(outside) else "NOT CLEARED"}')

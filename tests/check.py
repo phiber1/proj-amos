@@ -119,6 +119,7 @@ emulator (its tests/headless); make check runs it.
   lairback dead in the lair, Amos back by where he died: by the way in,
            there; round over the missile, its top right; straight on,
            under it
+  overbar  the last life lost in the lair: GAME OVER alone in the bar
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
