@@ -91,7 +91,9 @@ OV_WORLDA       equ     1               ; ... the tables the lair borrows (put
 OV_LAIRA        equ     2               ; ... back after it), the lair's finale:
 OV_WORLDB       equ     3               ; ... two parts each (LAIR_A: the rooms'
 OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' colors on)
-LAIR_T          equ     120             ; the lair: 2 s, then its finale
+LAIR_T          equ     120             ; the lair: 2 s, then its finale,
+LAIR_STOP       equ     8*4-AW          ; ... Amos no further in till it's lit (the
+                                        ; ... first inner corner's wall: pixel 32)
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
 #define J_OCT 3                         /* the jingles' octave (3: C3 up; 2: C2 up) */
@@ -857,6 +859,13 @@ wk_sp:          std     spd_y           ; (A down, B across)
                 adda    dy_
                 staa    ay
                 inc     moved
++               tst     lair_hold       ; (the lair, its lights not up yet: no
+                beq     +               ; ... further in than its first inner
+                ldaa    ax              ; ... corner's wall (Mark): the missile,
+                cmpa    #LAIR_STOP      ; ... the booth can't light up on him)
+                bls     +
+                ldaa    #LAIR_STOP
+                staa    ax
 +               tst     moved
                 bne     +
                 jmp     try_frame       ; (no move: his frame, if it fits)
@@ -2441,7 +2450,14 @@ th_obj:         tst     ob_on           ; his box on the object's?
                 beq     th_potion
                 jmp     th_qmark
 th_gate:        jsr     in_lair         ; a shut gate: he stops (in the lair,
-                bne     th_stop         ; ... electrified like its walls: dead)
+                bne     th_stop         ; ... electrified like its walls: dead
+                ldab    dx_             ; ... going into it; going away, free:
+                ldaa    ax              ; ... sealed behind him as he stood)
+                cmpa    #64
+                bcs     +
+                negb                    ; (the east's: into it is east)
++               tstb
+                bpl     th_ok
                 jsr     amos_dies
 th_stop:        sec
                 rts
@@ -5883,10 +5899,12 @@ haze_reset:
                 clr     hz_goal         ; (after Amos)
                 ldd     #HAZE_T/UPDATE
                 std     hz_t
-haze_lair:      jsr     in_lair         ; (the lair: its own clock, 2 s: then
+haze_lair:      clr     lair_hold
+                jsr     in_lair         ; (the lair: its own clock, 2 s: then
                 bne     +               ; ... the finale, lair_go; entering:
-                ldd     #LAIR_T/UPDATE  ; ... called once it's built)
-                std     hz_t
+                ldd     #LAIR_T/UPDATE  ; ... called once it's built; held
+                std     hz_t            ; ... back till its lights are up)
+                inc     lair_hold
 +               rts
 haze_alarm:                             ; (Mark: its jingle, 2 s, then the alarm)
                 tst     hz_st
@@ -6653,6 +6671,7 @@ hz_ex           rmb     1               ; ... an L's way out,
 hz_goal         rmb     1               ; ... going to a goal (the lair's booth),
 hz_gx           rmb     1               ; ... it (his middle less half Amos's
 hz_gy           rmb     1               ; ... width: as Amos's left),
+lair_hold       rmb     1               ; (the lair: Amos held back, its lights not up)
 lair_rec        rmb     ROOM_SIZE       ; (the lair's record, while the table's lent)
 hz_lst          rmb     1               ; ... a way it has,
 hz_n            rmb     1               ; ... its ways)

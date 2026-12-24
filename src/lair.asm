@@ -137,7 +137,8 @@ ls_1:           cmpa    #1
 +               ldaa    lr_light
                 cmpa    #3
                 bne     ls_r
-                inc     lr_phase        ; (lit: on to the fight)
+                inc     lr_phase        ; (lit: on to the fight, Amos free)
+                clr     lair_hold
                 ldaa    #LAUNCH_S+1     ; (its countdown from LAUNCH_S, shown
                 staa    lr_secs         ; ... at once)
                 clr     lr_sub

@@ -736,7 +736,7 @@ check('alarmcut', cut and kept, f'the alarm as Amos left: {"cut off" if cut else
 GOL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},6E51', f'poke:{at("goto")},01',
        'frames:3', f'until:{at("lp_end")}', f'poke:{at("ax")},7651', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:5',
        f'until:{at("lp_end")}']
-o = mems(run(GOL + [f'mem:{at("room")},1', f'mem:{at("gate_on")},2', f'mem:{at("deaths")},1',
+o = mems(run(GOL + [f'mem:{at("room")},1', f'mem:{at("gate_on")},2', f'mem:{at("deaths")},1', f'poke:{at("lair_hold")},00',
                     f'poke:{at("ax")},6851', 'mpjoy:0,08', 'frames:60', 'mpjoy:0,00', 'frames:5', f'until:{at("lp_end")}',
                     f'mem:{at("deaths")},1', f'mem:{at("room")},1']))
 inside = o[0][0] == 127 and o[2][0] == 0
@@ -813,3 +813,15 @@ boom = o2[0][0] == 8 and any(o2[1]) and o2[3][0] == 0
 check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east open" if sd else "NOT (phase %d, gate %s)" % (o[0][0], o[1].hex())}; '
       f'out by the east: {"won (dark, its message), then a new game" if won else "NOT WON (phase %d, room %03d)" % (o[3][0], o[6][0])}; '
       f'the countdown out inside: {"the detonation, GAME OVER" if boom else "NOT (phase %d)" % o2[0][0]}')
+
+# lairhold: in the lair, its lights not up: Amos no further in than the
+# first inner corner's wall (x 24), however long he walks east; standing at
+# the way in as it seals, then walking away from the seal: alive; lit: free
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00']
+o = mems(run(G0 + ['frames:150', 'mpjoy:0,08', 'frames:200', 'mpjoy:0,00', f'mem:{at("ax")},1', f'mem:{at("deaths")},1',
+                   'frames:400', LE, 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00', 'frames:2', LE, f'mem:{at("ax")},1',
+                   f'mem:{at("deaths")},1']))
+held, alive, free = o[0][0] == 24, o[1][0] == 0 and o[3][0] == 0, o[2][0] > 30
+check('lairhold', held and alive and free, f'before the lights: x {o[0][0]} (24 at most), deaths {o[1][0]}; lit: on to x {o[2][0]}, deaths {o[3][0]}')

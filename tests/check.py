@@ -102,6 +102,9 @@ emulator (its tests/headless); make check runs it.
   lairend  the booth's third hit: the self-destruct, the east open; out by
            the east: won (dark, its message), a new game; caught inside:
            the detonation, GAME OVER
+  lairhold the lair before its lights are up: Amos no further in than the
+           first inner corner's wall; sealed in behind him and walking away
+           from the seal: alive; lit: free
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """
