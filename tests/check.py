@@ -107,6 +107,8 @@ emulator (its tests/headless); make check runs it.
            from the seal: alive; lit: free
   lairguards the lair's fight: six guards, two of each kind; all gone at
            once: six again within three frames
+  lairseal in the lair, Amos moved clear of the seal (and back there after a
+           death, at x 8); the seal's pixels whole
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

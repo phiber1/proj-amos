@@ -190,6 +190,7 @@ lr_secs:        fcb     0               ; ... the countdown (BCD), a second's
 lr_sub:         fcb     0               ; ... passes left,
 lg_k:           fcb     0               ; ... (a guard's kind, its spot),
 lg_sp:          fdb     0
+lr_regate:      fcb     0               ; ... (the seal to draw again)
 lr_hits:        fcb     0               ; ... the booth's hits,
 lr_pat:         fdb     $FFFF           ; ... its border's pattern (lines by twos),
 lr_fl:          fcb     0               ; ... a flash's passes,

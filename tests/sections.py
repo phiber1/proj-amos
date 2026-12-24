@@ -837,3 +837,18 @@ o = mems(run(G0 + [f'mem:{at("robs")},112', f'poke:{at("robs")},' + '00' * 112, 
              robots=True))
 check('lairguards', kinds(o[0]) == [1, 1, 2, 2, 3, 3] and kinds(o[1]) == [1, 1, 2, 2, 3, 3],
       f'in the fight: kinds {kinds(o[0])}; all gone, 3 frames on: {kinds(o[1])}')
+
+# lairseal: in the lair, Amos (in the doorway as it sealed) moved clear of
+# the seal, and back there after a death: at x 8; the seal's pixels whole
+# (Amos's body chipped them, standing in its reach)
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:12', 'mpjoy:0,00', 'frames:600', LE]
+SEAL = [f'mem:{0x4000 + y*32:04X},1' for y in range(60, 114)]
+o = mems(run(G0 + [f'mem:{at("ax")},1'] + SEAL + [f'poke:{at("ax")},2A51', 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00',
+                   'frames:120', LE, 'frames:4', LE, f'mem:{at("ax")},1', f'mem:{at("deaths")},1'] + SEAL))
+x0, s0 = o[0][0], b''.join(o[1:55])
+x1, d1, s1 = o[55][0], o[56][0], b''.join(o[57:111])
+check('lairseal', x0 >= 8 and x1 == 8 and d1 == 1 and s0 == s1 and any(s0),
+      f'in the doorway as it sealed: moved to x {x0}; after a death: x {x1} ({d1} deaths); the seal '
+      f'{"whole" if s0 == s1 and any(s0) else "CHIPPED " + s0.hex() + " / " + s1.hex()}')

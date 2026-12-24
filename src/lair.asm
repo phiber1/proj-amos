@@ -15,6 +15,7 @@ BOOTH_Y         equ     128             ; ... (bytes 24-29), its top line,
 BOOTH_W         equ     24              ; ... its size
 BOOTH_H         equ     32
 LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
+LAIR_IN         equ     8               ; Amos's way back in: clear of the seal
                 ifndef  LAUNCH_S
 LAUNCH_S        equ     $45             ; the launch's countdown (BCD seconds)
                 endif
@@ -26,7 +27,13 @@ SD_S            equ     $10             ; the self-destruct's countdown (BCD s)
 END_T           equ     150/UPDATE      ; the end's show: passes before GAME OVER
 
 lair:
-                jsr     hz_corner       ; HAZE out of his corner, as on a
+                ldaa    #LAIR_IN        ; (his way back in: clear of the seal,
+                staa    ex              ; ... and he too, if he's in its reach:
+                cmpa    ax              ; ... the seal drawn again once he's
+                bls     +               ; ... moved, no pixel of it lost)
+                staa    ax
+                inc     lr_regate
++               jsr     hz_corner       ; HAZE out of his corner, as on a
                 ldd     hz_x            ; ... room's time-out
                 std     hz_lx
                 clr     hz_xf
@@ -81,11 +88,16 @@ lr_draw:        jsr     shots_hide      ; (as the game's own loop)
                 jsr     lr_shots        ; (shots on the booth, the missile)
                 jsr     lr_flashes
                 jsr     amos_draw
-                jmp     lr_loop
+                tst     lr_regate       ; (Amos moved off the seal: it again)
+                beq     +
+                clr     lr_regate
+                jsr     gate_draw
++               jmp     lr_loop
 
 ; lr_back: Amos back where he came in (his room's way in), HAZE as he was
 lr_back:
                 clr     respawn
+                inc     lr_regate       ; (the seal: whole after his death)
                 ldaa    ex
                 staa    ax
                 ldaa    ey
