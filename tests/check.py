@@ -109,6 +109,8 @@ emulator (its tests/headless); make check runs it.
            once: none at once (a second's wait each), all six by 2.5 s
   lairseal in the lair, Amos moved clear of the seal (and back there after a
            death, at x 8); the seal's pixels whole
+  lairghost Amos in the doorway as the lair starts: moved clear of the
+           seal; walking off later, nothing of him left where he stood
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

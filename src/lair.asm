@@ -34,7 +34,16 @@ lair:
                 staa    ex              ; ... and he too, if he's in its reach:
                 cmpa    ax              ; ... the seal drawn again once he's
                 bls     +               ; ... moved, no pixel of it lost)
+                ldaa    frame           ; (moved: erased where he is first, as
+                psha                    ; ... his blank there; then drawn anew
+                ldaa    #AF_X           ; ... at LAIR_IN: his drawing takes a
+                staa    frame           ; ... byte's move at most)
+                jsr     amos_draw
+                ldaa    #LAIR_IN
                 staa    ax
+                staa    dax
+                pula
+                staa    frame
                 inc     lr_regate
 +               jsr     hz_corner       ; HAZE out of his corner, as on a
                 ldd     hz_x            ; ... room's time-out
@@ -101,7 +110,24 @@ lr_draw:        jsr     shots_hide      ; (as the game's own loop)
                 jsr     lr_shots        ; (shots on the booth, the missile)
                 PROF    14
                 jsr     lr_flashes
-                jsr     amos_draw
+                clr     lr_hz           ; (HAZE on Amos, harmless here: off
+                tst     hz_on           ; ... a moment while Amos is drawn,
+                beq     lr_ad           ; ... else his XOR, drawn over, comes
+                ldaa    ax              ; ... back as a ghost of him)
+                ldab    ay
+                jsr     hz_box
+                bcs     +
+                ldaa    dax
+                ldab    day
+                jsr     hz_box
+                bcc     lr_ad
++               inc     lr_hz
+                jsr     hz_xor_at
+lr_ad:          jsr     amos_draw
+                tst     lr_hz
+                beq     +
+                jsr     hz_xor_at
++
                 PROF    16
                 tst     lr_regate       ; (Amos moved off the seal: it again)
                 beq     +

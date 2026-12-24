@@ -852,3 +852,18 @@ x1, d1, s1 = o[55][0], o[56][0], b''.join(o[57:111])
 check('lairseal', x0 >= 8 and x1 == 8 and d1 == 1 and s0 == s1 and any(s0),
       f'in the doorway as it sealed: moved to x {x0}; after a death: x {x1} ({d1} deaths); the seal '
       f'{"whole" if s0 == s1 and any(s0) else "CHIPPED " + s0.hex() + " / " + s1.hex()}')
+
+# lairghost: Amos standing in the doorway (x 2) as the lair starts: moved
+# clear of the seal (to x 8); lit, he walks off east: where he stood, by
+# the seal, nothing of him left (a move of more than a byte, drawn as a
+# step, left a ghost of him)
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:12', 'mpjoy:0,00', 'frames:2', f'until:{at("lp_end")}',
+      f'poke:{at("ax")},02', 'frames:2', f'until:{at("lp_end")}']
+LINES = [f'mem:{0x4000 + y*32 + 1:04X},3' for y in range(70, 100)]
+o = mems(run(G0 + ['frames:400', LE, 'mpjoy:0,08', 'frames:60', 'mpjoy:0,00', 'frames:4', LE, f'mem:{at("ax")},1',
+                   f'mem:{at("deaths")},1'] + LINES))
+left = [b for m in o[2:] for b in m]
+check('lairghost', o[0][0] > 24 and o[1][0] == 0 and not any(left),
+      f'walked off to x {o[0][0]} ({o[1][0]} deaths); where he stood: {"clear" if not any(left) else "A GHOST: " + bytes(left).hex()}')
