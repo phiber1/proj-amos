@@ -825,3 +825,15 @@ o = mems(run(G0 + ['frames:150', 'mpjoy:0,08', 'frames:200', 'mpjoy:0,00', f'mem
                    f'mem:{at("deaths")},1']))
 held, alive, free = o[0][0] == 24, o[1][0] == 0 and o[3][0] == 0, o[2][0] > 30
 check('lairhold', held and alive and free, f'before the lights: x {o[0][0]} (24 at most), deaths {o[1][0]}; lit: on to x {o[2][0]}, deaths {o[3][0]}')
+
+# lairguards: the fight on (robots on, Amos can't die): six guards (two of
+# each kind); all six gone at once: six again within a few passes (Mark:
+# one falls, one of its kind comes at once)
+LE = f'until:{at("lr_loop")}'
+G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', f'poke:{at("nodie")},A5', 'frames:700', LE]
+def kinds(m): return sorted(m[k*14 + 10] for k in range(8) if (m[k*14 + 8] or m[k*14 + 9]))
+o = mems(run(G0 + [f'mem:{at("robs")},112', f'poke:{at("robs")},' + '00' * 112, 'frames:3', LE, f'mem:{at("robs")},112'],
+             robots=True))
+check('lairguards', kinds(o[0]) == [1, 1, 2, 2, 3, 3] and kinds(o[1]) == [1, 1, 2, 2, 3, 3],
+      f'in the fight: kinds {kinds(o[0])}; all gone, 3 frames on: {kinds(o[1])}')

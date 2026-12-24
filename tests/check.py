@@ -105,6 +105,8 @@ emulator (its tests/headless); make check runs it.
   lairhold the lair before its lights are up: Amos no further in than the
            first inner corner's wall; sealed in behind him and walking away
            from the seal: alive; lit: free
+  lairguards the lair's fight: six guards, two of each kind; all gone at
+           once: six again within three frames
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
 """

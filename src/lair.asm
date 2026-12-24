@@ -19,9 +19,6 @@ LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
 LAUNCH_S        equ     $45             ; the launch's countdown (BCD seconds)
                 endif
 BOOTH_HITS      equ     3               ; hits on the booth: the self-destruct
-SPAWN_X         equ     BOOTH_X-14      ; a robot sent out: here, beside the
-SPAWN_Y         equ     BOOTH_Y+10      ; ... booth (its box's left, top),
-SPAWN_T         equ     60/UPDATE       ; ... a second apart at most
 FLASH_T         equ     3               ; a hit's flash: passes
                 ifndef  SD_S
 SD_S            equ     $10             ; the self-destruct's countdown (BCD s)
@@ -142,7 +139,6 @@ ls_1:           cmpa    #1
                 ldaa    #LAUNCH_S+1     ; (its countdown from LAUNCH_S, shown
                 staa    lr_secs         ; ... at once)
                 clr     lr_sub
-                clr     lr_spawn
                 rts
 ls_2:           cmpa    #3              ; (the self-destruct)
                 beq     ls_3
@@ -314,9 +310,10 @@ bar_clear:      ldx     #SCREEN+PLAY*32 ; (the bar: cleared)
                 bne     -
                 rts
 
-; lr_guards: the guards kept up: of each kind (a Thug, a Goon, a Dork),
-; two; one short: one sent out beside the booth (a second apart at most;
-; that place clear of walls and robots, Amos 32 or more away)
+; lr_guards: the guards kept up (Mark: one falls, one of its kind comes at
+; once): of each kind (a Thug, a Goon, a Dork) two; one short: sent out at
+; the first of the booth's spots that's clear of walls and robots, Amos 32
+; or more away (none: the next pass)
 lr_guards:
                 if      DEBUG           ; (the tests: robots off, none here
                 ldaa    norobots        ; ... either)
@@ -325,13 +322,9 @@ lr_guards:
                 rts
 +
                 endif
-                tst     lr_spawn
-                beq     +
-                dec     lr_spawn
-                rts
-+               ldaa    #1              ; each kind
+                ldaa    #1              ; each kind
 lg_kind:        staa    lg_k
-                clrb                    ; (how many alive)
+lg_again:       clrb                    ; (how many alive)
                 ldx     #robs
 -               pshb
                 ldd     O_SPR,x
@@ -348,47 +341,62 @@ lg_kind:        staa    lg_k
                 cpx     #robs_end
                 bne     -
                 cmpb    #2
-                bcs     lg_send
-                ldaa    lg_k
+                bcc     lg_nk
+                jsr     lg_send         ; (one sent: then count again)
+                bcc     lg_again
+lg_nk:          ldaa    lg_k
                 inca
                 cmpa    #4
                 bne     lg_kind
                 rts
-lg_send:        ldx     #robs           ; (a free slot)
--               ldd     O_SPR,x
+lg_send:        ldx     #robs           ; a free slot (carry set: none, or no
+-               ldd     O_SPR,x         ; ... spot)
                 beq     +
                 ldab    #OBJ_SIZE
                 abx
                 cpx     #robs_end
                 bne     -
+                sec
                 rts
 +               stx     rp_
-                ldaa    #SPAWN_X        ; (Amos away)
-                suba    ax
+                ldx     #lg_spots       ; a spot
+lg_spot:        ldaa    0,x
+                bne     +
+                sec                     ; (none clear)
+                rts
++               stx     lg_sp
+                ldab    1,x
+                staa    rx
+                stab    ry
+                suba    ax              ; (Amos away)
                 bcc     +
                 nega
 +               staa    tmp
-                ldaa    #SPAWN_Y
+                ldaa    ry
                 suba    ay
                 bcc     +
                 nega
 +               adda    tmp
                 bcs     +
                 cmpa    #32
-                bcs     lg_no
-+               ldaa    #SPAWN_X        ; (clear)
-                ldab    #SPAWN_Y
+                bcs     lg_nsp
++               ldaa    rx              ; (clear)
+                ldab    ry
                 jsr     rclear
-                bcs     lg_no
-                ldaa    #SPAWN_X
-                ldab    #SPAWN_Y
+                bcs     lg_nsp
+                ldaa    rx
+                ldab    ry
                 jsr     rovl
-                bcs     lg_no
-                ldx     rp_             ; out it comes (as robots_on places one)
-                ldaa    #SPAWN_X
+                bcc     lg_out
+lg_nsp:         ldx     lg_sp
+                inx
+                inx
+                bra     lg_spot
+lg_out:         ldx     rp_             ; out it comes (as robots_on places one)
+                ldaa    rx
                 suba    #thug0_PADX
                 staa    O_X,x
-                ldaa    #SPAWN_Y
+                ldaa    ry
                 suba    #thug0_PADY
                 staa    O_Y,x
                 clr     O_XF,x
@@ -418,9 +426,17 @@ lg_send:        ldx     #robs           ; (a free slot)
 +               staa    R_SPD,x
                 clr     R_AIM,x
                 jsr     rd_dirty        ; (drawn)
-lg_no:          ldaa    #SPAWN_T
-                staa    lr_spawn
+                clc
                 rts
+lg_spots:       fcb     BOOTH_X-14,BOOTH_Y+10   ; (the booth's spots, round it to
+                fcb     BOOTH_X-14,BOOTH_Y-14   ; ... the left and above, clear of
+                fcb     BOOTH_X+4,BOOTH_Y-16    ; ... the missile's fins: a box's
+                fcb     BOOTH_X-14,BOOTH_Y+26   ; ... left, top)
+                fcb     BOOTH_X-28,BOOTH_Y+10
+                fcb     BOOTH_X+16,BOOTH_Y-16
+                fcb     BOOTH_X-28,BOOTH_Y+26
+                fcb     BOOTH_X-10,BOOTH_Y-30
+                fcb     0
 
 ; lr_shots: each shot flying: in the booth's box, gone (Amos's: a hit);
 ; on the missile, gone
