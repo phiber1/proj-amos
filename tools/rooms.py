@@ -161,11 +161,36 @@ def tube(sides):
     return ["".join(r) for r in g]
 
 
+def lair(sides):
+    """the HAZE lair (Mark): shaped like no other room: a plus on top (its
+    top capped by a wall), the bottom half a rectangle out to the lower
+    corners; its way in (west) and, east, the way out the game keeps sealed
+    till the missile's self-destruct (the escape: no room beyond it)"""
+    g = []
+    for r in range(ROWS):
+        if r == 0:
+            g.append("R" * CORNER_C + "#" * (COLS - 2 * CORNER_C) + "R" * CORNER_C)
+        elif r < CORNER_R:
+            g.append("R" * CORNER_C + "#" + " " * (COLS - 2 * CORNER_C - 2) + "#" + "R" * CORNER_C)
+        elif r == CORNER_R:
+            g.append("#" * (CORNER_C + 1) + " " * (COLS - 2 * CORNER_C - 2) + "#" * (CORNER_C + 1))
+        elif r <= 18:
+            row = (" " if "W" in sides else "#") + " " * (COLS - 2) + " "
+            g.append(row[:16] + "*" + row[17:] if r == 14 else row)     # (its spot: the middle)
+        elif r < ROWS - 1:
+            g.append("#" + " " * (COLS - 2) + "#")
+        else:
+            g.append("#" * COLS)
+    return g
+
+
 def template(w, n):
     """a room's template: a hall's tube; an open room's plus (a challenge
     room's too: its north and south arms closed by end walls, no exits
-    there; the game draws its cycling walls, top to bottom)"""
+    there; the game draws its cycling walls, top to bottom); the lair's own"""
     sides = set(w.exits[n])
+    if w.kind(n) == "F":
+        return lair(sides)
     return tube(sides) if w.kind(n) == "H" else plus(sides)
 
 
@@ -299,6 +324,8 @@ def check_room(w, n):
     area = w.at[n][0]
     _, solid = raster(g, area)
     sides = set(w.exits[n])
+    if w.kind(n) == "F":
+        sides.add("E")      # (the lair's escape: open, no room beyond)
     for s in "NSEW":
         op = edge_open(solid, s)
         if s in sides and not op:

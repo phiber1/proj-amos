@@ -729,3 +729,20 @@ o = mems(run(['frames:30', f'poke:{at("sndtest")},{SYM["fx_qmark"]:04X}', 'frame
 kept = o[0][0]*256 + o[0][1] != 0
 check('alarmcut', cut and kept, f'the alarm as Amos left: {"cut off" if cut else "NOT CUT (ptr %04X then %04X)" % (mid, after)}; '
       f'a jingle through a room change: {"heard on" if kept else "CUT TOO"}')
+
+# lair: room 127 (Mark's shape, drawn as the model: see rooms) entered from
+# 126 by its opened gate: its escape (east) sealed; walking into the seal
+# kills (in the lair a gate is electrified like its walls)
+GOL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},6E51', f'poke:{at("goto")},01',
+       'frames:3', f'until:{at("lp_end")}', f'poke:{at("ax")},7651', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:5',
+       f'until:{at("lp_end")}']
+o = mems(run(GOL + [f'mem:{at("room")},1', f'mem:{at("gate_on")},2', f'mem:{at("deaths")},1',
+                    f'poke:{at("ax")},6851', 'mpjoy:0,08', 'frames:60', 'mpjoy:0,00', 'frames:5', f'until:{at("lp_end")}',
+                    f'mem:{at("deaths")},1', f'mem:{at("room")},1']))
+inside = o[0][0] == 127 and o[2][0] == 0
+sealed = o[1][0] == 1 and o[1][1] == 4
+killed = o[3][0] == 1 and o[4][0] == 127
+check('lair', inside and sealed and killed,
+      f'from 126 through its gate: {"in the lair" if inside else "NOT IN (room %03d, %d deaths)" % (o[0][0], o[2][0])}; '
+      f'escape {"sealed" if sealed else "NOT SEALED (gate %s)" % o[1].hex()}; into the seal: '
+      f'{"dead" if killed else "NOT DEAD (%d deaths, room %03d)" % (o[3][0], o[4][0])}')

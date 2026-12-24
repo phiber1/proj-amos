@@ -134,7 +134,7 @@ def cells(g):
     return out
 
 
-def floor_boxes(hall, sides):
+def floor_boxes(hall, sides, lair=False):
     """the floor as the game makes it: boxes (x0, y0, x1, y1), every cell
     outside them that touches one (diagonals too) a wall, the rest rock"""
     t, b = rooms.TUBE_R[0] + 1, rooms.TUBE_R[1] - 1                 # rows 10-18
@@ -147,15 +147,18 @@ def floor_boxes(hall, sides):
         if "S" in sides: out.append((l, t, r, ROWS - 1))
         return out
     l, r = rooms.CORNER_C + 1, COLS - 2 - rooms.CORNER_C            # columns 8-23
-    return [(l, 0 if "N" in sides else 1, r, ROWS - 1 if "S" in sides else ROWS - 2),
-            (0 if "W" in sides else 1, t, COLS - 1 if "E" in sides else COLS - 2, b)]
+    out = [(l, 0 if "N" in sides else 1, r, ROWS - 1 if "S" in sides else ROWS - 2),
+           (0 if "W" in sides else 1, t, COLS - 1 if "E" in sides else COLS - 2, b)]
+    if lair:                # (the lair: its bottom half out to the corners, its escape east)
+        out += [(1, t, COLS - 2, ROWS - 2), (l, t, COLS - 1, b)]
+    return out
 
 
 def build(w, n):
     """room n's characters the game's way: rock, its floor's boxes from
     its exits, walls round the floor, its barrier segments drawn in"""
     g = [["R"] * COLS for _ in range(ROWS)]
-    for x0, y0, x1, y1 in floor_boxes(w.kind(n) == "H", set(w.exits[n])):
+    for x0, y0, x1, y1 in floor_boxes(w.kind(n) == "H", set(w.exits[n]), w.kind(n) == "F"):
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
                 g[y][x] = " "
@@ -267,7 +270,7 @@ def walls_listed(w):
     for n in w.at:
         g = [["R"] * COLS for _ in range(ROWS)]
         listed = 0
-        for x0, y0, x1, y1 in floor_boxes(w.kind(n) == "H", set(w.exits[n])):
+        for x0, y0, x1, y1 in floor_boxes(w.kind(n) == "H", set(w.exits[n]), w.kind(n) == "F"):
             for y in range(y0, y1 + 1):
                 for x in range(x0, x1 + 1):
                     g[y][x] = " "

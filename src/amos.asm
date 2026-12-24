@@ -2369,22 +2369,22 @@ things:
                 beq     +
                 ldab    ay
                 cmpb    #CY
-                bcs     th_stop
+                bcs     th_gate
 +               bita    #4              ; (E: the last byte)
                 beq     +
                 ldab    ax
                 cmpb    #128-4-AW
-                bhi     th_stop
+                bhi     th_gate
 +               bita    #2              ; (S)
                 beq     +
                 ldab    ay
                 cmpb    #PLAY-CY-AH
-                bhi     th_stop
+                bhi     th_gate
 +               bita    #1              ; (W: the first byte)
                 beq     th_obj
                 ldab    ax
                 cmpb    #4
-                bcs     th_stop
+                bcs     th_gate
 th_obj:         tst     ob_on           ; his box on the object's?
                 beq     th_ok
                 ldaa    ax
@@ -2405,7 +2405,16 @@ th_obj:         tst     ob_on           ; his box on the object's?
                 cmpa    #OB_POTION
                 beq     th_potion
                 jmp     th_qmark
+th_gate:        jsr     in_lair         ; a shut gate: he stops (in the lair,
+                bne     th_stop         ; ... electrified like its walls: dead)
+                jsr     amos_dies
 th_stop:        sec
+                rts
+; in_lair: Z set if the room is the lair (its kind, 2).  Uses A, X.
+in_lair:        ldx     rp
+                ldaa    R_FLAGS,x
+                anda    #7<<3
+                cmpa    #2<<3
                 rts
 th_ok:          clc
                 rts
@@ -2592,7 +2601,15 @@ add_hcarry:     adca    score+1         ; (score: 3 BCD bytes, the hundreds
 ; opened yet) drawn: bars of its key's colors across the opening
 gate_show:
                 clr     gate_on
-                ldx     rp
+                jsr     in_lair         ; (the lair: its escape sealed, east,
+                bne     +               ; ... till the missile's self-destruct)
+                ldaa    #4
+                staa    gate_side
+                ldaa    #$28            ; (orange bars: its walls' color)
+                staa    gate_pat
+                inc     gate_on
+                jmp     gate_draw
++               ldx     rp
                 ldaa    R_GATE,x
                 beq     gs_none
                 staa    gate_side
@@ -5125,7 +5142,14 @@ bd_plus:        ldx     #box_up         ; the plus: its upright part (no north
                 bra     bd_segs
 +               ldx     #box_arme0
                 jsr     box
-bd_segs:        ldx     rp              ; the barrier segments
+bd_segs:        jsr     in_lair         ; the lair (Mark's shape): the bottom
+                bne     bd_sg           ; ... half out to the lower corners, its
+                                        ; ... escape east (sealed by the game)
+                ldx     #box_lair
+                jsr     box
+                ldx     #box_arme0
+                jsr     box
+bd_sg:          ldx     rp              ; the barrier segments
                 ldd     R_SEGS,x
                 std     segw
                 ldx     #seg_tab
@@ -5442,6 +5466,7 @@ box_arm0:       fcb     0,10,23,18      ; ... its west arm (an exit; none),
 box_arm1:       fcb     1,10,23,18
 box_arme0:      fcb     8,10,31,18      ; ... its east arm
 box_arme1:      fcb     8,10,30,18
+box_lair:       fcb     1,10,30,27      ; the lair's bottom half (its escape: an east arm)
 
 ; draw: the cells whose code isn't what's drawn there, drawn (another
 ; area: all of them).  Row by row, two cells compared at a time.
