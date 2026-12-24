@@ -12,6 +12,8 @@
 #   make check ONLY="robots rshot"   those checks alone
 #   make map             build/world.png, the four areas' maps
 #   make DEBUG=0         release build: no debug-port writes
+#   make run CPPDEFS="-DSTART_AT=126"   every game started in room 126,
+#                        its gates open, its object taken (testing the end)
 #   make run CPPDEFS="-DSLIT_SPD=7"   the challenges' slits faster (quarter-
 #                        lines a frame; 6 normal); -DSLIT_H=n their height,
 #                        -DCW_COOL=n the knock-back (frames)
@@ -56,7 +58,7 @@ build/objects_art.inc: sprites/objects.spr sprites/amos.spr tools/art.py tools/m
 	python3 tools/art.py objects sprites/objects.spr sprites/amos.spr $@
 
 # the world: rooms, segments, the masks a cell is drawn with, rock
-build/variants.inc build/rooms_tab.inc: build/world.inc
+build/variants.inc build/world_a.inc build/world_b.inc: build/world.inc
 build/world.inc: tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wildcard rooms/*.txt) | build
 	python3 tools/world.py inc $@
 
@@ -69,7 +71,7 @@ FLAGS := build/flags-$(DEBUG)-$(shell echo '$(CPPDEFS)' | md5sum | cut -c1-8)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
-build/amos.s: src/amos.asm build/world.inc build/variants.inc build/rooms_tab.inc build/amos_art.inc build/shots_art.inc build/objects_art.inc build/haze_art.inc build/lair_art.inc build/robots_spr.inc $(ENGSRC) $(FLAGS) | build
+build/amos.s: src/amos.asm $(wildcard src/*.asm) build/world.inc build/variants.inc build/world_a.inc build/world_b.inc build/amos_art.inc build/shots_art.inc build/objects_art.inc build/haze_art.inc build/lair_art.inc build/robots_spr.inc $(ENGSRC) $(FLAGS) | build
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/amos.p: build/amos.s
 	cd build && asl -q -L -U amos.s

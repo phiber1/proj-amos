@@ -339,11 +339,7 @@ def inc(w, out):
         L.append(f"{label}:")
         for i in range(0, len(vals), per):
             L.append("                fcb     " + ",".join(f"${v:02X}" for v in vals[i:i + per]))
-    k = len(L)              # (the rooms' records: rooms_tab.inc, here and in the
-    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)], per=10)   # ... lair's restoring overlay)
-    tab, L[k + 1:] = L[k + 1:], ['#include "rooms_tab.inc"']
-    open(os.path.join(os.path.dirname(out), "rooms_tab.inc"), "w").write(
-        "; rooms_tab.inc: made by tools/world.py (don't edit): the rooms' records\n" + "\n".join(tab) + "\n")
+    fcb("rooms", [b for n in range(len(w.at)) for b in record(w, n)], per=10)
     fcb("rspots", [v for n in fixed_spot_rooms(w) for v in (n,) + first_spot(n)] + [0xFF])
     fcb("seg_tab", [v for s in segs() for v in s])
     L.append(f"MAX_WALLS       equ     {walls_listed(w)}")
@@ -379,6 +375,22 @@ def inc(w, out):
         9 + (nfree + 7) // 8)
     var_lines, L[k:] = L[k:], []                     # (the placements: in the new game's
     L.append("rock_tab:       fdb     rock_a,rock_b,rock_c,rock_d")   # ... overlay, variants.inc)
+    # the tables only building and drawing a room use (the rooms' records
+    # to the walls' slots; the walls' colors and the rock): world_a.inc,
+    # world_b.inc, their labels WLABEL(name) (src/amos.asm: labels in
+    # place, none in the overlays that put them back after the lair, which
+    # borrows them)
+    def lift(first, last, name):
+        i = L.index(f"{first}:")
+        j = L.index(f"{last}:")
+        part = [l for l in L[i:j] if " equ " not in l]
+        keep = [l for l in L[i:j] if " equ " in l]
+        L[i:j] = keep + [f'#include "{name}"']
+        part = [f"WLABEL({l[:-1]})" if l.endswith(":") else l for l in part]
+        open(os.path.join(os.path.dirname(out), name), "w").write(
+            f"; {name}: made by tools/world.py (don't edit): tables the lair borrows\n" + "\n".join(part) + "\n")
+    lift("rooms", "wents", "world_a.inc")
+    lift("wall_col", "kh_room", "world_b.inc")
     open(out, "w").write("\n".join(L) + "\n")
     open(os.path.join(os.path.dirname(out), "variants.inc"), "w").write(
         "; variants.inc: made by tools/world.py (don't edit): the plays' placements\n" + "\n".join(var_lines) + "\n")

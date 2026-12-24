@@ -81,14 +81,16 @@ HAZE_SPDY       equ     168
 A_Q             equ     12              ; (his alarm: a quarter note's frames,
                 endif
 A_DECAY         equ     -6              ; ... its first note's ring)
+CELL_LAIR       equ     $FD             ; a cell's code: the lair's missile, booth
 OVL_SIZE        equ     2048            ; the overlays (overlay.asm): each's record,
 OVL_PHYS        equ     $C000           ; ... where they're assembled (ROM: no
                                         ; ... program loads there),
 OVL_FILE        equ     1               ; ... AMOS.OVL's BIOS file number;
 OV_NEWGAME      equ     0               ; ... the new game's (its area: cells),
-OV_WORLD        equ     1               ; ... the rooms' table (put back after
-OV_LAIR         equ     2               ; ... the lair: its area, the table)
-ROOMS_PAGES     equ     5               ; (the rooms' table: 1280 bytes)
+OV_WORLDA       equ     1               ; ... the tables the lair borrows (put
+OV_LAIRA        equ     2               ; ... back after it), the lair's finale:
+OV_WORLDB       equ     3               ; ... two parts each (LAIR_A: the rooms'
+OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' colors on)
 LAIR_T          equ     120             ; the lair: 2 s, then its finale
 DEAD_T          equ     60              ; frames dead before he's back
 #ifndef J_OCT
@@ -2119,13 +2121,41 @@ new_game:
                 jsr     ovl_drop        ; (its area the room's cells again:
                 ldaa    #$FF            ; ... the first room drawn whole)
                 staa    drawn_area
+#ifdef START_AT
+                if      DEBUG           ; (make run CPPDEFS="-DSTART_AT=126":
+                ldd     #$FFFF          ; ... every game in that room, every
+                std     opened          ; ... gate open, its object taken (a
+                ldx     #objs+START_AT  ; ... challenge's walls down): Mark's
+                ldaa    0,x             ; ... tests of the end; any room)
+                oraa    #OB_TAKEN
+                staa    0,x
+                ldaa    #START_AT
+                staa    room
+                ldab    #START_AT       ; (in by its west, else east, else north)
+                ldaa    #ROOM_SIZE
+                mul
+                addd    #rooms
+                std     tmpx
+                ldx     tmpx
+                ldd     #INSET*256+10*CY+(9*CY-AH)/2
+                tst     R_DEST+3,x
+                bpl     +
+                ldaa    #AX_MAX-INSET
+                tst     R_DEST+1,x
+                bpl     +
+                ldd     #60*256+INSET
++               staa    ex
+                stab    ey
+                bra     ng_at
+                endif
+#endif
                 ldaa    #START_ROOM     ; Amos at the start
                 staa    room
                 ldaa    #START_X        ; ... in the west arm, its middle (the
                 staa    ex              ; ... start: walled off to the west)
                 ldaa    #10*CY+(9*CY-AH)/2
                 staa    ey
-                ldaa    #AF_X
+ng_at:          ldaa    #AF_X
                 staa    frame
                 clr     chal_clr
                 clr     fire_cool
@@ -5023,10 +5053,13 @@ ch_no:          clc
 ; solid: B = a cell's code -> A = its solid pixels on line cl
 solid:
                 tstb
-                bne     +
-                clra                    ; floor
+                beq     +
+                cmpb    #CELL_LAIR      ; (the lair's missile, booth: floor to
+                bne     ++              ; ... his pixels, shots: their own
++               clra                    ; ... tests; robots kept off) floor
                 rts
-+               cmpb    #$FE
++
+                cmpb    #$FE
                 bcs     +
                 ldaa    #$FF            ; rock (and the edge)
                 rts
@@ -6021,29 +6054,38 @@ lair_go:
                 std     lair_rec+8
                 ldx     #lair_rec
                 stx     rp
-                ldaa    #OV_LAIR
-                ldx     #rooms
-                ldab    #ROOMS_PAGES
-                jsr     ovl_load_to
-                bcc     +
-                jmp     ng_nofile
-+               jmp     rooms
+                ldaa    #OV_LAIRA
+                bsr     lair_rda
+                ldaa    #OV_LAIRB
+                bsr     lair_rdb
+                jmp     LAIR_A
+lair_rda:       ldx     #LAIR_A_LEN     ; (overlay A to the lair's area A, all
+                stx     ovl_len         ; ... of it; lair_rdb B: there, or the
+                ldx     #LAIR_A         ; ... card's failed)
+                bra     lair_rd
+lair_rdb:       ldx     #LAIR_B_LEN
+                stx     ovl_len
+                ldx     #LAIR_B
+lair_rd:        jsr     ovl_load_to
+                bcs     +
+                rts
++               jmp     ng_nofile
 ; lair_end: the finale over: the rooms' table put back (its overlay: the
 ; same records), the game on as ever (GAME OVER showing, or a new game)
 lair_end:
-                ldaa    #OV_WORLD
-                ldx     #rooms
-                ldab    #ROOMS_PAGES
-                jsr     ovl_load_to
-                bcc     +
-                jmp     ng_nofile
-+               lds     #STACK_TOP
+                ldaa    #OV_WORLDA
+                bsr     lair_rda
+                ldaa    #OV_WORLDB
+                bsr     lair_rdb
+                lds     #STACK_TOP
                 jmp     loop
 
 ; haze_hit: A, B = Amos's shot's tip: carry set if on HAZE (stunned)
 haze_hit:
                 tst     hz_on
                 beq     hh_no
+                tst     hz_goal         ; (in his booth: the booth's hit, not
+                bne     hh_no           ; ... him: the lair's own test)
                 psha
                 pshb
                 suba    hz_x
@@ -6290,6 +6332,7 @@ die_flash:      fcb     %11110001,%11000111,%00011100,%01110001,%11000111,%00011
 #include "text.asm"
 #include "sprite.asm"
 #include "robots_spr.inc"
+#define WLABEL(n) n:
 #include "world.inc"
                 if      NROOMS <> ROOMS_N
                 error   "the world's rooms aren't ROOMS_N"
@@ -6305,6 +6348,10 @@ nav_all         rmb     NPLACES*NPLACES ; (the way: each place's next edge to
 ; (on the SD in AMOS.OVL, read into the room's cells when needed: see
 ; overlay.asm)
 OVL_BASE        equ     cells
+LAIR_A          equ     rooms           ; (the lair's areas: the tables it
+LAIR_A_LEN      equ     wents-rooms     ; ... borrows, world_a.inc, world_b.inc)
+LAIR_B          equ     wall_col
+LAIR_B_LEN      equ     kh_room-wall_col
 
 ; the new game's overlay: score 0, lives, no keys; this play's objects (one
 ; of the placements tools/world.py proved solvable, picked at random)
@@ -6408,16 +6455,29 @@ ng_next:        inc     cx
 #include "variants.inc"
                 OVL_END
 
-; the rooms' table, as it is: put back after the lair (which borrows it)
-                OVL_BEGIN_AT OV_WORLD,rooms
-#include "rooms_tab.inc"
+; the tables the lair borrows (only building and drawing rooms use them),
+; as they are: put back after it (world_a.inc, world_b.inc: their labels
+; only in the game, not here)
+#undef WLABEL
+#define WLABEL(n)
+                OVL_BEGIN_AT OV_WORLDA,LAIR_A
+#include "world_a.inc"
+                OVL_END
+                OVL_BEGIN_AT OV_WORLDB,LAIR_B
+#include "world_b.inc"
                 OVL_END
 
-; the lair's finale: read over the rooms' table (lair_go)
-                OVL_BEGIN_AT OV_LAIR,rooms
+; the lair's finale, in two: read over those tables (lair_go)
+                OVL_BEGIN_AT OV_LAIRA,LAIR_A
 #include "lair.asm"
-                if      * > rooms+NROOMS*ROOM_SIZE
-                error   "the lair's overlay: bigger than the rooms' table"
+                if      * > LAIR_A+LAIR_A_LEN
+                error   "the lair's overlay (A): bigger than its tables"
+                endif
+                OVL_END
+                OVL_BEGIN_AT OV_LAIRB,LAIR_B
+#include "lair_b.asm"
+                if      * > LAIR_B+LAIR_B_LEN
+                error   "the lair's overlay (B): bigger than its tables"
                 endif
                 OVL_END
 

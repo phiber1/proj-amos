@@ -750,13 +750,14 @@ check('lair', inside and sealed and killed,
 # lairopen: the lair's 2 s out: its overlay over the rooms' table, HAZE to
 # his booth, the lights up; Amos into the missile: dead; his last life lost
 # there: the rooms' table put back as it was, GAME OVER, a new game in 000
+LE = f'until:{at("lr_loop")}'        # (in the lair: its own loop's top, not the game's)
 GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
-      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', f'until:{at("lp_end")}']
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE]
 RT = f'mem:{at("rooms")},{128*10}'
 o = mems(run(['frames:30', RT]))
 table = o[0]
 o = mems(run(GL + [RT, f'mem:{at("hz_x")},2', f'poke:{at("lives")},01', f'poke:{at("ax")},2A51', 'mpjoy:0,08', 'frames:40',
-                   'mpjoy:0,00', f'mem:{at("deaths")},1', 'frames:400', f'until:{at("lp_end")}', RT, f'mem:{at("room")},1']))
+                   'mpjoy:0,00', f'mem:{at("deaths")},1', 'frames:400', f'until:{at("lp_end")}', RT, f'mem:{at("room")},1']))   # (the game's own loop again: GAME OVER)
 lent = o[0] != table
 booth = tuple(o[1]) == (103, 133)
 dead = o[2][0] == 1
@@ -765,3 +766,28 @@ check('lairopen', lent and booth and dead and back,
       f'the overlay over the table: {"yes" if lent else "NO"}; HAZE at his booth: {"yes" if booth else "NO " + str(tuple(o[1]))}; '
       f'into the missile: {"dead" if dead else "NOT DEAD"}; GAME OVER: table {"back" if o[3] == table else "NOT BACK"}, '
       f'room {o[4][0]:03d}')
+
+# lairfight: lit, the fight on (robots off): Amos below the missile fires
+# east into the booth three times: each a hit (its border speckled: white,
+# blue, red), the third the self-destruct's start (the countdown stopped);
+# and the countdown run out: the launch, GAME OVER ("OH NO! ...")
+LE = f'until:{at("lr_loop")}'
+GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE]
+BORDER = f'mem:{0x4000 + 128*32 + 24:04X},2'          # (the booth's top-left bytes)
+def shot(): return ['mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8', 'mpjoy:0,10', 'frames:40', 'mpjoy:0,00', 'frames:10', LE]
+cmds = GL + [f'poke:{at("ax")},4C88', 'frames:4', LE, f'mem:{at("lr_phase")},1', f'mem:{at("lr_secs")},1', BORDER]
+for _ in range(3): cmds += shot() + [f'mem:{at("lr_hits")},1', BORDER]
+cmds += ['frames:120', LE, f'mem:{at("lr_secs")},1', f'mem:{at("lr_phase")},1', f'mem:{at("deaths")},1']
+o = mems(run(cmds))
+phase0, secs0, b0 = o[0][0], o[1][0], o[2].hex()
+hits = [o[3 + 2*k][0] for k in range(3)]
+pats = [o[4 + 2*k].hex() for k in range(3)]
+secs1, phase1, deaths = o[9][0], o[10][0], o[11][0]
+ok1 = phase0 == 2 and hits == [1, 2, 3] and pats == ['cccc', '4444', '8888'] and phase1 == 3 and secs1 == o[9][0] and deaths == 0
+o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:20', f'mem:{at("lr_phase")},1',
+                    f'mem:{at("over")},1', f'mem:{0x4000 + 182*32 + 5:04X},22']))
+ok2 = o2[1][0] > 0 and any(o2[2])          # (the phase: gone with the overlay, the table back)
+check('lairfight', ok1 and ok2, f'fight on: {phase0 == 2} (LAUNCH {secs0:02X}); hits {hits}, the border {b0} then {pats}; '
+      f'after: phase {phase1}, deaths {deaths}; the countdown out: GAME OVER {"yes" if o2[1][0] else "NO"}, '
+      f'its message {"shown" if any(o2[2]) else "MISSING"}')

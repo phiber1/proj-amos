@@ -2,8 +2,11 @@
 ; the rooms' table by lair_go (src/amos.asm) when the lair's 2 s are out,
 ; its entrance sealed (no other room can be reached: the table isn't
 ; needed till lair_end puts it back).  Its own loop, the game's routines
-; called.  So far: HAZE out of his corner to his booth (harmless), the
-; lights coming up on the missile and the booth (each deadly once seen).
+; called.  HAZE out of his corner to his booth (harmless); the lights up
+; on the missile and the booth (each deadly once seen: robots kept off
+; them, shots stopped); then the fight: the launch's countdown (a beep a
+; second), 2 Thugs, 2 Goons, 2 Dorks sent out beside the booth as they
+; fall, the booth hit by Amos's shots (a flash, a crunch, its damage).
 
 MISSILE_X       equ     56              ; the missile: its left pixel (bytes
 MISSILE_Y       equ     40              ; ... 14-17), its top line
@@ -12,6 +15,14 @@ BOOTH_Y         equ     128             ; ... (bytes 24-29), its top line,
 BOOTH_W         equ     24              ; ... its size
 BOOTH_H         equ     32
 LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
+                ifndef  LAUNCH_S
+LAUNCH_S        equ     $45             ; the launch's countdown (BCD seconds)
+                endif
+BOOTH_HITS      equ     3               ; hits on the booth: the self-destruct
+SPAWN_X         equ     BOOTH_X-14      ; a robot sent out: here, beside the
+SPAWN_Y         equ     BOOTH_Y+10      ; ... booth (its box's left, top),
+SPAWN_T         equ     60/UPDATE       ; ... a second apart at most
+FLASH_T         equ     3               ; a hit's flash: passes
 
 lair:
                 jsr     hz_corner       ; HAZE out of his corner, as on a
@@ -52,12 +63,19 @@ lr_loop:        jsr     frame_wait      ; a pass every UPDATE frames (as the
                 jsr     dying
                 bra     lr_draw
 +               jsr     control
+                jsr     robots_move     ; (the robots: their moves, Amos caught)
+                jsr     robots_fire
                 jsr     haze_tick
                 jsr     lr_touch        ; (the missile, the booth: deadly)
                 jsr     lr_step         ; (what happens next)
-lr_draw:        jsr     shots_move
+lr_draw:        jsr     shots_hide      ; (as the game's own loop)
+                jsr     robots_draw
+                jsr     shots_show
+                jsr     shots_move
+                jsr     lr_shots        ; (shots on the booth, the missile)
+                jsr     lr_flashes
                 jsr     amos_draw
-                bra     lr_loop
+                jmp     lr_loop
 
 ; lr_back: Amos back where he came in (his room's way in), HAZE as he was
 lr_back:
@@ -70,11 +88,13 @@ lr_back:
                 staa    frame
                 jsr     pace_norm
                 jsr     shots_clear
+                jsr     robots_off      ; (the guards sent out afresh)
                 inc     hz_on           ; (gone with his death: again)
                 jmp     hz_xor_at
 
 ; lr_step: the finale's course: 0 HAZE going to his booth; 1 the lights
-; coming up (3 steps); 2 ... (to come)
+; coming up (3 steps); 2 the fight: the countdown, the guards; 3 the booth
+; hit enough (the self-destruct: to come); 9 over
 lr_step:
                 ldaa    lr_phase
                 bne     ls_1
@@ -86,7 +106,7 @@ lr_step:
                 clr     lr_light
 ls_r:           rts
 ls_1:           cmpa    #1
-                bne     ls_r
+                bne     ls_2
                 dec     lr_t            ; (a step every LIGHT_T passes)
                 bpl     ls_r
                 ldaa    #LIGHT_T
@@ -102,108 +122,288 @@ ls_1:           cmpa    #1
                 jsr     booth_draw
                 jsr     shots_flip
                 ldaa    lr_light
+                cmpa    #1
+                bne     +
+                jsr     lr_cells        ; (seen: robots kept off them)
++               ldaa    lr_light
                 cmpa    #3
                 bne     ls_r
                 inc     lr_phase        ; (lit: on to the fight)
+                ldaa    #LAUNCH_S+1     ; (its countdown from LAUNCH_S, shown
+                staa    lr_secs         ; ... at once)
+                clr     lr_sub
+                clr     lr_spawn
+                rts
+ls_2:           cmpa    #2
+                bne     ls_r
+                jsr     lr_guards       ; (the guards kept up)
+                dec     lr_sub          ; a second gone?
+                bpl     ls_r
+                ldaa    #60/UPDATE-1
+                staa    lr_sub
+                ldaa    lr_secs         ; (BCD: down one)
+                adda    #$99
+                daa
+                staa    lr_secs
+                beq     lr_launch
+                jsr     lr_bar          ; (the bar: the countdown)
+                ldx     #fx_beep        ; (a beep: all as HAZE planned)
+                ldaa    #4
+                jmp     sfx
+; lr_launch: the countdown out: the missile away (its show: to come), the
+; game lost
+lr_launch:
+                ldaa    #9
+                staa    lr_phase
+                jsr     bar_clear
+                ldx     #TXT_AT(BAR_Y,(32-22)/2)
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldd     #s_won
+                jsr     txt_str
+                clr     lives           ; (GAME OVER: the game's own loop)
+                ldaa    #OVER_T
+                staa    over
                 rts
 lr_masks:       fcb     $C0,$CC,$FF     ; (the lights: a pixel of 4, 2, all)
 
-; missile_draw: the missile, through the lights' mask (lr_mask)
-missile_draw:
-                ldx     #rowtab+MISSILE_Y*2
-                ldx     0,x
-                ldab    #MISSILE_X/4
+; lr_bar: the bar: the countdown, LAUNCH nn, centered
+lr_bar:
+                jsr     bar_clear
+                ldaa    #TXT_ORANGE
+                staa    txt_col
+                ldx     #TXT_AT(BAR_Y,(32-9)/2)
+                ldd     #s_launch
+                jsr     txt_str
+                ldaa    #1
+                staa    tx_n
+                ldx     #TXT_AT(BAR_Y,(32-9)/2+7)
+                ldd     #lr_secs
+                jmp     txt_bcd
+bar_clear:      ldx     #SCREEN+PLAY*32 ; (the bar: cleared)
+-               clr     0,x
+                inx
+                cpx     #SCREEN_END+1
+                bne     -
+                rts
+
+; lr_guards: the guards kept up: of each kind (a Thug, a Goon, a Dork),
+; two; one short: one sent out beside the booth (a second apart at most;
+; that place clear of walls and robots, Amos 32 or more away)
+lr_guards:
+                if      DEBUG           ; (the tests: robots off, none here
+                ldaa    norobots        ; ... either)
+                cmpa    #$A5
+                bne     +
+                rts
++
+                endif
+                tst     lr_spawn
+                beq     +
+                dec     lr_spawn
+                rts
++               ldaa    #1              ; each kind
+lg_kind:        staa    lg_k
+                clrb                    ; (how many alive)
+                ldx     #robs
+-               pshb
+                ldd     O_SPR,x
+                pulb
+                beq     +
+                ldaa    R_TYPE,x
+                cmpa    lg_k
+                bne     +
+                incb
++               pshb
+                ldab    #OBJ_SIZE
                 abx
-                stx     dst
+                pulb
+                cpx     #robs_end
+                bne     -
+                cmpb    #2
+                bcs     lg_send
+                ldaa    lg_k
+                inca
+                cmpa    #4
+                bne     lg_kind
+                rts
+lg_send:        ldx     #robs           ; (a free slot)
+-               ldd     O_SPR,x
+                beq     +
+                ldab    #OBJ_SIZE
+                abx
+                cpx     #robs_end
+                bne     -
+                rts
++               stx     rp_
+                ldaa    #SPAWN_X        ; (Amos away)
+                suba    ax
+                bcc     +
+                nega
++               staa    tmp
+                ldaa    #SPAWN_Y
+                suba    ay
+                bcc     +
+                nega
++               adda    tmp
+                bcs     +
+                cmpa    #32
+                bcs     lg_no
++               ldaa    #SPAWN_X        ; (clear)
+                ldab    #SPAWN_Y
+                jsr     rclear
+                bcs     lg_no
+                ldaa    #SPAWN_X
+                ldab    #SPAWN_Y
+                jsr     rovl
+                bcs     lg_no
+                ldx     rp_             ; out it comes (as robots_on places one)
+                ldaa    #SPAWN_X
+                suba    #thug0_PADX
+                staa    O_X,x
+                ldaa    #SPAWN_Y
+                suba    #thug0_PADY
+                staa    O_Y,x
+                clr     O_XF,x
+                clr     O_YF,x
+                ldd     #0
+                std     O_DX,x
+                std     O_DY,x
+                ldaa    lg_k
+                staa    R_TYPE,x
+                ldab    #1
+                stab    R_TMR,x
+                ldx     #rkind_spr-2
+                asla
+                tab
+                abx
+                ldd     0,x
+                ldx     rp_
+                std     O_SPR,x
+                ldaa    #THUG_SPD       ; (its speed: its kind's; a Dork's none)
+                ldab    lg_k
+                cmpb    #RT_DORK
+                bne     +
+                clra
++               cmpb    #RT_GOON
+                bne     +
+                ldaa    #GOON_SPD
++               staa    R_SPD,x
+                clr     R_AIM,x
+                jsr     rd_dirty        ; (drawn)
+lg_no:          ldaa    #SPAWN_T
+                staa    lr_spawn
+                rts
+
+; lr_shots: each shot flying: in the booth's box, gone (Amos's: a hit);
+; on the missile, gone
+lr_shots:
+                ldx     #shots
+lh_next:        stx     shp
+                ldaa    SH_ON,x
+                cmpa    #SH_FLYING
+                bne     lh_nx
+                ldaa    SH_X,x          ; the booth?
+                suba    #BOOTH_X
+                cmpa    #BOOTH_W
+                bcc     lh_mis
+                ldab    SH_Y,x
+                subb    #BOOTH_Y
+                cmpb    #BOOTH_H
+                bcc     lh_mis
+                ldaa    #SH_ENDING
+                staa    SH_ON,x
+                cpx     #shots+NSHOT*SHREC      ; (a robot's: nothing)
+                bcc     lh_nx
+                jsr     lr_hit
+                bra     lh_nx
+lh_mis:         ldab    #MISSILE_Y      ; the missile?
                 ldx     #missile
-md_run:         ldaa    0,x             ; (a run: its rows)
-                beq     md_r
-                staa    cnt
-md_row:         pshx
-                ldd     3,x
-                anda    lr_mask
-                andb    lr_mask
-                ldx     dst
-                std     0,x
-                pulx
+lm_run:         ldaa    0,x
+                beq     lh_nx
+                stab    lt_y
+                addb    0,x
                 pshx
-                ldd     5,x
-                anda    lr_mask
-                andb    lr_mask
-                ldx     dst
-                std     2,x
-                ldab    #32
-                abx
-                stx     dst
+                ldx     shp
+                ldaa    SH_Y,x
                 pulx
-                dec     cnt
-                bne     md_row
+                cmpa    lt_y
+                bcs     lm_nx
+                pshb
+                cba
+                pulb
+                bcc     lm_nx
+                pshx                    ; (in its rows: its pixels?)
+                ldx     shp
+                ldaa    SH_X,x
+                pulx
+                suba    #MISSILE_X
+                cmpa    1,x
+                blt     lm_nx
+                cmpa    2,x
+                bgt     lm_nx
+                ldx     shp
+                ldaa    #SH_ENDING
+                staa    SH_ON,x
+                bra     lh_nx
+lm_nx:          pshb
                 ldab    #7
                 abx
-                bra     md_run
-md_r:           rts
-
-; booth_draw: HAZE's booth: its border (2 pixels: its inside, HAZE, left
-; alone), white; its console under him, blue with orange lights; through
-; the lights' mask
-booth_draw:
-                ldx     #rowtab+BOOTH_Y*2
-                ldx     0,x
-                ldab    #BOOTH_X/4
+                pulb
+                bra     lm_run
+lh_nx:          ldx     shp
+                ldab    #SHREC
                 abx
-                ldab    #BOOTH_H
-                stab    cnt
-bd_row:         ldab    cnt             ; (top and bottom 2 lines: whole)
-                cmpb    #BOOTH_H-1
-                bcc     bd_full
-                cmpb    #3
-                bcs     bd_full
-                cmpb    #BOOTH_H-21     ; (the console: lines 22-27)
-                bcc     bd_side
-                cmpb    #BOOTH_H-27
-                bcs     bd_side
-                ldaa    #$F5            ; (WW then blue)
-                anda    lr_mask
-                staa    0,x
-                ldaa    #$55
-                cmpb    #BOOTH_H-24     ; (its lights' line)
-                bne     +
-                ldaa    #$65
-+               anda    lr_mask
-                staa    1,x
-                staa    2,x
-                staa    3,x
-                staa    4,x
-                ldaa    #$5F
-                anda    lr_mask
-                staa    5,x
-                bra     bd_nx
-bd_full:        ldaa    #$FF
-                anda    lr_mask
-                staa    0,x
-                staa    1,x
-                staa    2,x
-                staa    3,x
-                staa    4,x
-                staa    5,x
-                bra     bd_nx
-bd_side:        ldaa    0,x             ; (sides: the outer 2 pixels)
-                anda    #$0F
-                ldab    #$F0
-                andb    lr_mask
-                aba
-                staa    0,x
-                ldaa    5,x
-                anda    #$F0
-                ldab    #$0F
-                andb    lr_mask
-                aba
-                staa    5,x
-bd_nx:          ldab    #32
-                abx
-                dec     cnt
-                bne     bd_row
+                cpx     #shots+NSHOTS*SHREC
+                bne     lh_next
                 rts
+
+; lr_hit: the booth hit: a flash (the colors swapped a moment: CSS), a
+; crunch, its border's damage (speckled white, blue, red); BOOTH_HITS:
+; the self-destruct (to come)
+lr_hit:
+                ldaa    lr_phase        ; (the fight on: else nothing)
+                cmpa    #2
+                bne     lht_r
+                inc     lr_hits
+                jsr     lr_flash
+                ldx     #fx_crunch
+                ldaa    #5
+                jsr     sfx
+                ldab    lr_hits         ; (its damage: its border's pattern)
+                aslb
+                ldx     #lr_dmg-2
+                abx
+                ldd     0,x
+                std     lr_pat
+                ldaa    #$FF
+                staa    lr_mask
+                jsr     shots_flip
+                jsr     booth_draw
+                jsr     shots_flip
+                ldaa    lr_hits
+                cmpa    #BOOTH_HITS
+                bcs     lht_r
+                ldaa    #3              ; (the self-destruct: to come)
+                staa    lr_phase
+lht_r:          rts
+lr_flash:       ldaa    #FLASH_T*2      ; (on, then back: lr_flashes)
+                staa    lr_fl
+lr_css:         sei                     ; (the color set flipped: the speaker's
+                ldaa    vdg_shadow      ; ... bit kept: no interrupt between)
+                eora    #VDG_CSS
+                staa    vdg_shadow
+                staa    VDG
+                cli
+                rts
+lr_flashes:     tst     lr_fl           ; (a flash on: back after FLASH_T)
+                beq     lht_r
+                dec     lr_fl
+                ldaa    lr_fl
+                cmpa    #FLASH_T
+                beq     lr_css
+                rts
+lr_dmg:         fdb     $CC33,$4411,$8822       ; (speckled: white, blue, red)
 
 ; lr_touch: Amos on the missile or the booth (once lit, from its first
 ; step): dead
@@ -250,10 +450,3 @@ lt_nx:          ldab    lt_y2
 lt_die:         jmp     amos_dies
 lt_r:           rts
 
-#include "lair_art.inc"
-lr_phase:       fcb     0               ; (the finale's course,
-lr_t:           fcb     0               ; ... passes till its next step,
-lr_light:       fcb     0               ; ... the lights' steps,
-lr_mask:        fcb     0               ; ... their mask,
-lt_y:           fcb     0               ; ... (lr_touch: a run's lines)
-lt_y2:          fcb     0               ; ... and the next's first)
