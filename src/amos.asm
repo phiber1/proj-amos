@@ -35,14 +35,17 @@
 
 ; (the tests' profile: each stage of a pass timed, the longest pass's
 ; kept; a pass that enters a room, respawns or dies not counted)
+                ifndef  PROFILE
+PROFILE         equ     0               ; (the profiler: make run CPPDEFS="-DPROFILE=1")
+                endif
 PROF            macro   N
-                if      DEBUG
+                if      PROFILE
                 ldd     FRC
                 std     prof+N
                 endif
                 endm
 PSKIP           macro
-                if      DEBUG
+                if      PROFILE
                 inc     pskip
                 endif
                 endm
@@ -599,8 +602,8 @@ loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
                 bcs     loop
                 ldaa    frame_count
                 staa    pass_t
-                if      DEBUG
-                ldd     FRC             ; (the tests: the pass's cycles)
+                if      PROFILE
+                ldd     FRC             ; (the profiler: the pass's cycles)
                 std     cyc0
                 clr     pskip
                 PROF    0
@@ -690,8 +693,10 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 jsr     amos_drawh
                 PROF    22
                 if      DEBUG
-                inc     loops           ; (the tests: passes made, the
-                ldd     FRC             ; ... longest's cycles)
+                inc     loops           ; (the tests: passes made)
+                endif
+                if      PROFILE
+                ldd     FRC             ; (the profiler: the longest's cycles)
                 subd    cyc0
                 tst     pskip
                 bne     +
@@ -6007,16 +6012,11 @@ hz_draw:        com     hz_par          ; moved: drawn there (every other
                 ldd     hz_lx           ; ... (never missing)
                 subd    hz_x
                 beq     hz_catch
-                ldd     hz_x            ; (where he was)
-                pshb
-                psha
+                ldd     hz_x            ; (where he was: the old)
+                std     hx_x
                 ldd     hz_lx
                 std     hz_x
-                jsr     hz_xor_at
-                pula
-                pulb
-                std     hx_x
-                jsr     hz_xor
+                jsr     hz_move
 hz_catch:       tst     hz_goal         ; (going to his goal: harmless)
                 bne     hz_cr
                 ldaa    ax              ; his touch: Amos's box (where he
@@ -6227,37 +6227,74 @@ hz_xor_at:
                 staa    hx_x
                 ldaa    hz_y
                 staa    hx_y
-hz_xor:
+hz_xor:         ldx     #hz_s1          ; (one picture: at hx_x, hx_y)
+                bsr     hz_set
+                ldab    #HZ_ROWS
+-               ldx     #hz_s1
+                bsr     hz_row
+                decb
+                bne     -
+                rts
+; hz_move: HAZE from (hx_x, hx_y) to (hz_x, hz_y), row by row: each row of
+; the new picture XORed on, and at once that row of the old off (drawn
+; whole, then the old erased, where they overlap they cancelled to black
+; till the second pass: the beam caught it, black bands: Mark)
+hz_move:        ldx     #hz_s2          ; (the old)
+                bsr     hz_set
+                ldaa    hz_x
+                staa    hx_x
+                ldaa    hz_y
+                staa    hx_y
+                ldx     #hz_s1          ; (the new)
+                bsr     hz_set
+                ldab    #HZ_ROWS
+-               ldx     #hz_s1
+                bsr     hz_row
+                ldx     #hz_s2
+                bsr     hz_row
+                decb
+                bne     -
+                rts
+; hz_set: X = a picture's pointers: set for HAZE at (hx_x, hx_y): its data
+; (pre-shifted, haze_pre), its screen byte
+hz_set:         pshx
                 ldaa    hx_x
                 anda    #3
                 ldab    #HZ_ROWS*4
                 mul
                 addd    #haze_pre
-                std     wptr
-                ldaa    hx_x
-                lsra
-                lsra
-                staa    tmp
+                pulx
+                std     0,x
                 ldab    hx_y
+                pshx
                 ldx     #rowtab
                 abx
                 abx
-                ldx     0,x
-                ldab    tmp
-                abx
-                ldab    #HZ_ROWS
-                stab    cnt
-hx_row:         stx     dst
-                ldx     wptr
+                ldd     0,x
+                pulx
+                pshb
+                ldab    hx_x
+                lsrb
+                lsrb
+                stab    tmp
+                pulb
+                addb    tmp
+                adca    #0
+                std     2,x
+                rts
+; hz_row: X = a picture's pointers (its data, its screen byte): its row
+; XORed on, both pointers stepped.  Keeps B.
+hz_row:         pshb
+                pshx
+                ldx     0,x             ; (its data's row)
                 ldd     0,x
                 std     arow
                 ldd     2,x
                 std     arow+2
-                ldab    #4
-                abx
-                stx     wptr
-                ldx     dst
-                ldd     0,x             ; (two bytes at a time)
+                pulx
+                pshx
+                ldx     2,x             ; (its screen's)
+                ldd     0,x
                 eora    arow
                 eorb    arow+1
                 std     0,x
@@ -6265,10 +6302,14 @@ hx_row:         stx     dst
                 eora    arow+2
                 eorb    arow+3
                 std     2,x
-                ldab    #32
-                abx
-                dec     cnt
-                bne     hx_row
+                pulx
+                ldd     0,x             ; (on: a row of data, a line)
+                addd    #4
+                std     0,x
+                ldd     2,x
+                addd    #32
+                std     2,x
+                pulb
                 rts
 
 HZ_XMAX         equ     128-HZ_W        ; (his box's left at the east edge,
@@ -6726,6 +6767,8 @@ hz_lst          rmb     1               ; ... a way it has,
 hz_n            rmb     1               ; ... its ways)
 hx_x            rmb     1               ; (hz_xor: where)
 hx_y            rmb     1
+hz_s1           rmb     4               ; (hz_row: a picture's pointers, two)
+hz_s2           rmb     4
 alarms          rmb     1               ; ... (HAZE's alarms raised: HAZE to come)
 over            rmb     1               ; GAME OVER: frames left (0: playing)
 seed            rmb     2               ; (the dice)
