@@ -6227,73 +6227,109 @@ hz_xor_at:
                 staa    hx_x
                 ldaa    hz_y
                 staa    hx_y
-hz_xor:         ldx     #hz_s1          ; (one picture: at hx_x, hx_y)
-                bsr     hz_set
-                ldab    #HZ_ROWS
--               ldx     #hz_s1
-                bsr     hz_row
-                decb
-                bne     -
-                rts
-; hz_move: HAZE from (hx_x, hx_y) to (hz_x, hz_y), row by row: each row of
-; the new picture XORed on, and at once that row of the old off (drawn
-; whole, then the old erased, where they overlap they cancelled to black
-; till the second pass: the beam caught it, black bands: Mark)
-hz_move:        ldx     #hz_s2          ; (the old)
-                bsr     hz_set
-                ldaa    hz_x
-                staa    hx_x
-                ldaa    hz_y
-                staa    hx_y
-                ldx     #hz_s1          ; (the new)
-                bsr     hz_set
-                ldab    #HZ_ROWS
--               ldx     #hz_s1
-                bsr     hz_row
-                ldx     #hz_s2
-                bsr     hz_row
-                decb
-                bne     -
-                rts
-; hz_set: X = a picture's pointers: set for HAZE at (hx_x, hx_y): its data
-; (pre-shifted, haze_pre), its screen byte
-hz_set:         pshx
-                ldaa    hx_x
+hz_xor:         ldd     hx_x            ; (one picture: at hx_x, hx_y)
+                std     hm_xn
+                std     hm_xo
+                ldaa    #HZ_ROWS
+                staa    hm_nr
+                clr     hm_or
+                bra     hm_core
+; hz_move: HAZE from (hx_x, hx_y) to (hz_x, hz_y), line by line down the
+; lines he covers (new or old): each line's new row XORed and at once its
+; old row (drawn whole, then the old erased, they cancelled where they
+; overlapped till the second pass; row by row, the beam, faster, still
+; caught a line half done: black bands, blue eyes: Mark)
+hz_move:        ldd     hz_x
+                std     hm_xn
+                ldd     hx_x
+                std     hm_xo
+                ldaa    #HZ_ROWS
+                staa    hm_nr
+                staa    hm_or
+hm_core:        ldaa    hm_yn           ; the top line: the higher of the two
+                cmpa    hm_yo
+                bls     +
+                ldaa    hm_yo
++               staa    hm_yt
+                ldab    hm_yn           ; (each picture: lines before its first)
+                subb    hm_yt
+                stab    hm_ns
+                ldab    hm_yo
+                subb    hm_yt
+                stab    hm_os
+                cmpb    hm_ns           ; (the lines: the later start + its rows)
+                bcc     +
+                ldab    hm_ns
++               addb    #HZ_ROWS
+                stab    hm_n
+                ldaa    hm_xn           ; (each picture's byte across)
+                lsra
+                lsra
+                staa    hm_on
+                ldaa    hm_xo
+                lsra
+                lsra
+                staa    hm_oo
+                ldab    hm_yt           ; (the top line's first byte)
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                stx     hm_sc
+                ldaa    hm_xn           ; (each picture's data: pre-shifted)
                 anda    #3
                 ldab    #HZ_ROWS*4
                 mul
                 addd    #haze_pre
-                pulx
-                std     0,x
-                ldab    hx_y
-                pshx
-                ldx     #rowtab
+                std     hm_dn
+                ldaa    hm_xo
+                anda    #3
+                ldab    #HZ_ROWS*4
+                mul
+                addd    #haze_pre
+                std     hm_do
+hm_line:        tst     hm_ns           ; a line: the new picture's row XORed,
+                beq     +               ; ... then at once the old's (a few
+                dec     hm_ns           ; ... cycles apart: the beam, 57 a line,
+                bra     hm_old          ; ... sees it done or not begun)
++               tst     hm_nr
+                beq     hm_old
+                dec     hm_nr
+                ldx     hm_dn
+                ldab    hm_on
+                bsr     hm_xr
+                stx     hm_dn
+hm_old:         tst     hm_os
+                beq     +
+                dec     hm_os
+                bra     hm_nx
++               tst     hm_or
+                beq     hm_nx
+                dec     hm_or
+                ldx     hm_do
+                ldab    hm_oo
+                bsr     hm_xr
+                stx     hm_do
+hm_nx:          ldx     hm_sc
+                ldab    #32
                 abx
-                abx
-                ldd     0,x
-                pulx
-                pshb
-                ldab    hx_x
-                lsrb
-                lsrb
-                stab    tmp
-                pulb
-                addb    tmp
-                adca    #0
-                std     2,x
+                stx     hm_sc
+                dec     hm_n
+                bne     hm_line
                 rts
-; hz_row: X = a picture's pointers (its data, its screen byte): its row
-; XORed on, both pointers stepped.  Keeps B.
-hz_row:         pshb
+; hm_xr: X = a picture's row, B = its byte across: XORed onto the line
+; (hm_sc); X on to its next row
+hm_xr:          pshx
+                ldx     hm_sc
+                abx
                 pshx
-                ldx     0,x             ; (its data's row)
+                tsx
+                ldx     2,x             ; (its data)
                 ldd     0,x
                 std     arow
                 ldd     2,x
                 std     arow+2
-                pulx
-                pshx
-                ldx     2,x             ; (its screen's)
+                pulx                    ; (its screen bytes)
                 ldd     0,x
                 eora    arow
                 eorb    arow+1
@@ -6303,13 +6339,8 @@ hz_row:         pshb
                 eorb    arow+3
                 std     2,x
                 pulx
-                ldd     0,x             ; (on: a row of data, a line)
-                addd    #4
-                std     0,x
-                ldd     2,x
-                addd    #32
-                std     2,x
-                pulb
+                ldab    #4
+                abx
                 rts
 
 HZ_XMAX         equ     128-HZ_W        ; (his box's left at the east edge,
@@ -6767,8 +6798,21 @@ hz_lst          rmb     1               ; ... a way it has,
 hz_n            rmb     1               ; ... its ways)
 hx_x            rmb     1               ; (hz_xor: where)
 hx_y            rmb     1
-hz_s1           rmb     4               ; (hz_row: a picture's pointers, two)
-hz_s2           rmb     4
+hm_xn           rmb     1               ; (hz_move: the new picture's place,
+hm_yn           rmb     1
+hm_xo           rmb     1               ; ... the old's,
+hm_yo           rmb     1
+hm_nr           rmb     1               ; ... their rows to go,
+hm_or           rmb     1
+hm_ns           rmb     1               ; ... lines before their first,
+hm_os           rmb     1
+hm_on           rmb     1               ; ... their bytes in the window,
+hm_oo           rmb     1
+hm_dn           rmb     2               ; ... their data,
+hm_do           rmb     2
+hm_yt           rmb     1               ; ... the top line, the lines,
+hm_n            rmb     1
+hm_sc           rmb     2               ; ... the line's first byte)
 alarms          rmb     1               ; ... (HAZE's alarms raised: HAZE to come)
 over            rmb     1               ; GAME OVER: frames left (0: playing)
 seed            rmb     2               ; (the dice)
