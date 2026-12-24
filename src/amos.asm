@@ -698,30 +698,12 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 cmpa    cycmax
                 bcs     +
                 std     cycmax
-                ldd     prof+0
-                std     profmax+0
-                ldd     prof+2
-                std     profmax+2
-                ldd     prof+4
-                std     profmax+4
-                ldd     prof+6
-                std     profmax+6
-                ldd     prof+8
-                std     profmax+8
-                ldd     prof+10
-                std     profmax+10
-                ldd     prof+12
-                std     profmax+12
-                ldd     prof+14
-                std     profmax+14
-                ldd     prof+16
-                std     profmax+16
-                ldd     prof+18
-                std     profmax+18
-                ldd     prof+20
-                std     profmax+20
-                ldd     prof+22
-                std     profmax+22
+                ldx     #prof           ; (its stages' times kept: a loop, not
+-               ldaa    0,x             ; ... 24 copies: main's room)
+                staa    profmax-prof,x
+                inx
+                cpx     #prof+24
+                bne     -
                 ldaa    frame_count
                 staa    profmax+24
                 ldaa    snd_pri
@@ -1347,8 +1329,21 @@ point:
                 ldx     cp
                 abx
                 ldab    0,x
-                jsr     solid           ; (the cell's solid pixels on that line,
-                psha                    ; ... a challenge's walls' too)
+                cmpb    #CELL_LAIR      ; (the lair's missile, booth: their own
+                bne     pt_s            ; ... pixels on the screen: a shot stops
+                ldab    py_             ; ... at their edge: Mark)
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldab    t2
+                lsrb
+                lsrb
+                abx
+                ldaa    0,x
+                bra     pt_m
+pt_s:           jsr     solid           ; (the cell's solid pixels on that line,
+pt_m:           psha                    ; ... a challenge's walls' too)
                 ldab    t2
                 lsrb
                 lsrb

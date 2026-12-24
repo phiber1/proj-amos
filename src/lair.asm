@@ -15,6 +15,7 @@ BOOTH_Y         equ     128             ; ... (bytes 24-29), its top line,
 BOOTH_W         equ     24              ; ... its size
 BOOTH_H         equ     32
 LIGHT_T         equ     20              ; the lights: passes a step (3 steps)
+HZ_LAIR         equ     110*256+61      ; HAZE's corner (his box's left, top),
 LAIR_IN         equ     8               ; Amos's way back in: clear of the seal,
 BACK_X          equ     40              ; ... or, dead further in, back over the
 BACK_TOP        equ     84*256+24       ; ... missile's top right (round it),
@@ -48,8 +49,11 @@ lair:
                 pula
                 staa    frame
                 inc     lr_regate
-+               jsr     hz_corner       ; HAZE out of his corner, as on a
-                ldd     hz_x            ; ... room's time-out
++               ldd     #HZ_LAIR        ; HAZE out of a corner (the floor's top
+                std     hz_x            ; ... right, over his booth: down to it
+                                        ; ... over the floor alone, through no
+                                        ; ... wall, rock or lives: XORed over
+                                        ; ... them he showed dark streaks: Mark)
                 std     hz_lx
                 clr     hz_xf
                 clr     hz_yf
@@ -169,10 +173,10 @@ ls_1:           cmpa    #1
                 abx
                 ldaa    0,x
                 staa    lr_mask
-                jsr     shots_flip      ; (the shots off them a moment)
+                jsr     lr_flip      ; (the shots off them a moment)
                 jsr     missile_draw
                 jsr     booth_draw
-                jsr     shots_flip
+                jsr     lr_flip
                 ldaa    lr_light
                 cmpa    #1
                 bne     +
@@ -232,7 +236,7 @@ lr_sd:          ldaa    #3
                 ldaa    #SD_S+1         ; (shown at once)
                 staa    lr_secs
                 clr     lr_sub
-                jsr     shots_flip
+                jsr     lr_flip
                 ldaa    #4              ; (the east seal gone, the west kept)
                 staa    gate_side
                 clr     gate_pat
@@ -241,7 +245,7 @@ lr_sd:          ldaa    #3
                 staa    gate_side
                 ldaa    #$28
                 staa    gate_pat
-                jmp     shots_flip
+                jmp     lr_flip
 ; lr_win: Amos out before it blew: the room dark, the explosion heard (the
 ; ending's show: to come), won
 lr_win:         ldx     #s_out
@@ -323,6 +327,17 @@ lr_show:        pshb
                 jmp     0,x
 +               rts
 lr_masks:       fcb     $C0,$CC,$FF     ; (the lights: a pixel of 4, 2, all)
+
+; lr_flip: the shots off (or on) round a redraw, HAZE not: the lair's
+; redraws (the lights, the booth's damage, the seal) never cross him in his
+; booth, and off a while the beam showed his rows black (Mark)
+lr_flip:        ldaa    hz_on
+                psha
+                clr     hz_on
+                jsr     shots_flip
+                pula
+                staa    hz_on
+                rts
 
 ; lr_bar: the bar: the countdown, COUNTDOWN TO LAUNCH: nn, centered
 lr_bar:
@@ -520,68 +535,28 @@ lg_tops:        fcb     BOOTH_X+2,BOOTH_Y-16    ; (and over it: Amos above)
                 fcb     BOOTH_X-12,BOOTH_Y-2
                 fcb     0
 
-; lr_shots: each shot flying: in the booth's box, gone (Amos's: a hit);
-; on the missile, gone
+; lr_shots: each shot stopped this pass (at an edge: the missile's, the
+; booth's, as at a wall: point): Amos's, against the booth (its box and a
+; little round it): a hit
 lr_shots:
                 ldx     #shots
-lh_next:        stx     shp
-                ldaa    SH_ON,x
-                cmpa    #SH_FLYING
+lh_next:        ldaa    SH_ON,x
+                cmpa    #SH_ENDING
                 bne     lh_nx
-                ldaa    SH_X,x          ; the booth?
-                suba    #BOOTH_X
-                cmpa    #BOOTH_W
-                bcc     lh_mis
-                ldab    SH_Y,x
-                subb    #BOOTH_Y
-                cmpb    #BOOTH_H
-                bcc     lh_mis
-                ldaa    #SH_ENDING
-                staa    SH_ON,x
+                ldaa    SH_X,x          ; (by the booth?)
+                suba    #BOOTH_X-6
+                cmpa    #BOOTH_W+12
+                bcc     lh_nx
+                ldaa    SH_Y,x
+                suba    #BOOTH_Y-6
+                cmpa    #BOOTH_H+12
+                bcc     lh_nx
                 cpx     #shots+NSHOT*SHREC      ; (a robot's: nothing)
                 bcc     lh_nx
-                jsr     lr_hit
-                bra     lh_nx
-lh_mis:         ldaa    SH_X,x          ; the missile? (quick: across its 16
-                suba    #MISSILE_X      ; ... pixels, or not)
-                cmpa    #16
-                bcc     lh_nx
-                ldab    #MISSILE_Y
-                ldx     #missile
-lm_run:         ldaa    0,x
-                beq     lh_nx
-                stab    lt_y
-                addb    0,x
                 pshx
-                ldx     shp
-                ldaa    SH_Y,x
+                jsr     lr_hit
                 pulx
-                cmpa    lt_y
-                bcs     lm_nx
-                pshb
-                cba
-                pulb
-                bcc     lm_nx
-                pshx                    ; (in its rows: its pixels?)
-                ldx     shp
-                ldaa    SH_X,x
-                pulx
-                suba    #MISSILE_X
-                cmpa    1,x
-                blt     lm_nx
-                cmpa    2,x
-                bgt     lm_nx
-                ldx     shp
-                ldaa    #SH_ENDING
-                staa    SH_ON,x
-                bra     lh_nx
-lm_nx:          pshb
-                ldab    #7
-                abx
-                pulb
-                bra     lm_run
-lh_nx:          ldx     shp
-                ldab    #SHREC
+lh_nx:          ldab    #SHREC
                 abx
                 cpx     #shots+NSHOTS*SHREC
                 bne     lh_next
@@ -607,9 +582,9 @@ lr_hit:
                 std     lr_pat
                 ldaa    #$FF
                 staa    lr_mask
-                jsr     shots_flip
+                jsr     lr_flip
                 jsr     booth_draw
-                jsr     shots_flip
+                jsr     lr_flip
                 ldaa    lr_hits
                 cmpa    #BOOTH_HITS
                 bcs     lht_r

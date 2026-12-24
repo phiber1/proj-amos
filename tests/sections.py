@@ -821,7 +821,7 @@ check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east 
 LE = f'until:{at("lr_loop")}'
 G0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
       'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00']
-o = mems(run(G0 + ['frames:150', 'mpjoy:0,08', 'frames:200', 'mpjoy:0,00', f'mem:{at("ax")},1', f'mem:{at("deaths")},1',
+o = mems(run(G0 + ['frames:20', 'mpjoy:0,08', 'frames:200', 'mpjoy:0,00', f'mem:{at("ax")},1', f'mem:{at("deaths")},1',
                    'frames:400', LE, 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00', 'frames:2', LE, f'mem:{at("ax")},1',
                    f'mem:{at("deaths")},1']))
 held, alive, free = o[0][0] == 24, o[1][0] == 0 and o[3][0] == 0, o[2][0] > 30
