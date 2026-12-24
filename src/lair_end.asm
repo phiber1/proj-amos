@@ -1,0 +1,348 @@
+; lair_end.asm: the HAZE lair's ends, shown (an overlay, read into the
+; room's cells by lair A once an end has come: everything's stopped then,
+; nothing moves or touches: the cells are free; the next game builds them
+; afresh).  A table of jumps at its start: the launch (HAZE won), the
+; detonation (Amos caught in it).  Each its show, then GAME OVER: the
+; tables lent put back (lair_end), the game's own loop on.
+
+                jmp     en_launch       ; (OVL_BASE+0: HAZE won: the launch)
+                jmp     en_boom         ; (OVL_BASE+3: Amos caught in the blast)
+
+EN_FLAME_Y      equ     MISSILE_Y+MISSILE_H     ; (its flame: under it)
+IGNITE_T        equ     60/UPDATE       ; the launch: its ignition's passes,
+LIFT_ACC        equ     6               ; ... its climb's gain a pass (1/32 line),
+EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
+LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
+QUIET_T         equ     60/UPDATE       ; ... the quiet after it
+BOOM_F          equ     150             ; the detonation: its frames (2.5 s),
+DEBRIS_N        equ     72              ; ... bytes thrown a pass
+
+; en_pass: a pass's wait (as the game's loop: no catching up), the sound
+; stepped
+en_pass:        jsr     frame_wait
+                ldaa    frame_count
+                suba    pass_t
+                cmpa    #UPDATE
+                bcs     en_pass
+                ldaa    frame_count
+                staa    pass_t
+                jmp     snd_steps
+; en_over: the show done: GAME OVER (the tables put back, the game's loop)
+en_over:        clr     lives
+                ldaa    #OVER_T
+                staa    over
+                jmp     lair_end
+
+; en_launch: HAZE won: everything still, the missile's flame grows (its
+; rumble), it climbs, faster and faster, its flame trailing, through the
+; ceiling and away (its roar); then HAZE laughs, his eyes flashing; quiet;
+; GAME OVER
+en_launch:
+                ldx     #fx_ignite
+                ldaa    #5
+                jsr     snd_play
+                clr     en_t
+el_ign:         jsr     en_pass         ; ignition: the flame, growing, flickering
+                ldaa    en_t
+                lsra                    ; (its rows: 2 .. 10, as it goes)
+                lsra
+                lsra
+                adda    #2
+                ldab    #EN_FLAME_Y
+                jsr     en_flame
+                inc     en_t
+                ldaa    en_t
+                cmpa    #IGNITE_T
+                bne     el_ign
+                ldx     #fx_lift
+                ldaa    #5
+                jsr     snd_play
+                ldd     #MISSILE_Y*256  ; lift-off: its top line (and a fraction),
+                std     en_y            ; ... its speed
+                clr     en_v
+el_up:          jsr     en_pass
+                ldaa    en_v            ; (faster)
+                adda    #LIFT_ACC
+                bcs     +
+                staa    en_v
++               ldaa    en_y            ; (where it was: its top)
+                staa    en_oy
+                ldd     en_y            ; (up: the speed, in 1/16 lines)
+                pshb
+                psha
+                ldab    en_v
+                clra
+                asld                    ; (v * 16)
+                asld
+                asld
+                asld
+                std     tmpx
+                pula
+                pulb
+                subd    tmpx
+                std     en_y
+                ldaa    en_y            ; (gone off the top: its bottom and
+                cmpa    #-(MISSILE_H+12)        ; ... flame above line 0: its
+                blt     el_gone         ; ... top a signed line)
+                jsr     en_missile      ; drawn there, its flame under it, the
+                bra     el_up           ; ... lines it left cleared
+el_gone:        jsr     en_clrtrail     ; (the last of its trail)
+                ldx     #fx_laugh       ; HAZE laughs, his eyes flashing
+                ldaa    #5
+                jsr     snd_play
+                clr     en_t
+el_laugh:       jsr     en_pass
+                inc     en_t
+                ldaa    en_t
+                anda    #EYES_T-1
+                bne     +
+                jsr     en_eyes
++               ldaa    en_t
+                cmpa    #LAUGH_T
+                bne     el_laugh
+                ldaa    en_t            ; (his eyes left as they were: an even
+                anda    #EYES_T         ; ... count of flashes)
+                beq     +
+                jsr     en_eyes
++               clr     en_t
+-               jsr     en_pass         ; quiet
+                inc     en_t
+                ldaa    en_t
+                cmpa    #QUIET_T
+                bne     -
+                jmp     en_over
+
+; en_flame: A rows of flame from line B down, its colors by the pass
+; (orange, blue, flickering), the missile's middle 8 pixels (bytes 15-16)
+en_flame:
+                staa    cnt
+                tstb                    ; (above the screen: none)
+                bmi     ef_r
+ef_row:         cmpb    #PLAY
+                bcc     ef_r
+                pshb
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldaa    #$AA            ; (orange: and blue every other row,
+                eorb    frame_count     ; ... the rows swapping each frame)
+                bitb    #1
+                beq     +
+                ldaa    #$55
++               staa    MISSILE_X/4+1,x
+                staa    MISSILE_X/4+2,x
+                pulb
+                incb
+                dec     cnt
+                bne     ef_row
+ef_r:           rts
+
+; en_missile: the missile at line en_y (its top: rows above the screen
+; skipped), its flame under it, the lines between its new bottom (and
+; flame) and its old cleared
+en_missile:
+                ldab    en_y
+                ldx     #missile
+em_run:         ldaa    0,x
+                beq     em_done
+                staa    cnt
+em_row:         tstb                    ; (on the screen?)
+                bmi     em_skip
+                cmpb    #PLAY
+                bcc     em_skip
+                pshb
+                pshx
+                ldd     3,x             ; (its 4 bytes)
+                std     arow
+                ldd     5,x
+                std     arow+2
+                pulx
+                pulb
+                pshb
+                pshx
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldd     arow
+                std     MISSILE_X/4,x
+                ldd     arow+2
+                std     MISSILE_X/4+2,x
+                pulx
+                pulb
+em_skip:        incb
+                dec     cnt
+                bne     em_row
+                pshb
+                ldab    #7
+                abx
+                pulb
+                bra     em_run
+em_done:        ldaa    #6              ; (its flame: 6 rows under it)
+                jsr     en_flame
+                ldaa    en_y            ; (cleared: from under its flame down
+                bpl     +               ; ... to where the ignition's ended;
+                adda    #MISSILE_H+6    ; ... its first line: 0 at least)
+                bpl     ++
+                clra
+                bra     ++
++               adda    #MISSILE_H+6
++               tab
+-               cmpb    #EN_FLAME_Y+12
+                bcc     em_r
+                jsr     en_clrline
+                incb
+                bra     -
+em_r:           rts
+en_clrtrail:    ldab    #0              ; (all of its column, top to the bottom
+-               jsr     en_clrline      ; ... of where its flame was)
+                incb
+                cmpb    #EN_FLAME_Y+12
+                bne     -
+                rts
+en_clrline:     cmpb    #PLAY           ; line B, the missile's 4 bytes: black
+                bcc     ecl_r
+                pshb
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                clr     MISSILE_X/4,x
+                clr     MISSILE_X/4+1,x
+                clr     MISSILE_X/4+2,x
+                clr     MISSILE_X/4+3,x
+                pulb
+ecl_r:          rts
+
+; en_eyes: HAZE's eyes flashed (in his booth: their orange pixels made
+; white, or back)
+en_eyes:        ldx     #SCREEN+(BOOTH_Y+5+4)*32+26
+                ldd     0,x
+                eora    #$50
+                eorb    #$05
+                std     0,x
+                ldd     32,x
+                eora    #$14
+                eorb    #$14
+                std     32,x
+                rts
+
+; en_boom: Amos caught in the blast: flashes, the roar, the room torn to
+; debris (bytes of it scrambled, more and more); GAME OVER
+en_boom:
+                ldx     #fx_blast
+                ldaa    #5
+                jsr     snd_play
+                clr     en_t
+                ldaa    frame_count     ; (its length by the clock: the blast's
+                staa    en_f0           ; ... noise makes the passes long)
+                ldaa    vdg_shadow      ; (the colors as they were: kept)
+                staa    en_css
+eb_pass:        jsr     en_pass
+                ldaa    en_t            ; (a flash every other pass, the first 12)
+                cmpa    #12
+                bcc     +
+                jsr     lr_css
++               ldaa    #DEBRIS_N       ; debris: bytes of the room scrambled
+                staa    cnt
+eb_bit:         ldaa    cnt             ; (a byte in 4 on the missile, one on
+                anda    #3              ; ... the booth, the rest the room)
+                beq     eb_mis
+                deca
+                beq     eb_bth
+                bsr     en_rnd             ; (the room: a line, 0 .. PLAY-1,
+                ldab    #PLAY
+                mul
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                bsr     en_rnd             ; ... a byte across)
+                anda    #31
+                bra     eb_at
+eb_mis:         bsr     en_rnd             ; (the missile: its lines, its 4 bytes)
+                ldab    #MISSILE_H
+                mul
+                adda    #MISSILE_Y
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                bsr     en_rnd
+                anda    #3
+                adda    #MISSILE_X/4
+                bra     eb_at
+eb_bth:         bsr     en_rnd             ; (the booth: its lines, its 6 bytes)
+                ldab    #BOOTH_H
+                mul
+                adda    #BOOTH_Y
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                bsr     en_rnd
+                anda    #7
+                cmpa    #6
+                bcs     +
+                suba    #4
++               adda    #BOOTH_X/4
+eb_at:          tab
+                abx
+                bsr     en_rnd             ; (its pixels: at random, a few kept)
+                staa    tmp
+                bsr     en_rnd
+                anda    tmp
+                anda    0,x
+                staa    tmp
+                bsr     en_rnd
+                anda    #$AA            ; (orange specks, white where they meet)
+                oraa    tmp
+                staa    0,x
+                dec     cnt
+                bne     eb_bit
+                inc     en_t
+                ldaa    frame_count
+                suba    en_f0
+                cmpa    #BOOM_F
+                bcc     +
+                jmp     eb_pass
++               ldaa    vdg_shadow      ; (the colors back as they were)
+                eora    en_css
+                bita    #VDG_CSS
+                beq     +
+                jsr     lr_css
++               jmp     en_over
+
+; en_rnd: A = a quick random byte (the debris: an 8-bit shift register,
+; cheap: the game's rnd is thorough, too slow for hundreds a pass)
+en_rnd:         ldaa    en_r
+                asla
+                bcc     +
+                eora    #$1D
++               staa    en_r
+                eora    frame_count     ; (and the frame: no two shows alike)
+                rts
+en_r:           fcb     $5A             ; (its state)
+en_t:           fcb     0               ; (a show's passes,
+en_f0:          fcb     0               ; ... its first frame,
+en_css:         fcb     0               ; ... the colors' set as it began,
+en_y:           fdb     0               ; ... the missile's top line, fraction,
+en_v:           fcb     0               ; ... its climb's speed,
+en_oy:          fcb     0               ; ... where it was)
+fx_ignite:      fcb     60,SND_NOISE    ; the ignition: a rumble swelling up
+                fdb     700,-6
+                fcb     0
+fx_lift:        fcb     90,SND_NOISE    ; lift-off: a roar climbing, then gone
+                fdb     340,-2
+                fcb     30,SND_NOISE
+                fdb     250,8
+                fcb     0
+fx_blast:       fcb     30,SND_NOISE    ; the self-destruct: a long, heavy blast
+                fdb     260,0
+                fcb     90,SND_NOISE
+                fdb     300,5
+                fcb     0

@@ -91,6 +91,7 @@ OV_WORLDA       equ     1               ; ... the tables the lair borrows (put
 OV_LAIRA        equ     2               ; ... back after it), the lair's finale:
 OV_WORLDB       equ     3               ; ... two parts each (LAIR_A: the rooms'
 OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' colors on)
+OV_LAIREND      equ     5               ; (the lair's ends' shows: in the cells)
 LAIR_T          equ     120             ; the lair: 2 s, then its finale,
 LAIR_STOP       equ     8*4-AW          ; ... Amos no further in till it's lit (the
                                         ; ... first inner corner's wall: pixel 32)
@@ -6540,6 +6541,9 @@ ng_next:        inc     cx
                 if      * > LAIR_A+LAIR_A_LEN
                 error   "the lair's overlay (A): bigger than its tables"
                 endif
+                OVL_END
+                OVL_BEGIN OV_LAIREND
+#include "lair_end.asm"
                 OVL_END
                 OVL_BEGIN_AT OV_LAIRB,LAIR_B
 #include "lair_b.asm"

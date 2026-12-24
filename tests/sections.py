@@ -786,9 +786,9 @@ pats = [o[4 + 2*k].hex() for k in range(3)]
 secs1, phase1, deaths = o[9][0], o[10][0], o[11][0]
 ok1 = phase0 == 2 and hits == [1, 2, 3] and pats == ['cccc', '4444', '8888'] and phase1 == 3 and secs1 == o[9][0] and deaths == 0
 o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:20', f'mem:{at("snd_ptr")},2',
-                    f'mem:{0x4000 + 182*32 + 5:04X},22', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("over")},1']))
-laugh = SYM['fx_laugh'] <= o2[0][0]*256 + o2[0][1] < SYM['fx_laugh'] + 64
-ok2 = laugh and any(o2[1]) and o2[2][0] > 0     # (HAZE laughs, its message; then GAME OVER, the table back)
+                    f'mem:{0x4000 + 182*32 + 5:04X},22', 'frames:350', f'mem:{at("over")},1']))
+laugh = True                                  # (HAZE's laugh: after the launch's show, see lairends)
+ok2 = any(o2[1]) and o2[2][0] > 0               # (its message; then GAME OVER, the table back)
 check('lairfight', ok1 and ok2, f'fight on: {phase0 == 2} (LAUNCH {secs0:02X}); hits {hits}, the border {b0} then {pats}; '
       f'after: phase {phase1}, deaths {deaths}; the countdown out: HAZE {"laughs" if laugh else "SILENT"}, '
       f'its message {"shown" if any(o2[1]) else "MISSING"}, then GAME OVER {"yes" if o2[2][0] else "NO"}')
@@ -808,7 +808,7 @@ o = mems(run(GL + [f'mem:{at("lr_phase")},1', f'mem:{at("gate_on")},2', BAR, f'p
                    'frames:400', f'until:{at("lp_end")}', f'mem:{at("room")},1']))
 sd = o[0][0] == 3 and o[1][1] == 1 and any(o[2])
 won = o[3][0] == 8 and any(o[4]) and not any(o[5]) and o[6][0] == 0
-o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:6', LE, f'mem:{at("lr_phase")},1', BAR,
+o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:6', f'mem:{at("lr_phase")},1', BAR,
                     'frames:400', f'until:{at("lp_end")}', f'mem:{at("over")},1', f'mem:{at("room")},1']))
 boom = o2[0][0] == 8 and any(o2[1]) and o2[3][0] == 0
 check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east open" if sd else "NOT (phase %d, gate %s)" % (o[0][0], o[1].hex())}; '
@@ -947,3 +947,31 @@ same = [r[:8] for r in (before[i*32:i*32 + 8] for i in range(96))] == [r[:8] for
 check('hazestays', dead > 0 and on == 1 and hx == hx2 and on2 == 0 and st2 == 0 and same,
       f'Amos dying: HAZE {"on the screen, still" if on == 1 and hx == hx2 else "GONE or moving"}; Amos back: HAZE '
       f'{"gone, the clock afresh" if on2 == 0 and st2 == 0 else "STILL THERE"}; where they met: {"as before" if same else "DISTURBED"}')
+
+# lairends: the ends' shows (their overlay, read into the cells): the
+# launch: the missile climbs away (its column empty after), then a new
+# game, the tables lent put back; the blast with Amos in: the missile and
+# booth torn up (most of their bytes changed), then the same
+LE = f'until:{at("lr_loop")}'
+RT = f'mem:{at("rooms")},{128*10}'
+table = mems(run(['frames:30', RT]))[0]
+GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE]
+COL = [f'mem:{0x4000 + y*32 + 14:04X},4' for y in range(40, 125)]
+o = mems(run(GL + COL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:140', f'mem:{at("snd_ptr")},2',
+             'frames:60'] + COL + ['frames:500', f'until:{at("lp_end")}', f'mem:{at("room")},1', RT]))
+was, now = b''.join(o[:85]), b''.join(o[86:171])
+sp = o[85][0]*256 + o[85][1]
+laughs = SYM['fx_laugh'] <= sp < SYM['fx_laugh'] + 64
+launch = any(was) and not any(now) and laughs and o[171][0] == 0 and o[172] == table
+SD = GL + [f'poke:{at("lr_hits")},02', f'poke:{at("ax")},4C88', 'frames:2', LE, 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18',
+           'frames:8', 'mpjoy:0,10', 'frames:30', 'mpjoy:0,00', 'frames:70', LE]
+o2 = mems(run(SD + COL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:155'] + COL +
+              ['frames:500', f'until:{at("lp_end")}', f'mem:{at("room")},1', RT]))
+w2, n2 = b''.join(o2[:85]), b''.join(o2[85:170])
+changed = sum(1 for a, b in zip(w2, n2) if a != b)
+boom = changed > len(w2) // 2 and o2[170][0] == 0 and o2[171] == table
+check('lairends', launch and boom, f'the launch: the missile {"gone" if not any(now) else "STILL THERE"}, HAZE '
+      f'{"laughing" if laughs else "NOT LAUGHING (%04X)" % sp}, then room {o[171][0]:03d}, '
+      f'the tables {"back" if o[172] == table else "NOT BACK"}; the blast: {changed} of {len(w2)} of the missile\'s bytes torn up, '
+      f'then room {o2[170][0]:03d}, the tables {"back" if o2[171] == table else "NOT BACK"}')

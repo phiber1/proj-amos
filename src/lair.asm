@@ -253,10 +253,8 @@ lr_win:         ldx     #s_out
 ; lr_boom: the countdown out, Amos inside: a flash, the blast, lost
 lr_boom:        ldx     #s_boom
                 bsr     lr_end
-                jsr     lr_flash
-                ldx     #fx_boom
-                ldaa    #5
-                jmp     snd_play
+                ldab    #3              ; (its show: the blast)
+                bra     lr_show
 ; lr_end: the end (X its message, white, centered: 30 characters at most):
 ; everything stopped, END_T passes, then GAME OVER (the game's own loop)
 lr_end:         ldaa    #8
@@ -308,11 +306,22 @@ dark:           jsr     robots_off
 ; lr_launch: the countdown out: the missile away (its show: to come), the
 ; game lost
 lr_launch:
-                ldx     #s_won          ; (everything stopped, its message: the
-                jsr     lr_end          ; ... launch's show to come)
-                ldx     #fx_laugh       ; HAZE's laugh (Mark's)
-                ldaa    #5
-                jmp     snd_play
+                ldx     #s_won          ; (everything stopped, its message)
+                jsr     lr_end
+                clrb                    ; (its show: the ends' overlay's first)
+                bra     lr_show
+; lr_show: an end's show: the ends' overlay read into the cells (free now:
+; nothing moves or touches), its show B (0 the launch, 3 the blast) run;
+; it ends with GAME OVER (no card: as it was, a pause, GAME OVER)
+lr_show:        pshb
+                ldaa    #OV_LAIREND
+                jsr     ovl_load
+                pulb
+                bcs     +
+                ldx     #OVL_BASE
+                abx
+                jmp     0,x
++               rts
 lr_masks:       fcb     $C0,$CC,$FF     ; (the lights: a pixel of 4, 2, all)
 
 ; lr_bar: the bar: the countdown, COUNTDOWN TO LAUNCH: nn, centered
