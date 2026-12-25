@@ -592,18 +592,42 @@ fx_boost:       fcb     16,SND_NOISE    ; ... shooting off: a roar climbing,
                 fcb     34,SND_NOISE    ; ... then gone
                 fdb     184,7
                 fcb     0
-fx_blast:       fcb     30,SND_NOISE    ; the self-destruct: a long, heavy blast,
-                fdb     260,0
-                fcb     40,SND_NOISE
-                fdb     300,4
-                fcb     20,SND_NOISE    ; ... another,
-                fdb     240,0
-                fcb     50,SND_NOISE
-                fdb     280,4
-                fcb     20,SND_NOISE    ; ... and another,
-                fdb     250,0
-                fcb     80,SND_NOISE
-                fdb     300,4
-                fcb     60,SND_NOISE    ; ... the rumble dying
-                fdb     620,4
+fx_blast:       fcb     24,SND_NOISE    ; the self-destruct: explosions, all low, deep to sharper: a big boom
+                fdb     520,0
+                fcb     26,SND_NOISE
+                fdb     520,6
+                fcb     10,SND_NOISE    ; ... a sharper one
+                fdb     320,0
+                fcb     12,SND_NOISE
+                fdb     320,6
+                fcb     14,SND_NOISE    ; ... deep
+                fdb     700,0
+                fcb     20,SND_NOISE
+                fdb     700,6
+                fcb     10,SND_NOISE    ; ... middle
+                fdb     400,0
+                fcb     14,SND_NOISE
+                fdb     400,6
+                fcb     18,SND_NOISE    ; ... big, deep
+                fdb     600,0
+                fcb     24,SND_NOISE
+                fdb     600,6
+                fcb     8,SND_NOISE     ; ... sharper
+                fdb     300,0
+                fcb     12,SND_NOISE
+                fdb     300,6
+                fcb     12,SND_NOISE    ; ... deeper still
+                fdb     800,0
+                fcb     18,SND_NOISE
+                fdb     800,6
+                fcb     10,SND_NOISE    ; ... middle
+                fdb     420,0
+                fcb     14,SND_NOISE
+                fdb     420,6
+                fcb     16,SND_NOISE    ; ... a last big one
+                fdb     540,0
+                fcb     24,SND_NOISE
+                fdb     540,6
+                fcb     20,SND_NOISE    ; ... the rumble dying
+                fdb     760,4
                 fcb     0
