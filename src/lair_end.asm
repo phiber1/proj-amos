@@ -172,9 +172,9 @@ ef_row:         cmpb    #PLAY
                 abx
                 ldaa    0,x
                 ldab    cnt             ; ... from the end: the narrower)
-                cmpb    #5
+                cmpb    #7
                 bls     +
-                ldab    #5
+                ldab    #7
 +               ldx     #ef_bot-1
                 abx
                 cmpa    0,x
@@ -199,7 +199,7 @@ ef_row:         cmpb    #PLAY
                 bne     ef_row
 ef_r:           rts
 ef_top:         fcb     1,1,1,1,1,2,2,2,2,2,3   ; (by its row from the top: 4, 6, 8 pixels)
-ef_bot:         fcb     0,1,2,2,3       ; (by the rows left: 2, 4, 6, 6, 8)
+ef_bot:         fcb     0,0,1,1,2,2,3   ; (by the rows left: 2, 2, 4, 4, 6, 6, 8)
 ef_w:           fdb     $03C0,$0FF0,$3FFC,$FFFF ; (2, 4, 6, 8 pixels, centered)
 ef_i:           fcb     0               ; (its row from the top)
 
