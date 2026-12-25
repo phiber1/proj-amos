@@ -848,6 +848,84 @@ def lair_lives(n):
 check('lairlives', l2 == 7 and l9 == 9 and any(c2),
       f'in with 2: {l2} lives{" (the corner shows them)" if any(c2) else " (THE CORNER EMPTY)"}; in with 9: {l9}')
 
+# lairsolve: Mark's solution to the lair, played with the guards on: round
+# the missile's left to the spot just over its tip (a little to its left),
+# diagonal shots down-right at the booth from there, guards near shot as
+# they come; the self-destruct on, quick-step out by the east, fighting
+# through. Each move chosen from where things are (the game replayed to
+# that point): its three booth hits all from that spot, out with lives
+# left, the victory's words on the screen
+import math
+from collections import deque
+LE = f'until:{at("lr_loop")}'
+S0 = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("lives")},04', f'poke:{at("room")},7E', f'poke:{at("ex")},7651',
+      f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:41', LE]
+LROOM = [l for l in open(os.path.join(ROOT, 'rooms', '127.txt')).read().splitlines() if not l.startswith(';')]
+def l_free(x, y):                       # (his box clear of the walls, the missile, the booth: a margin round each)
+    if x < 4 or x > 120 or y < 0 or y + 11 >= 174:
+        return False
+    for c in range(x // 4, (x + 7) // 4 + 1):
+        for r in range(y // 6, (y + 11) // 6 + 1):
+            if r >= len(LROOM) or LROOM[r][c] in '#R':
+                return False
+    over = lambda x0, y0, x1, y1: not (x + 7 < x0 or x > x1 or y + 11 < y0 or y > y1)
+    return not over(54, 38, 73, 126) and not over(94, 126, 121, 161)
+LDIRS = {(0, -1): 0x01, (0, 1): 0x02, (-1, 0): 0x04, (1, 0): 0x08, (1, -1): 0x09, (-1, -1): 0x05, (1, 1): 0x0A, (-1, 1): 0x06}
+def l_way(x, y, goal):                  # (the first step of a shortest way to the goal, 2 pixels/lines a step)
+    s0 = (x - x % 2, y - y % 2)
+    prev, q = {s0: None}, deque([s0])
+    while q:
+        p = q.popleft()
+        if goal(*p):
+            if p == s0:
+                return (0, 0)
+            while prev[p] != s0:
+                p = prev[p]
+            return ((p[0] - s0[0]) // 2, (p[1] - s0[1]) // 2)
+        for d in LDIRS:
+            n = (p[0] + 2 * d[0], p[1] + 2 * d[1])
+            if n not in prev and l_free(*n):
+                prev[n] = p
+                q.append(n)
+    return None
+AIM = lambda x, y: 55 <= x <= 59 and 10 <= y <= 24          # (the spot over the missile's tip)
+def l_shot(d): return ['mpjoy:0,10', 'frames:2', f'mpjoy:0,{0x10 | d:02X}', 'frames:5', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,00']
+def l_dir(dx, dy): return [0x08, 0x0A, 0x02, 0x06, 0x04, 0x05, 0x01, 0x09][round(math.atan2(dy / 2.5, dx) / (math.pi / 4)) % 8]
+cmds, last, prevl, deaths, aimed, hits0, won = list(S0), None, None, 0, 0, 0, False
+for step in range(400):
+    o = mems(run(cmds + [f'mem:{at("ax")},2', f'mem:{at("lr_phase")},1', f'mem:{at("lr_hits")},1', f'mem:{at("dead")},1',
+                         f'mem:{at("lives")},1', f'mem:{at("robs")},{8 * 14}'], robots=True))
+    ax, ay, ph, hits, dead, lives = o[0][0], o[0][1], o[1][0], o[2][0], o[3][0], o[4][0]
+    if ph >= 8 or not lives:            # (the lair over: its bytes the world's again)
+        won = bool(last) and last[0] == 3 and last[1] >= 116
+        break
+    if prevl is not None and lives < prevl:
+        deaths += prevl - lives
+    if hits > hits0 and last and AIM(last[1], last[2]):
+        aimed += hits - hits0
+    hits0, prevl, last = hits, lives, (ph, ax, ay)
+    if dead or ph < 2:
+        cmds += ['frames:10', LE]
+        continue
+    guards = sorted((abs(o[5][k * 14] - ax) * 2.5 + abs(o[5][k * 14 + 2] - ay), o[5][k * 14], o[5][k * 14 + 2])
+                    for k in range(8) if o[5][k * 14 + 8] or o[5][k * 14 + 9])
+    if guards and guards[0][0] < 55:
+        cmds += l_shot(l_dir(guards[0][1] - ax, guards[0][2] - ay)) + [LE]
+    elif ph == 3 and ax >= 116:
+        cmds += ['mpjoy:0,08', 'frames:8', 'mpjoy:0,00', LE]
+    elif ph == 2 and AIM(ax, ay):
+        cmds += l_shot(0x0A) + ['frames:4', LE]
+    else:
+        d = l_way(ax, ay, AIM if ph == 2 else (lambda x, y: x >= 118))
+        cmds += ['frames:6', LE] if not d or d == (0, 0) else [f'mpjoy:0,{LDIRS[d]:02X}', 'frames:8', 'mpjoy:0,00', LE]
+while cmds[-1] == LE:
+    cmds.pop()
+top, words = mems(run(cmds + ['frames:700', f'mem:{0x4000:04X},{20 * 32}', f'mem:{0x4000 + 28 * 32:04X},320'], robots=True))
+words = words if not any(top) else b''         # (the victory's screen: dark above its words, no corners)
+check('lairsolve', won and aimed == 3 and deaths <= 6 and any(words),
+      f'{"out" if won else "NOT OUT"} after {step} moves, the booth hit {aimed} of 3 times from over the missile\'s tip, '
+      f'{deaths} deaths, the victory\'s words {"shown" if any(words) else "MISSING"}')
+
 # hifile: the best score in AMOS.HI on the card: read at the start (a bad
 # checksum: none); a game ended with a new best (the score is it): written;
 # a lower score: the card's kept

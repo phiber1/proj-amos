@@ -132,6 +132,9 @@ emulator (its tests/headless); make check runs it.
            back quick-stepping still
   lairlives into the lair with fewer than seven lives: seven (six in
            reserve, shown); with more: as many as he had
+  lairsolve Mark's solution played with the guards on: round to the spot
+           over the missile's tip, the booth hit three times from there,
+           quick-step out by the east fighting through; the victory
   hifile   the best score in AMOS.HI on the card: read at the start (a
            bad one ignored), a new best written when a game ends, a lower
            score leaving it as it was
