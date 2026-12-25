@@ -250,8 +250,11 @@ lr_sd:          ldaa    #3
 lr_win:         ldx     #s_out          ; (the bar: cleared)
                 bsr     lr_end
                 jsr     dark
-                ldab    #6              ; (its show: the victory)
-                bra     lr_show
+                ldaa    #OV_LAIRWIN     ; (its show: the victory, its own
+                jsr     ovl_load        ; ... overlay; not there: as it is)
+                bcs     +
+                jmp     OVL_BASE
++               rts
 ; lr_boom: the countdown out, Amos inside: a flash, the blast, lost
 lr_boom:        ldx     #s_boom
                 bsr     lr_end
@@ -313,8 +316,7 @@ lr_launch:
                 clrb                    ; (its show: the ends' overlay's first)
                 bra     lr_show
 ; lr_show: an end's show: the ends' overlay read into the cells (free now:
-; nothing moves or touches), its show B (0 the launch, 3 the blast, 6 the
-; victory) run;
+; nothing moves or touches), its show B (0 the launch, 3 the blast) run;
 ; it ends with GAME OVER (no card: as it was, a pause, GAME OVER)
 lr_show:        pshb
                 ldaa    #OV_LAIREND

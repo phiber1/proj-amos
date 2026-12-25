@@ -19,9 +19,11 @@ make map        # build/world.png: the four areas drawn
 ## Running it
 
 For an MC-10 with the 8K internal mod and the MCX32-SD. `make` builds
-`build/amos.bin` and `build/amos.ovl`: copy both to the SD card as
-`AMOS.BIN` and `AMOS.OVL` (the game reads parts of itself from the
-second as it needs them), then `RUNM"AMOS"`. `make run` plays it in the
+`build/amos.bin`, `build/amos.ovl` and `build/amos.mus`: copy them to
+the SD card as `AMOS.BIN`, `AMOS.OVL` and `AMOS.MUS` (the game reads
+parts of itself from the second as it needs them, and the closing music
+from the third), then `RUNM"AMOS"`. The game keeps its best score on the
+card in `AMOS.HI` (made the first time). `make run` plays it in the
 VMC10 emulator.
 
 ## License

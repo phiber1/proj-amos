@@ -2,9 +2,10 @@
 # the 8K internal mod and the MCX32-SD, built on mc10-game-engine (the
 # engine/ git submodule: `git submodule update --init` after cloning).
 #
-#   make                 build/amos.bin and build/amos.ovl (its overlays:
-#                        AMOS.BIN and AMOS.OVL on the MCX32-SD's card;
-#                        RUNM"AMOS")
+#   make                 build/amos.bin, build/amos.ovl (its overlays) and
+#                        build/amos.mus (the victory's closing music):
+#                        AMOS.BIN, AMOS.OVL, AMOS.MUS on the MCX32-SD's
+#                        card; RUNM"AMOS" (it writes AMOS.HI: the best)
 #   make run             run it in the emulator (an SD folder: build/sd)
 #   make check           the world's rules and rooms (when changed), and the
 #                        game run headless, its checks side by side (needs
@@ -38,7 +39,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-all: build/amos.bin
+all: build/amos.bin build/amos.mus
 
 build:
 	mkdir -p build
@@ -82,10 +83,28 @@ build/amos.p: build/amos.s
 build/amos.bin: build/amos.p build/p2decb
 	build/p2decb $< $@ $(LOAD) -o build/amos.ovl C000-FFFF $(SEGMENTS)
 
-run: build/amos.bin
+# AMOS.MUS: the victory's closing music, its own program (src/mus.asm),
+# read over the game's code when it's done; the game's symbols it shares
+# from its listing (tools/syms.py); the tune by the engine's sine tools
+build/sdopt: $(ENGINE)/tools/sdopt.c | build
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lm
+build/%_tun.inc: tunes/%.tun $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
+	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_$* > $@
+build/mus_syms.inc: build/amos.p tools/syms.py
+	python3 tools/syms.py build/amos.lst start > $@
+build/mus.s: src/mus.asm build/mus_syms.inc build/close_tun.inc $(ENGSRC) | build
+	$(CC) $(CPPFLAGS) $< -o $@
+build/mus.p: build/mus.s
+	cd build && asl -q -L -U mus.s
+build/amos.mus: build/mus.p build/p2decb
+	build/p2decb $< build/mus.bin 0 -o $@ 6000-AFFF
+GAMEFILES := build/amos.bin build/amos.mus
+
+run: $(GAMEFILES)
 	mkdir -p $(SD)
 	cp build/amos.bin $(SD)/AMOS.BIN
 	cp build/amos.ovl $(SD)/AMOS.OVL
+	cp build/amos.mus $(SD)/AMOS.MUS
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"AMOS"\nEXEC\n'
 
 # check: the world's proofs (only when what they prove has changed: a
@@ -96,15 +115,15 @@ WORLD_IN := tools/world.py tools/rooms.py tools/maps.py $(wildcard maps/*) $(wil
 # make soak SEEDS=64 FRAMES=60000
 SEEDS  ?= 8
 FRAMES ?= 20000
-soak: build/amos.bin
+soak: $(GAMEFILES)
 	$(NICE) python3 tests/soak.py $(SEEDS) $(FRAMES)
 
 # play: every placement's game played through, first key to the lair
 # (tests/play.py: some minutes)
-play: build/amos.bin
+play: $(GAMEFILES)
 	$(NICE) python3 tests/play.py --all
 
-check: build/amos.bin build/maps.ok build/rooms.ok build/world.ok
+check: $(GAMEFILES) build/maps.ok build/rooms.ok build/world.ok
 	$(NICE) python3 tests/check.py $(ONLY)
 
 build/maps.ok: tools/maps.py $(wildcard maps/*) | build

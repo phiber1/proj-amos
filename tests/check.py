@@ -100,8 +100,9 @@ emulator (its tests/headless); make check runs it.
            border speckled white, blue, red), the third the self-destruct's
            start; the launch's countdown run out: GAME OVER, its message
   lairend  the booth's third hit: the self-destruct, the east open; out by
-           the east: won (dark, its message), a new game; caught inside:
-           the detonation, GAME OVER
+           the east: won (dark; the words, big Amos; then AMOS.MUS's music
+           and AMOS.BIN afresh: a new game, the tables as they were);
+           caught inside: the detonation, GAME OVER
   lairhold the lair before its lights are up: Amos no further in than the
            first inner corner's wall; sealed in behind him and walking away
            from the seal: alive; lit: free
@@ -127,7 +128,11 @@ emulator (its tests/headless); make check runs it.
            booth torn up), each then a new game, the tables put back
   contact  a shot at a wall: its last frame drawn touching it (its tip
            on the line next to the wall's)
+  hifile   the best score in AMOS.HI on the card: read at the start (a
+           bad one ignored), a new best written when a game ends, a lower
+           score leaving it as it was
 """
+import tempfile, shutil
 import os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -159,17 +164,31 @@ def segments():
     _segs.extend(out)
     return out
 segments()
-SDDIR = os.path.join(BUILD, 'sd_check')            # (the SD card: the overlays)
-os.makedirs(SDDIR, exist_ok=True)
-open(os.path.join(SDDIR, 'AMOS.OVL'), 'wb').write(open(os.path.join(BUILD, 'amos.ovl'), 'rb').read())
+CARD = {'AMOS.OVL': 'amos.ovl', 'AMOS.MUS': 'amos.mus', 'AMOS.BIN': 'amos.bin'}
 
-def run(cmds, robots=False):
+def sd_card(hi=None):
+    """a fresh SD card (a folder of its own: the game writes AMOS.HI, and
+    the checks run side by side): the game's files, AMOS.HI if given"""
+    d = tempfile.mkdtemp(prefix='sd_', dir=BUILD)
+    for name, f in CARD.items():
+        os.symlink(os.path.abspath(os.path.join(BUILD, f)), os.path.join(d, name))
+    if hi is not None:
+        open(os.path.join(d, 'AMOS.HI'), 'wb').write(hi)
+    return d
+
+def run(cmds, robots=False, sd=None):
     """the game from its start, then cmds (robots off unless asked for: the
-    room checks see the rooms alone)"""
+    room checks see the rooms alone); sd: a card from sd_card (kept, to be
+    read after), else a fresh one, thrown away"""
+    card = sd or sd_card()
     pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'), 'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'),
-           '8k', 'sd:' + SDDIR, 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}'] + \
+           '8k', 'sd:' + card, 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}'] + \
           ([] if robots else [f'poke:{SYM["norobots"]:04X},A5'])
-    return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
+    try:
+        return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
+    finally:
+        if sd is None:
+            shutil.rmtree(card, ignore_errors=True)
 
 # (reading the game: after "until:lp_end", a pass done: the emulator's
 # frames and the game's tick aren't in step, so a read after "frames:N"

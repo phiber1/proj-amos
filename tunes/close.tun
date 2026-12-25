@@ -1,0 +1,25 @@
+# close.tun: the victory's closing: the last 16 notes of the title's first
+# piece (Gounod's Funeral March of a Marionette, the main theme, an octave
+# up as the title plays it; Mark's bar 16: E for 3 eighths)
+vol 1
+carry
+A5        250
+E4 C6     460
+-         40
+E4 AS5    250
+F4 A5     210
+-         40
+F4 G5     250
+F5        250
+G4 DS5    210
+-         40
+G4 G5     250
+AS5       250
+A3 D5     210
+-         40
+A3 CS5    250
+D5        250
+A3 E5     500
+F5        250
+A3 E5     750
+D4 D5     500

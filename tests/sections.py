@@ -809,7 +809,7 @@ BAR = f'mem:{0x4000 + 182*32:04X},32'
 BIG = [f'mem:{0x4000 + y*32 + 13:04X},6' for y in range(112, 160)]   # (big Amos's place)
 o = mems(run(GL + [f'mem:{at("lr_phase")},1', f'mem:{at("gate_on")},2', BAR, f'poke:{at("ax")},7051', 'mpjoy:0,08', 'frames:40',
                    'mpjoy:0,00', 'frames:20', f'mem:{0x4000 + 24*32:04X},{150*32}', 'frames:540',
-                   f'mem:{0x4000 + 28*32:04X},320'] + BIG + ['frames:900', f'until:{at("lp_end")}', f'mem:{at("room")},1', RT0]))
+                   f'mem:{0x4000 + 28*32:04X},320'] + BIG + ['frames:1700', f'until:{at("lp_end")}', f'mem:{at("room")},1', RT0]))
 sd = o[0][0] == 3 and o[1][1] == 1 and any(o[2])
 big = b''.join(o[5:5 + len(BIG)])
 won = not any(o[3]) and any(o[4]) and any(big) and o[-2][0] == 0 and o[-1] == table0
@@ -819,6 +819,32 @@ boom = o2[0][0] == 8 and any(o2[1]) and o2[3][0] == 0
 check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east open" if sd else "NOT (phase %d, gate %s)" % (o[0][0], o[1].hex())}; '
       f'out by the east: {"won (dark; the words, big Amos; a new game, the tables back)" if won else "NOT WON (dark %s, words %s, Amos %s, room %03d)" % (not any(o[3]), any(o[4]), any(big), o[-2][0])}; '
       f'the countdown out inside: {"the detonation, GAME OVER" if boom else "NOT (phase %d)" % o2[0][0]}')
+
+# hifile: the best score in AMOS.HI on the card: read at the start (a bad
+# checksum: none); a game ended with a new best (the score is it): written;
+# a lower score: the card's kept
+def hifile(score):
+    b = bytes([0x48, 0x53]) + bytes(score)
+    return b + bytes([sum(b) & 255])
+GO = ['frames:30', f'mem:{at("hiscore")},3']
+c1 = sd_card(hifile([0x01, 0x23, 0x45]))
+c2 = sd_card(hifile([0x01, 0x23, 0x45])[:5] + b'\x00')
+c3 = sd_card()
+c4 = sd_card(hifile([0x01, 0x23, 0x45]))
+END = [f'poke:{at("score")},005000', f'poke:{at("over")},01', 'frames:60', f'until:{at("lp_end")}']
+h1 = mems(run(GO, sd=c1))[0]
+h2 = mems(run(GO, sd=c2))[0]
+run(['frames:30', f'poke:{at("hiscore")},005000'] + END, sd=c3)
+run(['frames:30'] + END, sd=c4)
+def card_hi(c):
+    f = os.path.join(c, 'AMOS.HI')
+    return open(f, 'rb').read() if os.path.exists(f) else b''
+f3, f4 = card_hi(c3), card_hi(c4)
+for c in (c1, c2, c3, c4):
+    shutil.rmtree(c, ignore_errors=True)
+check('hifile', h1 == bytes([1, 0x23, 0x45]) and h2 == bytes(3) and f3 == hifile([0, 0x50, 0]) and f4 == hifile([1, 0x23, 0x45]),
+      f'read at the start: {h1.hex()} (a bad one: {h2.hex()}); a new best written: {f3.hex() or "NONE"}; '
+      f'a lower score: the card\'s {"kept" if f4 == hifile([1, 0x23, 0x45]) else "CHANGED (%s)" % f4.hex()}')
 
 # lairhold: in the lair, its lights not up: Amos no further in than the
 # first inner corner's wall (x 24), however long he walks east; standing at

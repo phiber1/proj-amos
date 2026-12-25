@@ -95,6 +95,11 @@ OV_LAIRA        equ     2               ; ... back after it), the lair's finale:
 OV_WORLDB       equ     3               ; ... two parts each (LAIR_A: the rooms'
 OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' colors on)
 OV_LAIREND      equ     5               ; (the lair's ends' shows: in the cells)
+OV_LAIRWIN      equ     6               ; (the lair's victory: in the cells)
+HI_FILE         equ     2               ; AMOS.HI, the best score: its BIOS file
+HI_SIZE         equ     6               ; ... number, its bytes ("HS", 3, a sum)
+MUS_FILE        equ     2               ; AMOS.MUS (the victory's closing music):
+MUS_MAX         equ     $AFFF+1-start   ; ... its file number, its most bytes
 LAIR_T          equ     120             ; the lair: 2 s, then its finale,
 LAIR_STOP       equ     8*4-AW          ; ... Amos no further in till it's lit (the
                                         ; ... first inner corner's wall: pixel 32)
@@ -6460,6 +6465,8 @@ LAIR_B_LEN      equ     kh_room-wall_col
 ; of the placements tools/world.py proved solvable, picked at random)
                 OVL_BEGIN OV_NEWGAME
 ov_newgame:
+                jsr     hn_new          ; (the last game's best: saved; the
+                jsr     hn_load         ; ... card's: read, kept if higher)
                 clr     klatch          ; (no key pressed in the last game's end
                 clr     kheld           ; ... kept: Mark, a shot at the start)
                 clr     krel
@@ -6587,6 +6594,109 @@ ng_next:        inc     cx
                 endif
 #endif
                 rts
+; The best score, in AMOS.HI on the SD card: "HS", the score (3 BCD
+; bytes), a checksum (the five summed), as the other games keep theirs.
+; hn_new: the game just ended made the best (the score is it, not 0):
+; written.  hn_load: the card's read: taken if it's higher (a card that
+; couldn't be written keeps this play's best).  A missing or bad file
+; is none; the card's errors are ignored.
+hn_r0:          rts
+hn_new:         ldd     score
+                subd    hiscore
+                bne     hn_r0
+                ldaa    score+2
+                cmpa    hiscore+2
+                bne     hn_r0
+                ldd     score
+                bne     +
+                tst     score+2
+                beq     hn_r0
++               ldd     #'H'*256+'S'
+                std     hn_buf
+                ldd     hiscore
+                std     hn_buf+2
+                ldaa    hiscore+2
+                staa    hn_buf+4
+                bsr     hn_sum
+                staa    hn_buf+5
+                ldaa    #HI_FILE
+                bsr     hn_pb
+                ldab    #BIOS_CLOSE
+                bsr     hn_bios
+                ldaa    #PB_OUT|HI_FILE ; (made if it's new)
+                bsr     hn_pb
+                ldab    #BIOS_OPEN
+                bsr     hn_bios
+                bcs     hn_r
+                ldab    #BIOS_WRITE
+                bsr     hn_bios
+                ldaa    #PB_OUT|HI_FILE
+                staa    ovl_pb+PB_MODE
+                ldab    #BIOS_CLOSE
+                bra     hn_bios
+hn_load:        ldaa    #HI_FILE        ; (closed first, as BASIC does)
+                bsr     hn_pb
+                ldab    #BIOS_CLOSE
+                bsr     hn_bios
+                ldaa    #PB_IN|HI_FILE
+                bsr     hn_pb
+                ldab    #BIOS_OPEN
+                bsr     hn_bios
+                bcs     hn_r            ; (none yet)
+                ldab    #BIOS_READ
+                bsr     hn_bios
+                ldaa    #HI_FILE
+                staa    ovl_pb+PB_MODE
+                ldab    #BIOS_CLOSE
+                bsr     hn_bios
+                ldd     hn_buf          ; (ours, and whole?)
+                subd    #'H'*256+'S'
+                bne     hn_r
+                bsr     hn_sum
+                cmpa    hn_buf+5
+                bne     hn_r
+                ldd     hn_buf+2        ; (higher than this play's?)
+                subd    hiscore
+                bhi     +
+                bne     hn_r
+                ldaa    hn_buf+4
+                cmpa    hiscore+2
+                bls     hn_r
++               ldd     hn_buf+2
+                std     hiscore
+                ldaa    hn_buf+4
+                staa    hiscore+2
+hn_r:           rts
+hn_sum:         ldx     #hn_buf         ; (A = the first five summed)
+                clra
+                ldab    #5
+-               adda    0,x
+                inx
+                decb
+                bne     -
+                rts
+hn_bios:        clra                    ; (B = the BIOS's function)
+                ldx     #ovl_pb
+                jmp     MCX_BIOS
+hn_pb:          ldx     #ovl_pb         ; (the block: zeros, A its mode,
+                ldab    #PB_SIZE        ; ... AMOS.HI, its 6 bytes)
+-               clr     0,x
+                inx
+                decb
+                bne     -
+                staa    ovl_pb+PB_MODE
+                ldd     #s_hn
+                std     ovl_pb+PB_NAME
+                ldaa    #S_HN_LEN
+                staa    ovl_pb+PB_NLEN
+                ldd     #hn_buf
+                std     ovl_pb+PB_BUF
+                ldd     #HI_SIZE
+                std     ovl_pb+PB_LEN
+                rts
+s_hn:           fcc     "AMOS.HI"
+S_HN_LEN        equ     *-s_hn
+hn_buf:         fcb     0,0,0,0,0,0
 #include "variants.inc"
                 OVL_END
 
@@ -6611,6 +6721,9 @@ ng_next:        inc     cx
                 OVL_END
                 OVL_BEGIN OV_LAIREND
 #include "lair_end.asm"
+                OVL_END
+                OVL_BEGIN OV_LAIRWIN
+#include "lair_win.asm"
                 OVL_END
                 OVL_BEGIN_AT OV_LAIRB,LAIR_B
 #include "lair_b.asm"
