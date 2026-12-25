@@ -959,7 +959,7 @@ table = mems(run(['frames:30', RT]))[0]
 GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
       'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE]
 COL = [f'mem:{0x4000 + y*32 + 14:04X},4' for y in range(40, 125)]
-o = mems(run(GL + COL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:140', f'mem:{at("snd_ptr")},2',
+o = mems(run(GL + COL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:210', f'mem:{at("snd_ptr")},2',
              'frames:60'] + COL + ['frames:500', f'until:{at("lp_end")}', f'mem:{at("room")},1', RT]))
 was, now = b''.join(o[:85]), b''.join(o[86:171])
 sp = o[85][0]*256 + o[85][1]

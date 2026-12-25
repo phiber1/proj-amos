@@ -10,7 +10,11 @@
 
 EN_FLAME_Y      equ     MISSILE_Y+MISSILE_H     ; (its flame: under it)
 IGNITE_T        equ     60/UPDATE       ; the launch: its ignition's passes,
-LIFT_ACC        equ     6               ; ... its climb's gain a pass (1/32 line),
+LIFT_ACC1       equ     6               ; ... its climb: first slow (gain a pass:
+LIFT_D1         equ     32              ; ... 1/128 line) for its first lines,
+LIFT_ACC        equ     20              ; ... then shooting off (1/16 line),
+FL_FLY          equ     20              ; ... its flame's rows climbing (2 more
+FL_MAX          equ     24              ; ... flickering); at most (lit, grown)
 EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
 LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
 QUIET_T         equ     60/UPDATE       ; ... the quiet after it
@@ -44,9 +48,11 @@ en_launch:
                 clr     en_t
 el_ign:         jsr     en_pass         ; ignition: the flame, growing, flickering
                 ldaa    en_t
-                lsra                    ; (its rows: 2 .. 10, as it goes)
-                lsra
-                lsra
+                lsra                    ; (its rows: 2 .. 23, as it goes:
+                lsra                    ; ... t * 3/8)
+                tab
+                lsrb
+                aba
                 adda    #2
                 ldab    #EN_FLAME_Y
                 jsr     en_flame
@@ -58,31 +64,48 @@ el_ign:         jsr     en_pass         ; ignition: the flame, growing, flickeri
                 ldaa    #5
                 jsr     snd_play
                 ldd     #MISSILE_Y*256  ; lift-off: its top line (and a fraction),
-                std     en_y            ; ... its speed
+                std     en_y            ; ... its speed, slow at first
                 clr     en_v
+                clr     en_ph
 el_up:          jsr     en_pass
-                ldaa    en_v            ; (faster)
-                adda    #LIFT_ACC
-                bcs     +
-                staa    en_v
-+               ldaa    en_y            ; (where it was: its top)
-                staa    en_oy
-                ldd     en_y            ; (up: the speed, in 1/16 lines)
-                pshb
-                psha
                 ldab    en_v
+                tst     en_ph
+                bne     el_fast
+                addb    #LIFT_ACC1      ; (slow: the speed in 1/128 lines)
+                bcc     +
+                ldab    #255
++               stab    en_v
+                clra
+                asld
+                bra     el_mv
+el_fast:        addb    #LIFT_ACC       ; (shooting off: in 1/16 lines)
+                bcs     +
+                stab    en_v
++               ldab    en_v
                 clra
                 asld                    ; (v * 16)
                 asld
                 asld
                 asld
-                std     tmpx
-                pula
-                pulb
+el_mv:          std     tmpx
+                ldd     en_y
                 subd    tmpx
                 std     en_y
-                ldaa    en_y            ; (gone off the top: its bottom and
-                cmpa    #-(MISSILE_H+12)        ; ... flame above line 0: its
+                tst     en_ph           ; (a third of the way up: the boost,
+                bne     +               ; ... its speed kept, in 1/16 lines;
+                cmpa    #MISSILE_Y-LIFT_D1      ; ... its roar)
+                bgt     +
+                inc     en_ph
+                ldaa    en_v            ; (1/128 to 1/16)
+                lsra
+                lsra
+                lsra
+                staa    en_v
+                ldx     #fx_boost
+                ldaa    #5
+                jsr     snd_play
++               ldaa    en_y            ; (gone off the top: its bottom and
+                cmpa    #-(MISSILE_H+FL_MAX+2)  ; ... flame above line 0: its
                 blt     el_gone         ; ... top a signed line)
                 jsr     en_missile      ; drawn there, its flame under it, the
                 bra     el_up           ; ... lines it left cleared
@@ -113,11 +136,16 @@ el_laugh:       jsr     en_pass
                 jmp     en_over
 
 ; en_flame: A rows of flame from line B down, its colors by the pass
-; (orange, blue, flickering), the missile's middle 8 pixels (bytes 15-16)
+; (orange, blue, flickering), the missile's middle 8 pixels (bytes 15-16),
+; its last rows narrowing to a point (6, 4, 2 pixels: two rows each)
 en_flame:
                 staa    cnt
-                tstb                    ; (above the screen: none)
-                bmi     ef_r
+ef_up:          cmpb    #$C0            ; (rows above the screen: a signed
+                bcs     ef_row          ; ... line, -64 .. -1: skipped)
+                incb
+                dec     cnt
+                bne     ef_up
+                rts
 ef_row:         cmpb    #PLAY
                 bcc     ef_r
                 pshb
@@ -130,13 +158,35 @@ ef_row:         cmpb    #PLAY
                 bitb    #1
                 beq     +
                 ldaa    #$55
++               staa    tmp
+                tab
+                psha
+                ldaa    cnt             ; (the last 6 rows: narrower)
+                cmpa    #7
+                pula
+                bcc     +
+                pshx
+                ldx     #ef_point-2
+                ldab    cnt
+                incb
+                andb    #$FE
+                abx
+                ldd     0,x
+                anda    tmp
+                andb    tmp
+                pulx
 +               staa    MISSILE_X/4+1,x
-                staa    MISSILE_X/4+2,x
+                stab    MISSILE_X/4+2,x
+                clr     MISSILE_X/4,x   ; (beside it: black, the fins it
+                clr     MISSILE_X/4+3,x ; ... climbed from not left behind)
                 pulb
                 incb
                 dec     cnt
                 bne     ef_row
 ef_r:           rts
+ef_point:       fdb     $03C0           ; (its last 2 rows: 2 pixels,
+                fdb     $0FF0           ; ... 4,
+                fdb     $3FFC           ; ... 6)
 
 ; en_missile: the missile at line en_y (its top: rows above the screen
 ; skipped), its flame under it, the lines between its new bottom (and
@@ -179,17 +229,22 @@ em_skip:        incb
                 abx
                 pulb
                 bra     em_run
-em_done:        ldaa    #6              ; (its flame: 6 rows under it)
+em_done:        ldaa    frame_count     ; (its flame under it: its rows
+                anda    #2              ; ... flickering)
+                adda    #FL_FLY
+                staa    en_fl
                 jsr     en_flame
                 ldaa    en_y            ; (cleared: from under its flame down
                 bpl     +               ; ... to where the ignition's ended;
-                adda    #MISSILE_H+6    ; ... its first line: 0 at least)
+                adda    #MISSILE_H      ; ... its first line: 0 at least)
+                adda    en_fl
                 bpl     ++
                 clra
                 bra     ++
-+               adda    #MISSILE_H+6
++               adda    #MISSILE_H
+                adda    en_fl
 +               tab
--               cmpb    #EN_FLAME_Y+12
+-               cmpb    #EN_FLAME_Y+FL_MAX+2
                 bcc     em_r
                 jsr     en_clrline
                 incb
@@ -198,7 +253,7 @@ em_r:           rts
 en_clrtrail:    ldab    #0              ; (all of its column, top to the bottom
 -               jsr     en_clrline      ; ... of where its flame was)
                 incb
-                cmpb    #EN_FLAME_Y+12
+                cmpb    #EN_FLAME_Y+FL_MAX+2
                 bne     -
                 rts
 en_clrline:     cmpb    #PLAY           ; line B, the missile's 4 bytes: black
@@ -332,14 +387,20 @@ en_f0:          fcb     0               ; ... its first frame,
 en_css:         fcb     0               ; ... the colors' set as it began,
 en_y:           fdb     0               ; ... the missile's top line, fraction,
 en_v:           fcb     0               ; ... its climb's speed,
-en_oy:          fcb     0               ; ... where it was)
+en_ph:          fcb     0               ; ... its climb shooting off,
+en_fl:          fcb     0               ; ... its flame's rows)
 fx_ignite:      fcb     60,SND_NOISE    ; the ignition: a rumble swelling up
                 fdb     700,-6
                 fcb     0
-fx_lift:        fcb     90,SND_NOISE    ; lift-off: a roar climbing, then gone
-                fdb     340,-2
-                fcb     30,SND_NOISE
-                fdb     250,8
+fx_lift:        fcb     80,SND_NOISE    ; lift-off: a low rumble, rising slowly
+                fdb     420,-1
+                fcb     40,SND_NOISE
+                fdb     340,0
+                fcb     0
+fx_boost:       fcb     16,SND_NOISE    ; ... shooting off: a roar climbing,
+                fdb     280,-6
+                fcb     34,SND_NOISE    ; ... then gone
+                fdb     184,7
                 fcb     0
 fx_blast:       fcb     30,SND_NOISE    ; the self-destruct: a long, heavy blast
                 fdb     260,0
