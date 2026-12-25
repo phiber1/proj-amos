@@ -20,7 +20,8 @@ EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
 LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
 QUIET_T         equ     60/UPDATE       ; ... the quiet after it
 HOLD_T          equ     120/UPDATE      ; either: the pause before GAME OVER
-FAR_T           equ     180/UPDATE      ; the victory: the blast heard, then quiet,
+FAR_T           equ     180/UPDATE      ; the victory: the blast heard, then quiet
+                                        ; ... (twice: 6 s),
 CH_T            equ     5               ; ... a letter's passes, typed,
 LINE_T          equ     50              ; ... the pause after a line,
 LAST_T          equ     100             ; ... before the last,
@@ -649,15 +650,17 @@ fx_blast:       fcb     24,SND_NOISE    ; the self-destruct: explosions, all low
                 fdb     760,4
                 fcb     0
 
-; en_win: Amos out, the missile destroyed: dark, the blast heard far off;
+; en_win: Amos out, the missile destroyed: dark, the whole blast heard;
 ; quiet; the words typed, a line at a time, one under another; Amos, big,
 ; hopping for joy under them; a while; a new game (no GAME OVER: he won)
 en_win:
-                ldx     #fx_far
-                ldaa    #5
+                ldx     #fx_blast       ; (the same blast as caught in it:
+                ldaa    #5              ; ... he only made it out)
                 jsr     snd_play
                 jsr     ew_build        ; (big Amos: made while it's dark)
                 clr     ew_on
+                ldaa    #FAR_T
+                bsr     ew_wait
                 ldaa    #FAR_T
                 bsr     ew_wait
                 ldaa    #TXT_WHITE      ; THE MISSILE IS DESTROYED!!! (tall)
@@ -873,13 +876,6 @@ ew_in:          fdb     0               ; ... a line's pixels,
 ew_s:           fdb     0               ; ... pointers,
 ew_scr:         fdb     0
 ew_t:           rmb     6               ; ... a line made, 6 bytes)
-fx_far:         fcb     6,SND_NOISE     ; the victory: the blast, far off: a
-                fdb     700,0           ; ... dull thud,
-                fcb     40,SND_NOISE    ; ... a long low rumble
-                fdb     760,3
-                fcb     50,SND_NOISE
-                fdb     900,4
-                fcb     0
 fx_tick:        fcb     1,SND_TONE      ; a letter typed: a tick
                 fdb     280,0
                 fcb     0
