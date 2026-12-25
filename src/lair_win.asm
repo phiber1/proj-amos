@@ -10,8 +10,8 @@ FAR_T           equ     180/UPDATE      ; the victory: the blast heard, then qui
                                         ; ... (twice: 6 s),
 CH_T            equ     5               ; ... a letter's passes, typed,
 LINE_T          equ     50              ; ... the pause after a line,
-LAST_T          equ     100             ; ... before the last,
-WON_T           equ     210/UPDATE      ; ... the end held (Amos hopping: Mark, not long)
+WON_T           equ     210/UPDATE      ; ... Amos hopping on (Mark: not long), then
+END_T1          equ     60/UPDATE       ; ... stopped, the last line, a pause
 BIG_X           equ     13              ; ... Amos, three times his size: his
 BIG_Y           equ     124             ; ... left byte, his top line (on the
 BIG_ROWS        equ     3+36+3          ; ... ground), 3 black lines round him;
@@ -35,7 +35,8 @@ ew_pass:        jsr     frame_wait
 
 ; en_win: Amos out, the missile destroyed: dark, the whole blast heard;
 ; quiet; the words typed, a line at a time, one under another; Amos, big,
-; hopping for joy under them; a while; then the end (ew_out)
+; hopping for joy under them a while, stopped; the last line, a pause;
+; then the end (ew_out)
 en_win:
                 ldx     #fx_wblast      ; (the same blast as caught in it:
                 ldaa    #5              ; ... he only made it out)
@@ -70,14 +71,19 @@ en_win:
                 ldx     #TXT_AT(66,9)   ; IN THE BLAST?
                 ldd     #s_w3
                 bsr     ew_type
-                ldaa    #LAST_T
+                ldaa    #WON_T          ; (Amos hopping a while,
                 bsr     ew_wait
+-               ldaa    #1              ; ... then stopped, on the ground)
+                bsr     ew_wait
+                tst     ew_up
+                bne     -
+                clr     ew_on
                 ldaa    #TXT_WHITE      ; NO ONE KNOWS...
                 staa    txt_col
                 ldx     #TXT_AT(86,8)
                 ldd     #s_w4
                 bsr     ew_type
-                ldaa    #WON_T
+                ldaa    #END_T1         ; (a second's pause: the music)
                 bsr     ew_wait
                 jmp     ew_out
 ; ew_wait: A passes, Amos hopping
