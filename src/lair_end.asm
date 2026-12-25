@@ -18,9 +18,9 @@ FL_MAX          equ     24              ; ... flickering); at most (lit, grown)
 EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
 LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
 QUIET_T         equ     60/UPDATE       ; ... the quiet after it
-BOOM_F          equ     150             ; the detonation: its frames (2.5 s),
+BOOM_F          equ     300             ; the detonation: its frames (5 s),
 DEBRIS_N        equ     72              ; ... bytes thrown a pass,
-FLARES          equ     3               ; ... flares bursting at once,
+FLARES          equ     5               ; ... flares bursting at once,
 FL_AGE          equ     8               ; ... a flare's passes growing,
 FL_BLOBS        equ     12              ; ... its blobs a pass
 
@@ -310,6 +310,8 @@ en_boom:
                 clr     en_t
                 ldaa    frame_count     ; (its length by the clock: the blast's
                 staa    en_f0           ; ... noise makes the passes long)
+                ldd     #0
+                std     en_el
                 ldaa    vdg_shadow      ; (the colors as they were: kept)
                 staa    en_css
                 ldx     #fl_r           ; (the flares: staggered)
@@ -331,7 +333,7 @@ eb_bit:         ldaa    cnt             ; (a byte in 4 on the missile, one on
                 beq     eb_mis
                 deca
                 beq     eb_bth
-                bsr     en_rnd             ; (the room: a line, 0 .. PLAY-1,
+                jsr     en_rnd             ; (the room: a line, 0 .. PLAY-1,
                 ldab    #PLAY
                 mul
                 tab
@@ -339,10 +341,10 @@ eb_bit:         ldaa    cnt             ; (a byte in 4 on the missile, one on
                 abx
                 abx
                 ldx     0,x
-                bsr     en_rnd             ; ... a byte across)
+                jsr     en_rnd             ; ... a byte across)
                 anda    #31
                 bra     eb_at
-eb_mis:         bsr     en_rnd             ; (the missile: its lines, its 4 bytes)
+eb_mis:         jsr     en_rnd             ; (the missile: its lines, its 4 bytes)
                 ldab    #MISSILE_H
                 mul
                 adda    #MISSILE_Y
@@ -351,11 +353,11 @@ eb_mis:         bsr     en_rnd             ; (the missile: its lines, its 4 byte
                 abx
                 abx
                 ldx     0,x
-                bsr     en_rnd
+                jsr     en_rnd
                 anda    #3
                 adda    #MISSILE_X/4
                 bra     eb_at
-eb_bth:         bsr     en_rnd             ; (the booth: its lines, its 6 bytes)
+eb_bth:         jsr     en_rnd             ; (the booth: its lines, its 6 bytes)
                 ldab    #BOOTH_H
                 mul
                 adda    #BOOTH_Y
@@ -364,7 +366,7 @@ eb_bth:         bsr     en_rnd             ; (the booth: its lines, its 6 bytes)
                 abx
                 abx
                 ldx     0,x
-                bsr     en_rnd
+                jsr     en_rnd
                 anda    #7
                 cmpa    #6
                 bcs     +
@@ -372,13 +374,13 @@ eb_bth:         bsr     en_rnd             ; (the booth: its lines, its 6 bytes)
 +               adda    #BOOTH_X/4
 eb_at:          tab
                 abx
-                bsr     en_rnd             ; (its pixels: at random, a few kept)
+                jsr     en_rnd             ; (its pixels: at random, a few kept)
                 staa    tmp
-                bsr     en_rnd
+                jsr     en_rnd
                 anda    tmp
                 anda    0,x
                 staa    tmp
-                bsr     en_rnd
+                jsr     en_rnd
                 anda    #$AA            ; (orange specks, white where they meet)
                 oraa    tmp
                 staa    0,x
@@ -386,12 +388,19 @@ eb_at:          tab
                 bne     eb_bit
                 jsr     en_flares       ; (the flares over it)
                 inc     en_t
-                ldaa    frame_count
+                ldaa    frame_count     ; (the frames since it began: 16 bits)
+                tab
                 suba    en_f0
-                cmpa    #BOOM_F
+                stab    en_f0
+                adda    en_el+1
+                staa    en_el+1
                 bcc     +
+                inc     en_el
++               ldd     en_el
+                subd    #BOOM_F
+                bcc     eb_done
                 jmp     eb_pass
-+               ldaa    vdg_shadow      ; (the colors back as they were)
+eb_done:        ldaa    vdg_shadow      ; (the colors back as they were)
                 eora    en_css
                 bita    #VDG_CSS
                 beq     +
@@ -550,9 +559,9 @@ fl_m:           fcb     $C0,$30,$0C,$03 ; (a pixel's bits in its byte)
 fl_dx:          fcb     2,3,5,6,8,9,11,12       ; (its reach at each radius: across,
 fl_dy:          fcb     3,6,9,12,15,18,21,24    ; ... down,
 fl_hot:         fcb     7,6,5,3,2,1,1,0         ; ... its heat: white in 8)
-fl_r:           fcb     0,0,0           ; (each flare's radius: below 0 pausing,
-fl_x:           fcb     0,0,0           ; ... its middle: across,
-fl_y:           fcb     0,0,0           ; ... down)
+fl_r:           fcb     0,0,0,0,0         ; (each flare's radius: below 0 pausing,
+fl_x:           fcb     0,0,0,0,0         ; ... its middle: across,
+fl_y:           fcb     0,0,0,0,0         ; ... down)
 fl_k:           fcb     0               ; (the flare at hand,
 fl_cx:          fcb     0               ; ... its middle,
 fl_cy:          fcb     0
@@ -563,7 +572,8 @@ fl_x2:          fcb     0
 fl_y2:          fcb     0
 
 en_t:           fcb     0               ; (a show's passes,
-en_f0:          fcb     0               ; ... its first frame,
+en_f0:          fcb     0               ; ... its last frame,
+en_el:          fdb     0               ; ... its frames so far,
 en_css:         fcb     0               ; ... the colors' set as it began,
 en_y:           fdb     0               ; ... the missile's top line, fraction,
 en_v:           fcb     0               ; ... its climb's speed,
@@ -582,8 +592,18 @@ fx_boost:       fcb     16,SND_NOISE    ; ... shooting off: a roar climbing,
                 fcb     34,SND_NOISE    ; ... then gone
                 fdb     184,7
                 fcb     0
-fx_blast:       fcb     30,SND_NOISE    ; the self-destruct: a long, heavy blast
+fx_blast:       fcb     30,SND_NOISE    ; the self-destruct: a long, heavy blast,
                 fdb     260,0
-                fcb     90,SND_NOISE
-                fdb     300,5
+                fcb     40,SND_NOISE
+                fdb     300,4
+                fcb     20,SND_NOISE    ; ... another,
+                fdb     240,0
+                fcb     50,SND_NOISE
+                fdb     280,4
+                fcb     20,SND_NOISE    ; ... and another,
+                fdb     250,0
+                fcb     80,SND_NOISE
+                fdb     300,4
+                fcb     60,SND_NOISE    ; ... the rumble dying
+                fdb     620,4
                 fcb     0

@@ -809,7 +809,7 @@ o = mems(run(GL + [f'mem:{at("lr_phase")},1', f'mem:{at("gate_on")},2', BAR, f'p
 sd = o[0][0] == 3 and o[1][1] == 1 and any(o[2])
 won = o[3][0] == 8 and any(o[4]) and not any(o[5]) and o[6][0] == 0
 o2 = mems(run(GL + [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00', 'frames:6', f'mem:{at("lr_phase")},1', BAR,
-                    'frames:400', f'until:{at("lp_end")}', f'mem:{at("over")},1', f'mem:{at("room")},1']))
+                    'frames:600', f'until:{at("lp_end")}', f'mem:{at("over")},1', f'mem:{at("room")},1']))
 boom = o2[0][0] == 8 and any(o2[1]) and o2[3][0] == 0
 check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east open" if sd else "NOT (phase %d, gate %s)" % (o[0][0], o[1].hex())}; '
       f'out by the east: {"won (dark, its message), then a new game" if won else "NOT WON (phase %d, room %03d)" % (o[3][0], o[6][0])}; '
