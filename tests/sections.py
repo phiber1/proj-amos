@@ -808,7 +808,7 @@ GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:
 BAR = f'mem:{0x4000 + 182*32:04X},32'
 BIG = [f'mem:{0x4000 + y*32 + 13:04X},6' for y in range(112, 160)]   # (big Amos's place)
 o = mems(run(GL + [f'mem:{at("lr_phase")},1', f'mem:{at("gate_on")},2', BAR, f'poke:{at("ax")},7051', 'mpjoy:0,08', 'frames:40',
-                   'mpjoy:0,00', 'frames:60', f'mem:{0x4000 + 24*32:04X},{150*32}', 'frames:500',
+                   'mpjoy:0,00', 'frames:20', f'mem:{0x4000 + 24*32:04X},{150*32}', 'frames:540',
                    f'mem:{0x4000 + 28*32:04X},320'] + BIG + ['frames:900', f'until:{at("lp_end")}', f'mem:{at("room")},1', RT0]))
 sd = o[0][0] == 3 and o[1][1] == 1 and any(o[2])
 big = b''.join(o[5:5 + len(BIG)])

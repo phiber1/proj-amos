@@ -28,7 +28,11 @@ LAST_T          equ     100             ; ... before the last,
 WON_T           equ     210/UPDATE      ; ... the end held (twice: Amos hopping)
 BIG_X           equ     13              ; ... Amos, three times his size: his
 BIG_Y           equ     124             ; ... left byte, his top line (on the
-BIG_ROWS        equ     3+36+3          ; ... ground), 3 black lines round him
+BIG_ROWS        equ     3+36+3          ; ... ground), 3 black lines round him;
+RUN_AT          equ     40              ; ... Amos getting out: running from the
+RUN_Y           equ     100             ; ... left edge, out of sight, to the
+                                        ; ... right, in the dark (from the
+                                        ; ... blast's pass RUN_AT, his top line)
 BOOM_F          equ     300             ; the detonation: its frames (5 s),
 DEBRIS_N        equ     72              ; ... bytes thrown a pass,
 FLARES          equ     5               ; ... flares bursting at once,
@@ -659,6 +663,12 @@ en_win:
                 jsr     snd_play
                 jsr     ew_build        ; (big Amos: made while it's dark)
                 clr     ew_on
+                ldd     #0              ; (Amos getting out: off the left,
+                std     er_x            ; ... running soon)
+                ldaa    #RUN_AT
+                staa    er_w
+                clr     er_t
+                inc     er_on
                 ldaa    #FAR_T
                 bsr     ew_wait
                 ldaa    #FAR_T
@@ -701,6 +711,7 @@ en_win:
 ; ew_wait: A passes, Amos hopping
 ew_wait:        staa    ew_n
 -               jsr     en_pass
+                jsr     er_tick
                 bsr     ew_tick
                 dec     ew_n
                 bne     -
@@ -850,6 +861,87 @@ eb_k:           ldaa    ew_b
                 beq     +
                 jmp     eb_row
 +               rts
+; er_tick: Amos getting out, a pass on: quick-stepping right across the
+; dark, his legs changing (no clicks: the blast has the speaker)
+er_tick:        tst     er_on
+                beq     er_r
+                tst     er_w
+                beq     +
+                dec     er_w
+er_r:           rts
++               ldd     er_x            ; (on: quick-step's speed)
+                addd    #SPD_FASTX
+                std     er_x
+                inc     er_t
+                ldaa    er_t
+                cmpa    #STEP_TQ
+                bcs     +
+                clr     er_t
+                com     er_leg
++               ldaa    er_x            ; (his place: 16 pixels off the left
+                lsra                    ; ... at 0; his bytes from col - 1,
+                lsra                    ; ... the one behind him cleared)
+                suba    #5
+                staa    er_c
+                cmpa    #32             ; (past the right edge: gone)
+                blt     +
+                clr     er_on
+                rts
++               ldab    #AF_R0          ; (his picture: running right, this
+                tst     er_leg          ; ... leg, this shift)
+                beq     +
+                ldab    #AF_R1
++               ldaa    #AF_SIZE/2
+                mul
+                asld
+                addd    #amos_pre
+                std     ew_s
+                ldaa    er_x
+                anda    #3
+                ldab    #12*6
+                mul
+                addd    ew_s
+                std     ew_s
+                ldd     #SCREEN+RUN_Y*32
+                std     ew_scr
+                ldaa    #12
+                staa    ew_k
+er_row:         ldx     ew_s            ; (a line: black, his 3 bytes)
+                clr     ew_t
+                ldd     3,x
+                std     ew_t+1
+                ldaa    5,x
+                staa    ew_t+3
+                ldab    #6
+                abx
+                stx     ew_s
+                clrb                    ; (each byte where it's on the screen)
+er_byte:        pshb
+                tba
+                adda    er_c
+                cmpa    #32
+                bcc     +
+                ldx     ew_scr
+                psha
+                tba
+                ldx     #ew_t
+                abx
+                ldaa    0,x
+                ldx     ew_scr
+                pulb
+                abx
+                staa    0,x
++               pulb
+                incb
+                cmpb    #4
+                bne     er_byte
+                ldx     ew_scr
+                ldab    #32
+                abx
+                stx     ew_scr
+                dec     ew_k
+                bne     er_row
+                rts
 ew_hop:         fcb     0,3,6,8,10,11,12,12,11,10,8,6,3,0       ; (his hop: lines up,
                 fcb     0,0,0,0,0,0,0,0,0,0                     ; ... then a rest)
 ew_hop_n        equ     *-ew_hop
@@ -861,6 +953,12 @@ s_w3:           fcc     "IN THE BLAST?"
                 fcb     0
 s_w4:           fcc     "NO ONE KNOWS..."
                 fcb     0
+er_on:          fcb     0               ; (Amos getting out: running,
+er_w:           fcb     0               ; ... passes till he starts,
+er_x:           fdb     0               ; ... his place (pixels+16, fraction),
+er_c:           fcb     0               ; ... his first byte (col - 1, signed),
+er_t:           fcb     0               ; ... his step's passes,
+er_leg:         fcb     0               ; ... his leg)
 ew_on:          fcb     0               ; (Amos up,
 ew_drawn:       fcb     0               ; ... drawn,
 ew_h:           fcb     0               ; ... his hop's pass,
