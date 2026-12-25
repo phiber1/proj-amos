@@ -7,6 +7,7 @@
 
                 jmp     en_launch       ; (OVL_BASE+0: HAZE won: the launch)
                 jmp     en_boom         ; (OVL_BASE+3: Amos caught in the blast)
+                jmp     en_win          ; (OVL_BASE+6: Amos out: won)
 
 EN_FLAME_Y      equ     MISSILE_Y+MISSILE_H     ; (its flame: under it)
 IGNITE_T        equ     60/UPDATE       ; the launch: its ignition's passes,
@@ -19,6 +20,14 @@ EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
 LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
 QUIET_T         equ     60/UPDATE       ; ... the quiet after it
 HOLD_T          equ     120/UPDATE      ; either: the pause before GAME OVER
+FAR_T           equ     180/UPDATE      ; the victory: the blast heard, then quiet,
+CH_T            equ     5               ; ... a letter's passes, typed,
+LINE_T          equ     50              ; ... the pause after a line,
+LAST_T          equ     100             ; ... before the last,
+WON_T           equ     210/UPDATE      ; ... the end held (twice: Amos hopping)
+BIG_X           equ     13              ; ... Amos, three times his size: his
+BIG_Y           equ     124             ; ... left byte, his top line (on the
+BIG_ROWS        equ     3+36+3          ; ... ground), 3 black lines round him
 BOOM_F          equ     300             ; the detonation: its frames (5 s),
 DEBRIS_N        equ     72              ; ... bytes thrown a pass,
 FLARES          equ     5               ; ... flares bursting at once,
@@ -639,3 +648,240 @@ fx_blast:       fcb     24,SND_NOISE    ; the self-destruct: explosions, all low
                 fcb     20,SND_NOISE    ; ... the rumble dying
                 fdb     760,4
                 fcb     0
+
+; en_win: Amos out, the missile destroyed: dark, the blast heard far off;
+; quiet; the words typed, a line at a time, one under another; Amos, big,
+; hopping for joy under them; a while; a new game (no GAME OVER: he won)
+en_win:
+                ldx     #fx_far
+                ldaa    #5
+                jsr     snd_play
+                jsr     ew_build        ; (big Amos: made while it's dark)
+                clr     ew_on
+                ldaa    #FAR_T
+                bsr     ew_wait
+                ldaa    #TXT_WHITE      ; THE MISSILE IS DESTROYED!!! (tall)
+                staa    txt_col
+                inc     ew_dbl
+                ldx     #TXT_AT(28,2)
+                ldd     #s_w1
+                bsr     ew_type
+                clr     ew_dbl
+                inc     ew_on           ; (Amos: up, hopping)
+                ldaa    #LINE_T
+                bsr     ew_wait
+                ldaa    #TXT_ORANGE     ; BUT DID HAZE PERISH
+                staa    txt_col
+                ldx     #TXT_AT(56,6)
+                ldd     #s_w2
+                bsr     ew_type
+                ldaa    #LINE_T
+                bsr     ew_wait
+                ldx     #TXT_AT(66,9)   ; IN THE BLAST?
+                ldd     #s_w3
+                bsr     ew_type
+                ldaa    #LAST_T
+                bsr     ew_wait
+                ldaa    #TXT_WHITE      ; NO ONE KNOWS...
+                staa    txt_col
+                ldx     #TXT_AT(86,8)
+                ldd     #s_w4
+                bsr     ew_type
+                ldaa    #WON_T
+                bsr     ew_wait
+                ldaa    #WON_T
+                bsr     ew_wait
+                clr     lives           ; (a new game: next pass)
+                ldaa    #1
+                staa    over
+                jmp     lair_end
+; ew_wait: A passes, Amos hopping
+ew_wait:        staa    ew_n
+-               jsr     en_pass
+                bsr     ew_tick
+                dec     ew_n
+                bne     -
+                rts
+; ew_type: X = where, D = the line: typed, a letter each CH_T passes (a
+; tick each)
+ew_type:        stx     ew_at
+                std     ew_str
+et_ch:          ldx     ew_str
+                ldaa    0,x
+                beq     et_r
+                inx
+                stx     ew_str
+                ldx     ew_at
+                tst     ew_dbl
+                beq     +
+                jsr     txt_char2
+                bra     ++
++               jsr     txt_char
++               stx     ew_at
+                ldx     #fx_tick
+                ldaa    #3
+                jsr     snd_play
+                ldaa    #CH_T
+                bsr     ew_wait
+                bra     et_ch
+et_r:           rts
+; ew_tick: Amos's hop, a pass on (drawn when he's moved)
+ew_tick:        tst     ew_on
+                beq     et_r
+                ldab    ew_h
+                incb
+                cmpb    #ew_hop_n
+                bcs     +
+                clrb
++               stab    ew_h
+                ldx     #ew_hop
+                abx
+                ldaa    0,x
+                cmpa    ew_up
+                bne     +
+                tst     ew_drawn
+                bne     et_r
++               staa    ew_up
+                inc     ew_drawn
+                nega                    ; (his top: up by the hop)
+                adda    #BIG_Y-3
+; ew_blit: big Amos (his buffer, black round him) at line A
+ew_blit:        ldab    #32
+                mul
+                addd    #SCREEN+BIG_X
+                std     ew_scr
+                ldx     #ew_buf
+                stx     ew_s
+                ldaa    #BIG_ROWS
+                staa    ew_k
+-               ldx     ew_s
+                ldd     0,x
+                std     ew_t
+                ldd     2,x
+                std     ew_t+2
+                ldd     4,x
+                std     ew_t+4
+                ldab    #6
+                abx
+                stx     ew_s
+                ldx     ew_scr
+                ldd     ew_t
+                std     0,x
+                ldd     ew_t+2
+                std     2,x
+                ldd     ew_t+4
+                std     4,x
+                ldab    #32
+                abx
+                stx     ew_scr
+                dec     ew_k
+                bne     -
+                rts
+; ew_build: big Amos made: his standing picture, each pixel 3 across and
+; 3 down, in ew_buf (6 bytes a line, 3 black lines above and below)
+ew_build:       ldx     #ew_buf         ; (all black first)
+-               clr     0,x
+                inx
+                cpx     #ew_buf+BIG_ROWS*6
+                bne     -
+                ldx     #amos_pre+AF_S*AF_SIZE  ; (his rows: 3 mask bytes, 3
+                stx     ew_s            ; ... picture bytes; unshifted: 2)
+                ldx     #ew_buf+3*6
+                stx     ew_scr
+                ldaa    #12
+                staa    ew_k
+eb_row:         ldx     ew_s
+                ldd     3,x
+                std     ew_in
+                ldaa    #8              ; (its 8 pixels,
+                staa    ew_p
+eb_px:          ldaa    ew_in           ; ... each 3 times into ew_t)
+                anda    #$C0
+                staa    ew_b
+                ldd     ew_in
+                asld
+                asld
+                std     ew_in
+                ldab    #3
+                stab    ew_n
+eb_k:           ldaa    ew_b
+                asla
+                rol     ew_t+5
+                rol     ew_t+4
+                rol     ew_t+3
+                rol     ew_t+2
+                rol     ew_t+1
+                rol     ew_t
+                asla
+                rol     ew_t+5
+                rol     ew_t+4
+                rol     ew_t+3
+                rol     ew_t+2
+                rol     ew_t+1
+                rol     ew_t
+                dec     ew_n
+                bne     eb_k
+                dec     ew_p
+                bne     eb_px
+                ldx     ew_scr          ; (the line, 3 times)
+                ldd     ew_t
+                std     0,x
+                std     6,x
+                std     12,x
+                ldd     ew_t+2
+                std     2,x
+                std     8,x
+                std     14,x
+                ldd     ew_t+4
+                std     4,x
+                std     10,x
+                std     16,x
+                ldab    #18
+                abx
+                stx     ew_scr
+                ldx     ew_s
+                ldab    #6
+                abx
+                stx     ew_s
+                dec     ew_k
+                beq     +
+                jmp     eb_row
++               rts
+ew_hop:         fcb     0,3,6,8,10,11,12,12,11,10,8,6,3,0       ; (his hop: lines up,
+                fcb     0,0,0,0,0,0,0,0,0,0                     ; ... then a rest)
+ew_hop_n        equ     *-ew_hop
+s_w1:           fcc     "THE MISSILE IS DESTROYED!!!"
+                fcb     0
+s_w2:           fcc     "BUT DID HAZE PERISH"
+                fcb     0
+s_w3:           fcc     "IN THE BLAST?"
+                fcb     0
+s_w4:           fcc     "NO ONE KNOWS..."
+                fcb     0
+ew_on:          fcb     0               ; (Amos up,
+ew_drawn:       fcb     0               ; ... drawn,
+ew_h:           fcb     0               ; ... his hop's pass,
+ew_up:          fcb     0               ; ... how high,
+ew_dbl:         fcb     0               ; (the line tall,
+ew_at:          fdb     0               ; ... where its next letter goes,
+ew_str:         fdb     0               ; ... that letter,
+ew_n:           fcb     0               ; (counts,
+ew_k:           fcb     0
+ew_p:           fcb     0
+ew_b:           fcb     0               ; (a pixel's bits,
+ew_in:          fdb     0               ; ... a line's pixels,
+ew_s:           fdb     0               ; ... pointers,
+ew_scr:         fdb     0
+ew_t:           rmb     6               ; ... a line made, 6 bytes)
+fx_far:         fcb     6,SND_NOISE     ; the victory: the blast, far off: a
+                fdb     700,0           ; ... dull thud,
+                fcb     40,SND_NOISE    ; ... a long low rumble
+                fdb     760,3
+                fcb     50,SND_NOISE
+                fdb     900,4
+                fcb     0
+fx_tick:        fcb     1,SND_TONE      ; a letter typed: a tick
+                fdb     280,0
+                fcb     0
+ew_buf          equ     LAIR_B          ; (big Amos: over lair B, unused now,
+                                        ; ... put back by lair_end)
