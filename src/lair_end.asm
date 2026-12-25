@@ -687,9 +687,7 @@ en_win:
                 staa    txt_col
                 ldx     #TXT_AT(56,6)
                 ldd     #s_w2
-                bsr     ew_type
-                ldaa    #LINE_T
-                bsr     ew_wait
+                bsr     ew_type         ; (one sentence: on with no pause)
                 ldx     #TXT_AT(66,9)   ; IN THE BLAST?
                 ldd     #s_w3
                 bsr     ew_type
