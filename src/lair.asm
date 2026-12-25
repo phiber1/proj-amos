@@ -142,10 +142,17 @@ lb_at:          staa    ax
                 stab    ay
                 ldaa    #AF_S
                 staa    frame
-                jsr     pace_norm
+                jsr     lr_pace         ; (the self-destruct on: quick-step kept)
                 jsr     shots_clear
                 jsr     robots_off      ; (the guards sent out afresh)
                 rts                     ; (HAZE: in his booth all along)
+
+; lr_pace: Amos's pace in the lair: quick-step once the self-destruct's on
+lr_pace:        ldaa    lr_phase
+                cmpa    #3
+                bne     +
+                jmp     pace_quick
++               jmp     pace_norm
 
 ; lr_step: the finale's course: 0 HAZE going to his booth; 1 the lights
 ; coming up (3 steps); 2 the fight: the countdown, the guards; 3 the booth
@@ -229,9 +236,11 @@ ls_3:           jsr     lr_guards
                 ldaa    #4
                 jmp     sfx
 ls_r3:          rts
-; lr_sd: the booth's last hit: the self-destruct; the way out east open
+; lr_sd: the booth's last hit: the self-destruct; the way out east open;
+; Amos quick-stepping to get out (Mark: fair in the melee)
 lr_sd:          ldaa    #3
                 staa    lr_phase
+                jsr     pace_quick
                 ldaa    #SD_B         ; (shown at once)
                 staa    lr_secs
                 clr     lr_sub

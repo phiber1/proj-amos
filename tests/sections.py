@@ -820,6 +820,21 @@ check('lairend', sd and won and boom, f'third hit: self-destruct {"on, the east 
       f'out by the east: {"won (dark; the words, big Amos; a new game, the tables back)" if won else "NOT WON (dark %s, words %s, Amos %s, room %03d)" % (not any(o[3]), any(o[4]), any(big), o[-2][0])}; '
       f'the countdown out inside: {"the detonation, GAME OVER" if boom else "NOT (phase %d)" % o2[0][0]}')
 
+# lairquick: the self-destruct on (the booth's third hit): Amos quick-
+# stepping to get out (Mark); killed then, back quick-stepping still
+QS = f'{224:02X}{192:02X}'                    # (SPD_FAST, SPD_FASTX)
+LE = f'until:{at("lr_loop")}'
+GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE,
+      f'poke:{at("lr_hits")},02', f'poke:{at("ax")},4C88', 'frames:2', LE, 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+      'mpjoy:0,10', 'frames:30', 'mpjoy:0,00', 'frames:70', LE]
+o = mems(run(GL + [f'mem:{at("lr_phase")},1', f'mem:{at("speed")},2', f'poke:{at("ax")},{50:02X}{118:02X}', 'frames:2', LE,
+                   'mpjoy:0,08', 'frames:60', 'mpjoy:0,00', 'frames:120', LE, 'frames:2', LE,
+                   f'mem:{at("dead")},1', f'mem:{at("deaths")},1', f'mem:{at("speed")},2']))   # (into the fins)
+check('lairquick', o[0][0] == 3 and o[1].hex().upper() == QS and o[2][0] == 0 and o[3][0] > 0 and o[4].hex().upper() == QS,
+      f'the self-destruct on (phase {o[0][0]}): his pace {o[1].hex()} ({"quick-step" if o[1].hex().upper() == QS else "NOT QUICK"}); '
+      f'killed ({o[3][0]} deaths), back: {o[4].hex()} ({"quick-step still" if o[4].hex().upper() == QS else "NOT QUICK"})')
+
 # hifile: the best score in AMOS.HI on the card: read at the start (a bad
 # checksum: none); a game ended with a new best (the score is it): written;
 # a lower score: the card's kept
