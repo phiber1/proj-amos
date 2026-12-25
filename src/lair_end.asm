@@ -18,6 +18,7 @@ FL_MAX          equ     24              ; ... flickering); at most (lit, grown)
 EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
 LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
 QUIET_T         equ     60/UPDATE       ; ... the quiet after it
+HOLD_T          equ     120/UPDATE      ; either: the pause before GAME OVER
 BOOM_F          equ     300             ; the detonation: its frames (5 s),
 DEBRIS_N        equ     72              ; ... bytes thrown a pass,
 FLARES          equ     5               ; ... flares bursting at once,
@@ -34,10 +35,17 @@ en_pass:        jsr     frame_wait
                 ldaa    frame_count
                 staa    pass_t
                 jmp     snd_steps
-; en_over: the show done: GAME OVER (the tables put back, the game's loop)
-en_over:        clr     lives
-                ldaa    #OVER_T
-                staa    over
+; en_over: the show done: a pause (the screen as it was left, quiet),
+; then GAME OVER (the tables put back, the game's loop: a new game after)
+en_over:        jsr     snd_stop
+                clr     en_t
+-               jsr     en_pass
+                inc     en_t
+                ldaa    en_t
+                cmpa    #HOLD_T
+                bne     -
+                clr     lives
+                jsr     dy_over         ; (the bar: GAME OVER, its while)
                 jmp     lair_end
 
 ; en_launch: HAZE won: everything still, the missile's flame grows (its
