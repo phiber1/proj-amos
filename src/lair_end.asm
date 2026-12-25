@@ -21,7 +21,8 @@ QUIET_T         equ     60/UPDATE       ; ... the quiet after it
 BOOM_F          equ     150             ; the detonation: its frames (2.5 s),
 DEBRIS_N        equ     72              ; ... bytes thrown a pass,
 FLARES          equ     3               ; ... flares bursting at once,
-FL_AGE          equ     8               ; ... a flare's passes growing
+FL_AGE          equ     8               ; ... a flare's passes growing,
+FL_BLOBS        equ     12              ; ... its blobs a pass
 
 ; en_pass: a pass's wait (as the game's loop: no catching up), the sound
 ; stepped
@@ -409,9 +410,8 @@ en_rnd:         ldaa    en_r
 en_r:           fcb     $5A             ; (its state)
 
 ; en_flares: the blast's flares, each a pass on: one starting (somewhere
-; in the room, at random), growing (8 rays, white-hot at their tips,
-; orange behind), done (its rays left orange: the debris eats them), a
-; pause, again
+; in the room, at random), growing (a ragged ball of blobs, white-hot
+; young, cooling orange), done (left: the debris eats it), a pause, again
 en_flares:      clr     fl_k
 ef_next:        ldx     #fl_r
                 ldab    fl_k
@@ -422,16 +422,16 @@ ef_next:        ldx     #fl_r
                 bne     ef_grow
                 pshx                    ; (starting: its middle, at random)
                 jsr     en_rnd
-                ldab    #128-24
+                ldab    #128-26
                 mul
-                adda    #12
+                adda    #13
                 pulx
                 staa    FLARES,x        ; (fl_x)
                 pshx
                 jsr     en_rnd
-                ldab    #PLAY-47        ; (its rays: 21 lines up, 23 down,
+                ldab    #PLAY-51        ; (its reach: 24 lines up, 26 down,
                 mul                     ; ... on the screen, above the bar)
-                adda    #22
+                adda    #24
                 pulx
                 staa    2*FLARES,x      ; (fl_y)
                 clra
@@ -448,71 +448,59 @@ ef_grow:        ldab    FLARES,x
                 ldab    fl_k
                 abx
                 staa    0,x
-                ldaa    #FL_AGE         ; (its last tips orange)
-+               psha
-                deca                    ; (behind the tips: orange)
-                bmi     +
-                ldab    #$AA
-                stab    fl_c
-                bsr     fl_star
-+               pula
-                cmpa    #FL_AGE
-                bcc     ef_skip
-                ldab    #$FF            ; (its tips: white)
-                stab    fl_c
-                bsr     fl_star
+                bra     ef_skip
++               jsr     fl_blob         ; (growing: a burst of blobs)
 ef_skip:        inc     fl_k
                 ldaa    fl_k
                 cmpa    #FLARES
                 bne     ef_next
                 rts
-; fl_star: a flare's 8 points at radius A (0 .. FL_AGE-1), color fl_c
-fl_star:        ldx     #fl_dx
+; fl_blob: a flare at radius A (0 .. FL_AGE-1) grown: FL_BLOBS blobs at
+; random within it (a ragged ball), white-hot while it's young, cooling
+; to orange
+fl_blob:        ldx     #fl_dx
                 tab
                 abx
-                ldaa    0,x
-                staa    fl_x1
-                ldaa    FL_AGE,x
-                staa    fl_y1
-                ldaa    2*FL_AGE,x
-                staa    fl_x2
-                ldaa    3*FL_AGE,x
+                ldab    0,x             ; (its reach: across, down, both ways)
+                aslb
+                incb
+                stab    fl_x1
+                ldab    FL_AGE,x
+                aslb
+                incb
+                stab    fl_y1
+                ldab    2*FL_AGE,x      ; (its heat)
+                stab    fl_x2
+                ldaa    #FL_BLOBS
                 staa    fl_y2
-                ldaa    fl_cx           ; (across)
-                adda    fl_x1
-                ldab    fl_cy
+fb_one:         ldab    #$AA            ; (orange, or white: hot)
+                jsr     en_rnd
+                anda    #7
+                cmpa    fl_x2
+                bcc     +
+                ldab    #$FF
++               stab    fl_c
+                jsr     en_rnd          ; (where: across, 0 .. its reach,
+                ldab    fl_x1
+                mul
+                ldab    fl_x1           ; ... less half of it,
+                lsrb
+                sba
+                adda    fl_cx
+                psha
+                jsr     en_rnd          ; ... down)
+                ldab    fl_y1
+                mul
+                ldab    fl_y1
+                lsrb
+                sba
+                adda    fl_cy
+                tab
+                pula
                 bsr     fl_plot
-                ldaa    fl_cx
-                suba    fl_x1
-                ldab    fl_cy
-                bsr     fl_plot
-                ldaa    fl_cx           ; (up and down)
-                ldab    fl_cy
-                addb    fl_y1
-                bsr     fl_plot
-                ldaa    fl_cx
-                ldab    fl_cy
-                subb    fl_y1
-                bsr     fl_plot
-                ldaa    fl_cx           ; (the diagonals)
-                adda    fl_x2
-                ldab    fl_cy
-                addb    fl_y2
-                bsr     fl_plot
-                ldaa    fl_cx
-                suba    fl_x2
-                ldab    fl_cy
-                addb    fl_y2
-                bsr     fl_plot
-                ldaa    fl_cx
-                adda    fl_x2
-                ldab    fl_cy
-                subb    fl_y2
-                bsr     fl_plot
-                ldaa    fl_cx
-                suba    fl_x2
-                ldab    fl_cy
-                subb    fl_y2
+                dec     fl_y2
+                bne     fb_one
+                rts
 ; fl_plot: a point of color fl_c at pixel A (of 128 across), line B: 2
 ; pixels wide, 3 lines tall (the rays solid)
 fl_plot:        psha
@@ -559,10 +547,9 @@ fl_pt:          psha
                 staa    64,x
                 rts
 fl_m:           fcb     $C0,$30,$0C,$03 ; (a pixel's bits in its byte)
-fl_dx:          fcb     0,2,3,5,6,8,9,11        ; (a ray at each radius: across,
-fl_dy:          fcb     0,3,6,9,12,15,18,21     ; ... down,
-fl_ddx:         fcb     0,1,2,3,4,6,6,8         ; ... a diagonal's across,
-fl_ddy:         fcb     0,2,4,6,8,11,13,15      ; ... down)
+fl_dx:          fcb     2,3,5,6,8,9,11,12       ; (its reach at each radius: across,
+fl_dy:          fcb     3,6,9,12,15,18,21,24    ; ... down,
+fl_hot:         fcb     7,6,5,3,2,1,1,0         ; ... its heat: white in 8)
 fl_r:           fcb     0,0,0           ; (each flare's radius: below 0 pausing,
 fl_x:           fcb     0,0,0           ; ... its middle: across,
 fl_y:           fcb     0,0,0           ; ... down)
