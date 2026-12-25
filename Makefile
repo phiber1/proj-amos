@@ -17,6 +17,10 @@
 #   make run CPPDEFS="-DSLIT_SPD=7"   the challenges' slits faster (quarter-
 #                        lines a frame; 6 normal); -DSLIT_H=n their height,
 #                        -DCW_COOL=n the knock-back (frames)
+#   make run CPPDEFS="-DLAUNCH_S=20"  the lair's launch countdown (seconds,
+#                        30 normal); -DSD_S=n the self-destruct's (10);
+#                        -DGUARD_T=n a fallen guard's return (frames, 60)
+#                        (several at once: CPPDEFS="-DSTART_AT=126 -DLAUNCH_S=20")
 
 ENGINE  ?= engine
 VMC10   ?= $(HOME)/vmc10-linux

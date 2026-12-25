@@ -19,17 +19,20 @@ LAIR_IN         equ     8               ; Amos's way back in: clear of the seal,
 BACK_X          equ     40              ; ... or, dead further in, back over the
 BACK_TOP        equ     84*256+24       ; ... missile's top right (round it),
 BACK_LOW        equ     60*256+130      ; ... or under it (straight on)
-                ifndef  GUARD_T
-GUARD_T         equ     60/UPDATE       ; a guard fallen: the next of its kind a
-                endif                   ; ... second later (passes)
-                ifndef  LAUNCH_S
-LAUNCH_S        equ     $30             ; the launch's countdown (BCD seconds)
-                endif
+#ifndef GUARD_T
+#define GUARD_T 60                      /* a guard fallen: the next of its kind GUARD_T frames later (60: a second) */
+#endif
+GUARD_P         equ     GUARD_T/UPDATE  ; ... (passes)
+#ifndef LAUNCH_S
+#define LAUNCH_S 30                     /* the launch's countdown (seconds, 1-98) */
+#endif
+LAUNCH_B        equ     ((LAUNCH_S+1)/10)*16+(LAUNCH_S+1)#10 ; ... plus one (shown at once), BCD
 BOOTH_HITS      equ     3               ; hits on the booth: the self-destruct
 FLASH_T         equ     3               ; a hit's flash: passes
-                ifndef  SD_S
-SD_S            equ     $10             ; the self-destruct's countdown (BCD s)
-                endif
+#ifndef SD_S
+#define SD_S 10                         /* the self-destruct's countdown (seconds, 1-98) */
+#endif
+SD_B            equ     ((SD_S+1)/10)*16+(SD_S+1)#10 ; ... plus one, BCD
 END_T           equ     150/UPDATE      ; the end's show: passes before GAME OVER
 
 lair:
@@ -182,7 +185,7 @@ ls_1:           cmpa    #1
                 bne     ls_r
                 inc     lr_phase        ; (lit: on to the fight, Amos free)
                 clr     lair_hold
-                ldaa    #LAUNCH_S+1     ; (its countdown from LAUNCH_S, shown
+                ldaa    #LAUNCH_B     ; (its countdown from LAUNCH_S, shown
                 staa    lr_secs         ; ... at once)
                 clr     lr_sub
                 rts
@@ -229,7 +232,7 @@ ls_r3:          rts
 ; lr_sd: the booth's last hit: the self-destruct; the way out east open
 lr_sd:          ldaa    #3
                 staa    lr_phase
-                ldaa    #SD_S+1         ; (shown at once)
+                ldaa    #SD_B         ; (shown at once)
                 staa    lr_secs
                 clr     lr_sub
                 jsr     lr_flip
@@ -411,7 +414,7 @@ lg_kind:        staa    lg_k
                 bra     lg_nk
 +               tst     0,x             ; (one short: its second starts,
                 bne     +               ; ... then counts down)
-                ldaa    #GUARD_T+1
+                ldaa    #GUARD_P+1
                 staa    0,x
 +               dec     0,x
                 bne     lg_nk
