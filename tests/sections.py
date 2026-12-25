@@ -835,6 +835,19 @@ check('lairquick', o[0][0] == 3 and o[1].hex().upper() == QS and o[2][0] == 0 an
       f'the self-destruct on (phase {o[0][0]}): his pace {o[1].hex()} ({"quick-step" if o[1].hex().upper() == QS else "NOT QUICK"}); '
       f'killed ({o[3][0]} deaths), back: {o[4].hex()} ({"quick-step still" if o[4].hex().upper() == QS else "NOT QUICK"})')
 
+# lairlives: into the lair with fewer than seven lives: seven (Mark: lucky
+# seven, six in reserve, shown); with more: as many as he had
+LE = f'until:{at("lr_loop")}'
+def lair_lives(n):
+    o = mems(run(['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("lives")},{n:02X}', f'poke:{at("room")},7E',
+                  f'poke:{at("ex")},7651', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08',
+                  'frames:20', 'mpjoy:0,00', 'frames:60', LE, f'mem:{at("lives")},1',
+                  f'mem:{0x4000 + 3*32 + 25:04X},7']))
+    return o[0][0], o[1]
+(l2, c2), (l9, c9) = lair_lives(2), lair_lives(9)
+check('lairlives', l2 == 7 and l9 == 9 and any(c2),
+      f'in with 2: {l2} lives{" (the corner shows them)" if any(c2) else " (THE CORNER EMPTY)"}; in with 9: {l9}')
+
 # hifile: the best score in AMOS.HI on the card: read at the start (a bad
 # checksum: none); a game ended with a new best (the score is it): written;
 # a lower score: the card's kept

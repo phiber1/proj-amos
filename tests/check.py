@@ -130,6 +130,8 @@ emulator (its tests/headless); make check runs it.
            on the line next to the wall's)
   lairquick the self-destruct on: Amos quick-stepping out; killed then,
            back quick-stepping still
+  lairlives into the lair with fewer than seven lives: seven (six in
+           reserve, shown); with more: as many as he had
   hifile   the best score in AMOS.HI on the card: read at the start (a
            bad one ignored), a new best written when a game ends, a lower
            score leaving it as it was

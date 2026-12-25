@@ -34,8 +34,16 @@ FLASH_T         equ     3               ; a hit's flash: passes
 #endif
 SD_B            equ     ((SD_S+1)/10)*16+(SD_S+1)#10 ; ... plus one, BCD
 END_T           equ     150/UPDATE      ; the end's show: passes before GAME OVER
+LAIR_LIVES      equ     7               ; lives in it at least (Mark: lucky seven)
 
 lair:
+                ldaa    lives           ; (Mark: an escape room, hard: seven
+                cmpa    #LAIR_LIVES     ; ... lives, six in reserve, if he's
+                bcc     +               ; ... fewer: enough to work it out)
+                ldaa    #LAIR_LIVES
+                staa    lives
+                jsr     st_lives
++
                 ldaa    #LAIR_IN        ; (his way back in: clear of the seal,
                 staa    ex              ; ... and he too, if he's in its reach:
                 cmpa    ax              ; ... the seal drawn again once he's
