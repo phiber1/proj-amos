@@ -14,7 +14,6 @@ LIFT_ACC1       equ     6               ; ... its climb: first slow (gain a pass
 LIFT_D1         equ     32              ; ... 1/128 line) for its first lines,
 LIFT_ACC        equ     20              ; ... then shooting off (1/16 line),
 FL_FLY          equ     20              ; ... its flame's rows climbing (2 more
-FL_TIP          equ     7               ; ... its point's rows,
 FL_MAX          equ     24              ; ... flickering); at most (lit, grown)
 EYES_T          equ     8               ; ... HAZE's eyes: passes a flash,
 LAUGH_T         equ     120/UPDATE      ; ... his laugh's passes,
@@ -137,13 +136,17 @@ el_laugh:       jsr     en_pass
                 jmp     en_over
 
 ; en_flame: A rows of flame from line B down, its colors by the pass
-; (orange, blue, flickering), in bytes 15-16 (the missile's middle),
-; as wide as the nozzle (4 pixels), its last FL_TIP rows 2: a point
+; (orange, blue, flickering), in bytes 15-16 (the missile's middle): out
+; of the nozzle 4 pixels wide, flaring to 6, then 8, its end rounded to a
+; point (its width: the narrower of the two, by its row from the top and
+; the rows left)
 en_flame:
                 staa    cnt
+                clr     ef_i
 ef_up:          cmpb    #$C0            ; (rows above the screen: a signed
                 bcs     ef_row          ; ... line, -64 .. -1: skipped)
                 incb
+                inc     ef_i
                 dec     cnt
                 bne     ef_up
                 rts
@@ -159,25 +162,46 @@ ef_row:         cmpb    #PLAY
                 bitb    #1
                 beq     +
                 ldaa    #$55
-+               tab
-                anda    #$0F            ; (as wide as its nozzle: 4 pixels,
-                andb    #$F0            ; ... then its last rows 2: a point)
-                psha
-                ldaa    cnt
-                cmpa    #FL_TIP+1
-                pula
-                bcc     +
-                anda    #$03
-                andb    #$C0
-+               staa    MISSILE_X/4+1,x
++               staa    tmp
+                pshx
+                ldab    ef_i            ; (its width from the top,
+                cmpb    #10
+                bls     +
+                ldab    #10
++               ldx     #ef_top
+                abx
+                ldaa    0,x
+                ldab    cnt             ; ... from the end: the narrower)
+                cmpb    #5
+                bls     +
+                ldab    #5
++               ldx     #ef_bot-1
+                abx
+                cmpa    0,x
+                bls     +
+                ldaa    0,x
++               asla
+                tab
+                ldx     #ef_w
+                abx
+                ldd     0,x
+                anda    tmp
+                andb    tmp
+                pulx
+                staa    MISSILE_X/4+1,x
                 stab    MISSILE_X/4+2,x
                 clr     MISSILE_X/4,x   ; (beside it: black, the fins it
                 clr     MISSILE_X/4+3,x ; ... climbed from not left behind)
                 pulb
                 incb
+                inc     ef_i
                 dec     cnt
                 bne     ef_row
 ef_r:           rts
+ef_top:         fcb     1,1,1,1,1,2,2,2,2,2,3   ; (by its row from the top: 4, 6, 8 pixels)
+ef_bot:         fcb     0,1,2,2,3       ; (by the rows left: 2, 4, 6, 6, 8)
+ef_w:           fdb     $03C0,$0FF0,$3FFC,$FFFF ; (2, 4, 6, 8 pixels, centered)
+ef_i:           fcb     0               ; (its row from the top)
 
 ; en_missile: the missile at line en_y (its top: rows above the screen
 ; skipped), its flame under it, the lines between its new bottom (and
