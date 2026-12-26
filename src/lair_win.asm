@@ -34,7 +34,8 @@ ew_pass:        jsr     frame_wait
                 jmp     snd_steps
 
 ; en_win: Amos out, the missile destroyed: dark, the whole blast heard;
-; quiet; the words typed, a line at a time, one under another; Amos, big,
+; quiet; the final score in the corner, the words typed, a line at a
+; time, one under another; Amos, big,
 ; hopping for joy under them a while, stopped; the last line, a pause;
 ; then the end (ew_out)
 en_win:
@@ -53,6 +54,13 @@ en_win:
                 bsr     ew_wait
                 ldaa    #FAR_T
                 bsr     ew_wait
+                ldaa    #TXT_ORANGE     ; (the final score: the top left, in
+                staa    txt_col         ; ... its orange as in play: Mark)
+                ldaa    #3
+                staa    tx_n
+                ldx     #TXT_AT(4,1)
+                ldd     #score
+                jsr     txt_bcd
                 ldaa    #TXT_WHITE      ; THE MISSILE IS DESTROYED!!! (tall)
                 staa    txt_col
                 inc     ew_dbl

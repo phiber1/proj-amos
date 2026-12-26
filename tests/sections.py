@@ -921,7 +921,9 @@ for step in range(400):
 while cmds[-1] == LE:
     cmds.pop()
 top, words = mems(run(cmds + ['frames:700', f'mem:{0x4000:04X},{20 * 32}', f'mem:{0x4000 + 28 * 32:04X},320'], robots=True))
-words = words if not any(top) else b''         # (the victory's screen: dark above its words, no corners)
+corner = any(top[r * 32 + c] for r in range(20) for c in range(8))       # (the final score, top left)
+words = words if corner and not any(top[r * 32 + c] for r in range(20) for c in range(8, 32)) else b''
+                                                # (the victory's screen: its score's corner, dark across the rest)
 won = won and any(words)
 check('lairsolve', won and aimed == 3 and deaths <= 6,
       f'{"out" if won else "NOT OUT"} after {step} moves, the booth hit {aimed} of 3 times from over the missile\'s tip, '
