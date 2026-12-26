@@ -186,6 +186,7 @@ lr_light:       fcb     0               ; ... the lights' steps,
 lr_mask:        fcb     0               ; ... their mask,
 lt_y:           fcb     0               ; ... (lr_touch: a run's lines)
 lt_y2:          fcb     0               ; ... and the next's first,
+lr_bw:          fcb     0               ; (the bar: 1 the launch's written, 2 the self-destruct's)
 lr_secs:        fcb     0               ; ... the countdown (BCD), a second's
 lr_sub:         fcb     0               ; ... passes left,
 lg_k:           fcb     0               ; ... (a guard's kind, its spot),

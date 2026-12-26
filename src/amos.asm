@@ -550,6 +550,9 @@ rsh_sn:         ldab    #SHREC
                 clr     rh_nopts
                 tap
                 rts
+rd_live         rmb     4*MAXR          ; (robots_draw: the live ones: slot, x,
+rd_lend         rmb     2               ; ... y, picture; the list's end: here,
+                                        ; ... the variables' area full)
                 LOW_CHECK
 
 ; ---------------------------------------------------------------- start
@@ -678,12 +681,6 @@ lp_draw:        jsr     chal_step       ; (the slits down a line)
                 inx
                 cpx     #prof+24
                 bne     -
-                ldaa    frame_count
-                staa    profmax+24
-                ldaa    snd_pri
-                staa    profmax+25
-                ldaa    dead
-                staa    profmax+26
 +
                 endif
 lp_end:         jmp     loop
@@ -1482,7 +1479,7 @@ sfl_skp:        ldx     shp
                 abx
                 cpx     #shots+NSHOTS*SHREC
                 bne     sfl_next
-                jsr     haze_flip       ; (HAZE the same)
+                jsr     haze_flipg      ; (HAZE the same)
                 ldx     sfl_save
                 stx     shp
                 rts
@@ -2717,7 +2714,7 @@ status:
                 jsr     st_lives
                 jmp     st_keys
 st_score:
-                jsr     haze_flip       ; (HAZE off the corner a moment)
+                jsr     haze_corner     ; (HAZE off the corner a moment)
                 ldx     #SCREEN+1*32    ; the score's corner: black
                 ldab    #20
 -               clr     0,x
@@ -2747,9 +2744,9 @@ st_score:
                 ldx     #TXT_AT(12,1)
                 ldd     #score
                 jsr     txt_bcd
-                jmp     haze_flip
+                jmp     haze_corner
 st_lives:
-                jsr     haze_flip       ; (HAZE off the corner a moment)
+                jsr     haze_corner     ; (HAZE off the corner a moment)
                 ldx     #SCREEN+1*32+25 ; lives in reserve (but the one playing):
                 jsr     st_clear        ; ... black, then a little Amos each
                 clr     tmp
@@ -2766,7 +2763,7 @@ st_lives:
                 jsr     pic_at
                 inc     tmp
                 bra     -
-+               jmp     haze_flip
++               jmp     haze_corner
 st_keys:
                 ldx     #SCREEN+KEYS_Y*32+KEYS_B ; the keys held: in the bar, between
                 ldab    #OBJ_H          ; ... the room's number and the area's,
@@ -4338,94 +4335,113 @@ rdn_clr:        clr     0,x             ; ... old, drawn again too, after it:
                 inx                     ; ... its drawing, its halo, would leave
                 decb                    ; ... them part wiped, robots going
                 bne     rdn_clr         ; ... through each other)
-                clr     rdn_i
-rdn_iloop:      ldaa    rdn_i
-                ldab    #OBJ_SIZE
-                mul
-                addd    #robs
-                std     rdn_pi
-                ldaa    rdn_i
-                ldab    #3
-                mul
-                addd    #rd_tab
-                std     rdn_ti
-                ldx     rdn_pi
-                ldd     O_SPR,x
-                beq     rdn_in2
+                ldx     #rd_live        ; (the live robots listed once: slot,
+                stx     rd_lend         ; ... place, picture; then only they
+                ldx     #robs           ; ... paired)
+                clr     rdn_j
+rdg_loop:       ldd     O_SPR,x
+                beq     rdg_next
                 subd    #rnone_dsc
-                bne     rdn_live
-rdn_in2:        jmp     rdn_inext
-rdn_live:       ldaa    O_X,x           ; (changed?)
-                staa    rdn_nx
-                ldaa    O_Y,x
-                staa    rdn_ny
+                beq     rdg_next
                 ldaa    O_SPR+1,x
                 staa    rdn_s
-                ldx     rdn_ti
-                ldaa    0,x
-                staa    rdn_ox
-                ldab    1,x
-                stab    rdn_oy
-                cmpa    rdn_nx
-                bne     rdn_chg
-                cmpb    rdn_ny
-                bne     rdn_chg
-                ldaa    2,x
-                cmpa    rdn_s
-                beq     rdn_in2
-rdn_chg:        clr     rdn_j           ; (each other robot near it)
-                ldx     #robs
-rdn_jloop:      ldaa    rdn_j
-                cmpa    rdn_i
-                beq     rdn_jnext
-                ldd     O_SPR,x
-                beq     rdn_jnext
-                subd    #rnone_dsc
-                beq     rdn_jnext
-                ldaa    rdn_j           ; (at its new place: only one drawn
-                cmpa    rdn_i           ; ... after it, in front, needs it;
-                bcs     rdn_old         ; ... one before it is behind it)
                 ldaa    O_X,x
-                suba    rdn_nx
-                adda    #10
-                cmpa    #21
-                bcc     rdn_old
-                ldaa    O_Y,x
-                suba    rdn_ny
-                adda    #14
-                cmpa    #29
-                bcs     rdn_mark
-rdn_old:        ldaa    rdn_ox          ; (its old place: never drawn, none)
-                cmpa    #$FF
-                beq     rdn_jnext
-                ldaa    O_X,x
-                suba    rdn_ox
-                adda    #10
-                cmpa    #21
-                bcc     rdn_jnext
-                ldaa    O_Y,x
-                suba    rdn_oy
-                adda    #14
-                cmpa    #29
-                bcc     rdn_jnext
-rdn_mark:       pshx
-                ldx     #rd_near
-                ldab    rdn_j
-                abx
-                inc     0,x
+                ldab    O_Y,x
+                pshx
+                ldx     rd_lend
+                std     1,x
+                ldaa    rdn_s
+                staa    3,x
+                ldaa    rdn_j
+                staa    0,x
+                inx
+                inx
+                inx
+                inx
+                stx     rd_lend
                 pulx
-rdn_jnext:      ldab    #OBJ_SIZE
+rdg_next:       ldab    #OBJ_SIZE
                 abx
                 inc     rdn_j
                 ldaa    rdn_j
                 cmpa    #MAXR
-                bne     rdn_jloop
-rdn_inext:      inc     rdn_i
-                ldaa    rdn_i
-                cmpa    #MAXR
-                beq     +
-                jmp     rdn_iloop
-+
+                bne     rdg_loop
+                ldx     #rd_live        ; (each live one changed: the others
+rdi_loop:       cpx     rd_lend         ; ... near its new place, or its old)
+                bne     +
+                jmp     rdi_done
++               stx     rdn_pi
+                ldaa    0,x
+                staa    rdn_i
+                ldaa    1,x
+                staa    rdn_nx
+                ldaa    2,x
+                staa    rdn_ny
+                ldaa    3,x
+                staa    rdn_s
+                ldaa    rdn_i           ; (its record: slot * 3)
+                ldab    #3
+                mul
+                ldx     #rd_tab
+                abx
+                ldaa    0,x             ; (changed?)
+                staa    rdn_ox
+                ldab    1,x
+                stab    rdn_oy
+                cmpa    rdn_nx
+                bne     rdi_chg
+                cmpb    rdn_ny
+                bne     rdi_chg
+                ldaa    2,x
+                cmpa    rdn_s
+                beq     rdi_next
+rdi_chg:        ldx     #rd_live
+rdj_loop:       ldaa    0,x             ; (each other robot near it)
+                cmpa    rdn_i
+                beq     rdj_next
+                bcs     rdj_old         ; (at its new place: only one drawn
+                ldaa    1,x             ; ... after it, in front, needs it;
+                suba    rdn_nx          ; ... one before it is behind it)
+                adda    #10
+                cmpa    #21
+                bcc     rdj_old
+                ldaa    2,x
+                suba    rdn_ny
+                adda    #14
+                cmpa    #29
+                bcs     rdj_mark
+rdj_old:        ldaa    rdn_ox          ; (its old place: never drawn, none)
+                cmpa    #$FF
+                beq     rdj_next
+                ldaa    1,x
+                suba    rdn_ox
+                adda    #10
+                cmpa    #21
+                bcc     rdj_next
+                ldaa    2,x
+                suba    rdn_oy
+                adda    #14
+                cmpa    #29
+                bcc     rdj_next
+rdj_mark:       ldab    0,x
+                pshx
+                ldx     #rd_near
+                abx
+                inc     0,x
+                pulx
+rdj_next:       inx
+                inx
+                inx
+                inx
+                cpx     rd_lend
+                bne     rdj_loop
+rdi_next:       ldx     rdn_pi
+                inx
+                inx
+                inx
+                inx
+                jmp     rdi_loop
+rdi_done:
                 clr     rdk             ; then each: drawn if changed or near
                 ldx     #robs
                 stx     rp_
@@ -5887,6 +5903,12 @@ haze_off:
                 beq     hzf_r
                 clr     hz_on
                 jmp     hz_xor_at
+haze_flipg:     tst     hz_goal         ; (in his booth, the lair's: nothing
+                bne     hzf_r           ; ... round him to make way for: as
+                bra     haze_flip       ; ... shots_hide leaves him)
+haze_corner:    ldaa    hz_y            ; (the corners: HAZE flipped only if
+                cmpa    #21             ; ... he's up by them: rows 1-20; else
+                bcc     hzf_r           ; ... two whole redraws for nothing)
 haze_flip:
                 tst     hz_on
                 beq     hzf_r
@@ -6857,7 +6879,7 @@ cyc0            rmb     2               ; (the tests: a pass's start,
 cycmax          rmb     2               ; ... the longest pass's cycles)
 prof            rmb     24
 pskip           rmb     1
-profmax         rmb     28
+profmax         rmb     24
 sndtest         rmb     2               ; (the tests: a sound to play)
 tc_m0           rmb     1               ; (touch: the first byte's pixels,
 tc_m1           rmb     1               ; ... the last's, the bytes after
@@ -6971,7 +6993,6 @@ rdk             rmb     1               ; ... each's number,
 rdn_i           rmb     1               ; ... (the marking: one changed,
 rdn_j           rmb     1               ; ... another,
 rdn_pi          rmb     2               ; ... its robot,
-rdn_ti          rmb     2               ; ... its last drawing,
 rdn_nx          rmb     1               ; ... where it is,
 rdn_ny          rmb     1
 rdn_s           rmb     1               ; ... its picture,

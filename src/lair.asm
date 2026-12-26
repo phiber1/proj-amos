@@ -359,26 +359,36 @@ lr_flip:        ldaa    hz_on
 
 ; lr_bar: the bar: the countdown, COUNTDOWN TO LAUNCH: nn, centered
 lr_bar:
-                jsr     bar_clear
                 ldaa    #TXT_ORANGE
                 staa    txt_col
+                ldaa    lr_bw           ; (written already: its digits only;
+                cmpa    #1              ; ... clearing the bar is half a frame)
+                beq     +
+                ldaa    #1
+                staa    lr_bw
+                jsr     bar_clear
                 ldx     #TXT_AT(BAR_Y,(32-23)/2)
                 ldd     #s_launch
                 jsr     txt_str
-                ldaa    #1
++               ldaa    #1
                 staa    tx_n
                 ldx     #TXT_AT(BAR_Y,(32-23)/2+21)
                 ldd     #lr_secs
                 jmp     txt_bcd
 ; sd_bar: the bar: SELF DESTRUCT: nn, centered, white
 sd_bar:
-                jsr     bar_clear
                 ldaa    #TXT_WHITE
                 staa    txt_col
+                ldaa    lr_bw           ; (as lr_bar)
+                cmpa    #2
+                beq     +
+                ldaa    #2
+                staa    lr_bw
+                jsr     bar_clear
                 ldx     #TXT_AT(BAR_Y,(32-17)/2)
                 ldd     #s_sd
                 jsr     txt_str
-                ldaa    #1
++               ldaa    #1
                 staa    tx_n
                 ldx     #TXT_AT(BAR_Y,(32-17)/2+15)
                 ldd     #lr_secs
