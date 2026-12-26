@@ -31,6 +31,8 @@
 #define SND_PW 1                        /* pulse-width tones: plucks (the jingles) */
 #define SND_MIX 1                       /* noise with a tone in it: the death */
 #define OBJ_EXTRA 4                     /* a robot's own bytes: see R_TYPE */
+#define SPR_ART_ONLY 1                  /* (the engine's mono entries, txt_str2: */
+#define TXT_NO_STR2 1                   /* ... never called here, left out) */
 #include "layout.inc"
 
 ; (the tests' profile: each stage of a pass timed, the longest pass's
@@ -557,46 +559,8 @@ start:          sei
                 ldaa    #$FF
                 staa    P1DDR           ; keyboard column strobes are outputs
                 jsr     gfx_init
-                clr     deaths
-                clr     dead
-                clr     respawn
-                clr     goto
-                clr     steps
-                ldaa    #1              ; (his first step at once)
-                staa    step_t
-                clr     prevjoy
-                clr     aiming
-                clr     aimdir
-                clr     aimrel
-                ldx     #shots          ; no shots
-                ldab    #NSHOTS*SHREC
--               clr     0,x
-                inx
-                decb
-                bne     -
-                clr     axf
-                clr     ayf
-                jsr     pace_norm
-                ldaa    #$FF            ; (nothing drawn yet: all of the first room)
-                staa    drawn_area
-                ldaa    #AF_X           ; (nothing of him drawn yet)
-                staa    dfr
-                staa    frame
-                ldx     #robs           ; the robots' table: all free
--               clr     0,x
-                inx
-                cpx     #robs_end
-                bne     -
-                ldd     FRC             ; (the dice: never zero)
-                orab    #1
-                std     seed
-                clr     hiscore
-                clr     hiscore+1
-                clr     hiscore+2
-                clr     ob_on           ; (nothing on the screen yet: no object,
-                clr     gate_on         ; ... gate, walls to erase)
-                clr     chal_on
-                clr     hz_on
+                ldaa    #1              ; (the power-on's settings: the new
+                staa    ng_cold         ; ... game's overlay makes them, once)
                 jsr     new_game
                 jsr     frame_init
 loop:           jsr     frame_wait      ; a pass every UPDATE frames (from
@@ -6414,11 +6378,6 @@ fx_stun:        ; HAZE shot: stunned, and mad: a low grunt, "hmph!"
                 fcb     4,SND_TONE
                 fdb     3000,250
                 fcb     0
-fx_stun2:       ; (or a low growl: noise in a low tone)
-                fcb     6,SND_NOISE|SND_MIXT
-                fdb     250,0
-                fcb     14,0
-                fcb     0
 fx_die:         ; Amos's death: electrocuted, "tak-tak-tak..." (double time)
                 rept    DIE_N           ; (its bursts as his flashes: see
                 fcb     2,SND_NOISE|SND_MIXT    ; ... die_flash; a tone in the
@@ -6465,6 +6424,46 @@ LAIR_B_LEN      equ     kh_room-wall_col
 ; of the placements tools/world.py proved solvable, picked at random)
                 OVL_BEGIN OV_NEWGAME
 ov_newgame:
+                tst     ng_cold         ; power-on: the game's state made, once
+                beq     ng_warm         ; ... (here, not in the program: it
+                clr     ng_cold         ; ... runs once)
+                clr     deaths
+                clr     dead
+                clr     respawn
+                clr     goto
+                clr     steps
+                ldaa    #1              ; (his first step at once)
+                staa    step_t
+                clr     prevjoy
+                clr     aimdir
+                clr     aimrel
+                ldx     #shots          ; no shots
+                ldab    #NSHOTS*SHREC
+-               clr     0,x
+                inx
+                decb
+                bne     -
+                clr     axf
+                clr     ayf
+                jsr     pace_norm
+                ldaa    #AF_X           ; (nothing of him drawn yet)
+                staa    dfr
+                ldx     #robs           ; the robots' table: all free
+-               clr     0,x
+                inx
+                cpx     #robs_end
+                bne     -
+                ldd     FRC             ; (the dice: never zero)
+                orab    #1
+                std     seed
+                clr     hiscore
+                clr     hiscore+1
+                clr     hiscore+2
+                clr     ob_on           ; (nothing on the screen yet: no object,
+                clr     gate_on         ; ... gate, walls to erase)
+                clr     chal_on
+                clr     hz_on
+ng_warm:
                 jsr     hn_new          ; (the last game's best: saved; the
                 jsr     hn_load         ; ... card's: read, kept if higher)
                 clr     klatch          ; (no key pressed in the last game's end
@@ -6879,6 +6878,7 @@ numbuf          rmb     4               ; (the room's number, as text)
 score           rmb     3               ; the score (BCD: 6 digits),
 hiscore         rmb     3               ; ... the high score,
 lives           rmb     1               ; ... lives,
+ng_cold         rmb     1               ; (power-on: its settings still to make)
 held            rmb     2               ; ... the keys held (a bit each: keys 0-7
                                         ; ... the second byte, 8 the first),
 opened          rmb     2               ; ... the keyholes opened (the same),

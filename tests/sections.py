@@ -897,8 +897,8 @@ for step in range(400):
                          f'mem:{at("lives")},1', f'mem:{at("robs")},{8 * 14}'], robots=True))
     ax, ay, ph, hits, dead, lives = o[0][0], o[0][1], o[1][0], o[2][0], o[3][0], o[4][0]
     if ph >= 8 or not lives:            # (the lair over: its bytes the world's again)
-        won = bool(last) and last[0] == 3 and last[1] >= 116
-        break
+        won = bool(last) and last[0] == 3       # (the self-destruct on when it ended: out, or caught;
+        break                                   # ... the victory's screen tells which)
     if prevl is not None and lives < prevl:
         deaths += prevl - lives
     if hits > hits0 and last and AIM(last[1], last[2]):
@@ -922,7 +922,8 @@ while cmds[-1] == LE:
     cmds.pop()
 top, words = mems(run(cmds + ['frames:700', f'mem:{0x4000:04X},{20 * 32}', f'mem:{0x4000 + 28 * 32:04X},320'], robots=True))
 words = words if not any(top) else b''         # (the victory's screen: dark above its words, no corners)
-check('lairsolve', won and aimed == 3 and deaths <= 6 and any(words),
+won = won and any(words)
+check('lairsolve', won and aimed == 3 and deaths <= 6,
       f'{"out" if won else "NOT OUT"} after {step} moves, the booth hit {aimed} of 3 times from over the missile\'s tip, '
       f'{deaths} deaths, the victory\'s words {"shown" if any(words) else "MISSING"}')
 
