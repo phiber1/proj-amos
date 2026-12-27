@@ -314,7 +314,7 @@ cc_draw:        bsr     cls
                 ldaa    cc_c            ; (the other color)
                 eora    #$FF
                 staa    txt_col
-                ldx     #TXT_AT(142,6)
+                ldx     #TXT_AT(142,9)
                 ldd     #s_cc3
                 jmp     txt_str
 
@@ -385,7 +385,7 @@ s_cc1:          fcc     "THIS BLOCK SHOULD BE ORANGE"
                 fcb     0
 s_cc2:          fcc     "IF IT IS BLUE, PRESS C TO SWAP"
                 fcb     0
-s_cc3:          fcc     "ANOTHER KEY CONTINUES"
+s_cc3:          fcc     "PRESS ANY KEY"
                 fcb     0
 tt_sw:          fcb     0               ; (the colors swapped,
 cc_prev:        fcb     0               ; ... C as last seen, the block's)
