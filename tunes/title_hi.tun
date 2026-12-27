@@ -1,0 +1,185 @@
+# title_hi.tun: the title's music, its high register (the masters: marion_title3_carry):
+# A (bars 1-16), then (mark: the screens' flip, in its closing rest) B (17-24), A from bar 9
+# Gounod's Funeral March of a Marionette, the arrangement and edits Mark's
+vol 1
+carry
+D4        500
+D5        210
+-         40
+F4 D5     210
+-         40
+F4 CS5    250
+B4        250
+E4 CS5    500
+D5        250
+E5        500
+A3        250
+D3        500
+D5        210
+-         40
+F4 D5     210
+-         40
+F4 CS5    250
+B4        250
+E4 CS5    500
+D5        250
+E5        500
+A3        250
+D3        500
+F5        250
+CS4 A5    460
+-         40
+CS4 G5    250
+D4 F5     500
+A5        250
+E4 C6     460
+-         40
+E4 AS5    250
+F4 A5     500
+C6        250
+GS4 E6    460
+-         40
+GS4 D6    250
+A4 CS6    210
+-         40
+A4 AS5    250
+A5        250
+G5        250
+F5        250
+E5        250
+D4        500
+D5        210
+-         40
+F4 D5     210
+-         40
+F4 CS5    250
+B4        250
+E4 CS5    500
+D5        250
+E5        500
+A3        250
+D3        500
+D5        210
+-         40
+F4 D5     210
+-         40
+F4 CS5    250
+B4        250
+E4 CS5    500
+D5        250
+E5        500
+A3        250
+D3        500
+A5        250
+E4 C6     460
+-         40
+E4 AS5    250
+F4 A5     210
+-         40
+F4 G5     250
+F5        250
+G4 DS5    210
+-         40
+G4 G5     250
+AS5       250
+A3 D5     210
+-         40
+A3 CS5    250
+D5        250
+A3 E5     500
+F5        250
+A3 E5     750
+D4 D5     500
+-         250
+mark tune_hi_b
+A3 A5     460
+-         40
+A3 A5     210
+-         40
+CS4 A5    250
+CS4 GS5   250
+CS4 A5    250
+D4 CS6    500
+D4 B5     210
+-         40
+D4 A5     500
+D4 GS5    250
+A3 A5     460
+-         40
+A3 A5     210
+-         40
+CS4 A5    250
+CS4 GS5   250
+CS4 A5    250
+D4 CS6    500
+D4 B5     210
+-         40
+D4 A5     500
+D4 GS5    250
+A3 A5     460
+-         40
+A3 A5     250
+F4 AS5    250
+F4 C6     250
+F4 D6     250
+E4 E6     500
+E4 A5     250
+F4 AS5    250
+F4 C6     250
+F4 D6     250
+E4 E6     500
+E4 A5     210
+-         40
+D4 A5     250
+D4 G5     250
+D4 F5     210
+-         40
+D4 G5     250
+D4 A5     250
+D4 G5     250
+G3 F5     500
+E5        250
+D4        500
+D5        210
+-         40
+F4 D5     210
+-         40
+F4 CS5    250
+B4        250
+E4 CS5    500
+D5        250
+E5        500
+A3        250
+D3        500
+D5        210
+-         40
+F4 D5     210
+-         40
+F4 CS5    250
+B4        250
+E4 CS5    500
+D5        250
+E5        500
+A3        250
+D3        500
+A5        250
+E4 C6     460
+-         40
+E4 AS5    250
+F4 A5     210
+-         40
+F4 G5     250
+F5        250
+G4 DS5    210
+-         40
+G4 G5     250
+AS5       250
+A3 D5     210
+-         40
+A3 CS5    250
+D5        250
+A3 E5     500
+F5        250
+A3 E5     750
+D4 D5     500
+-         250
