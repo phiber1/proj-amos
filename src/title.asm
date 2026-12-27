@@ -182,16 +182,18 @@ hr_r:           rts
 ; AN ABENE GAME, Amos three times his size; the second: the cast, each
 ; as in the game, its name by it
 LOGO_X          equ     4               ; (the logo: its first byte across,
-TT_DOWN         equ     40              ; (the screen's pictures and words lowered:
+TT_DOWN         equ     32              ; (the screen's pictures and words lowered:
 LOGO_Y          equ     20+TT_DOWN      ; ... Mark; the logo's top line)
 BIG_X           equ     13              ; (Amos, big: his first byte, top line)
 BIG_Y           equ     94+TT_DOWN
 scr_one:        jsr     cls
                 ldaa    #TXT_WHITE
                 staa    txt_col
-                ldab    #3              ; (the best score, top left)
+                ldx     #TXT_AT(185,8)  ; (the best score: centered, at the
+                ldd     #s_hi           ; ... bottom, 2 lines up: Mark)
+                jsr     txt_str
+                ldab    #3
                 stab    tx_n
-                ldx     #TXT_AT(4,1)    ; (where the game shows it)
                 ldd     #hs_buf+2
                 jsr     txt_bcd
                 ldx     #TXT_AT(70+TT_DOWN,9)
@@ -547,6 +549,8 @@ f_lo2:          fcb     10
 f_hiscore:      fcb     7
                 fcc     "AMOS.HI"
 s_abene:        fcc     "AN ABENE GAME"
+                fcb     0
+s_hi:           fcc     "HI SCORE: "
                 fcb     0
 s_cast:         fcc     "THE CAST"
                 fcb     0
