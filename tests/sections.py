@@ -930,14 +930,14 @@ check('lairsolve', won and aimed == 3 and deaths <= 6,
       f'{deaths} deaths, the victory\'s words {"shown" if any(words) else "MISSING"}')
 
 # colorcheck: the power-on's color check: a block that should be orange
-# (its bits orange's), C swaps it (blue's), SPACE goes on: the game
+# (its bits orange's), C swaps it (blue's), any other key goes on: the game
 # started, its colors swapped (the walls' first byte as swapped)
 o = mems(run(['frames:60', f'mem:{0x4000 + 70*32 + 14:04X},1', 'type:C', 'frames:30', f'mem:{0x4000 + 70*32 + 14:04X},1',
-              f'mem:{at("cs_on")},1', 'type: ', 'frames:120', f'until:{at("lp_end")}', f'mem:{at("room")},1',
+              f'mem:{at("cs_on")},1', 'type:X', 'frames:120', f'until:{at("lp_end")}', f'mem:{at("room")},1',
               f'mem:{at("wall_col")},1', f'mem:{at("cs_mag")},2'], ask=True))
 b0, b1, on, room, wc, mag = o[0][0], o[1][0], o[2][0], o[3][0], o[4][0], o[5]
 check('colorcheck', b0 == 0xAA and b1 == 0x55 and on == 1 and room == 0 and wc == 0x9E and mag == bytes([0xA5, 0x5A]),
-      f'the block {b0:02X} (orange), after C {b1:02X} (blue), swapped {on}; SPACE: room {room:03d}, the walls\' '
+      f'the block {b0:02X} (orange), after C {b1:02X} (blue), swapped {on}; another key: room {room:03d}, the walls\' '
       f'first byte {wc:02X} (swapped $6D: $9E), asked: {mag.hex()}')
 
 # colorswap: the colors swapped (the check's C) on a machine whose artifact

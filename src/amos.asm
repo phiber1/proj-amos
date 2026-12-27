@@ -6821,7 +6821,7 @@ S_HN_LEN        equ     *-s_hn
 hn_buf:         fcb     0,0,0,0,0,0
 ; The power-on's color check (an NTSC machine can start with its artifact
 ; colors either way round): a block that should be orange; C swaps it,
-; SPACE goes on.  cs_on: swapped.
+; any other key goes on (as the title's).  cs_on: swapped.
 cc_ask:         clr     cc_prev
                 bsr     cc_draw
 cc_lp:          bsr     cc_keyc
@@ -6834,13 +6834,19 @@ cc_lp:          bsr     cc_keyc
                 eora    #1
                 staa    cs_on
                 bsr     cc_draw
-+               jsr     kbd_read
-                ldaa    joy
-                bita    #J_FIRE
+                bra     cc_lp
++               clr     P1DAT           ; (another key, C up: on; C itself,
+                ldaa    KBD             ; ... down since it was looked at: C)
+                coma
+                anda    #$3F
                 beq     cc_lp
--               jsr     kbd_read        ; (SPACE let go: no shot at the start)
-                ldaa    joy
-                bita    #J_FIRE
+                bsr     cc_keyc
+                tsta
+                bne     cc_lp
+-               clr     P1DAT           ; (let go first: no shot at the start)
+                ldaa    KBD
+                coma
+                anda    #$3F
                 bne     -
                 rts
 cc_keyc:        ldaa    #$FF-$08        ; (A = 1 while C is held: column 3,
@@ -6885,14 +6891,14 @@ cc_draw:        ldx     #SCREEN         ; (the screen black,
                 ldaa    cc_c            ; (the other color)
                 eora    #$FF
                 staa    txt_col
-                ldx     #TXT_AT(142,8)
+                ldx     #TXT_AT(142,9)
                 ldd     #s_cc3
                 jmp     txt_str
 s_cc1:          fcc     "THIS BLOCK SHOULD BE ORANGE"
                 fcb     0
 s_cc2:          fcc     "IF IT IS BLUE, PRESS C TO SWAP"
                 fcb     0
-s_cc3:          fcc     "SPACE CONTINUES"
+s_cc3:          fcc     "PRESS ANY KEY"
                 fcb     0
 cc_prev:        fcb     0
 cc_c:           fcb     0
