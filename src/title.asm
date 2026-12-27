@@ -28,6 +28,9 @@ MUS_LOW_LEN     equ     MUS_LOW_END-MUS_LOW
                 org     TT_BASE
 tt_go:          sei
                 lds     #TT_STACK
+                ldaa    TCSR            ; (the game's tick off: its handler's
+                anda    #~TCSR_EOCI     ; ... about to be read over: after GAME
+                staa    TCSR            ; ... OVER, a click, Mark)
                 ldaa    #$FF
                 staa    P1DDR
                 ldaa    #GFX_VDG
