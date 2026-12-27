@@ -39,7 +39,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-all: build/amos.bin build/amos.mus
+all: build/amos.bin build/amos.mus $(TITLEFILES)
 
 build:
 	mkdir -p build
@@ -98,13 +98,37 @@ build/mus.p: build/mus.s
 	cd build && asl -q -L -U mus.s
 build/amos.mus: build/mus.p build/p2decb
 	build/p2decb $< build/mus.bin 0 -o $@ 6000-AFFF
-GAMEFILES := build/amos.bin build/amos.mus
+# the title (src/title.asm): AMOS.BIN on the card, its own program; the
+# game, build/amos.bin, is AMOSGAME.BIN there.  Its music, each register
+# two files (most of it for $5800, the rest for $0400: src/tmus.asm)
+build/title_syms.inc: build/amos.p tools/syms.py
+	python3 tools/syms.py build/amos.lst start cs_mag cs_on CS_MAGIC > $@
+build/title.s: src/title.asm src/tmus_areas.inc build/title_syms.inc $(ENGSRC) | build
+	$(CC) $(CPPFLAGS) $< -o $@
+build/title.p: build/title.s
+	cd build && asl -q -L -U title.s
+build/title.bin: build/title.p build/p2decb
+	build/p2decb $< $@ $(shell python3 tools/syms.py build/title.lst tt_go 2>/dev/null | awk '{print substr($$3,2)}' || echo 1600) 1600-1FFF
+MUS_SPLIT = $(shell echo $$((0xAF80-0x5800-4)))
+build/title_%_tun.inc: tunes/title_%.tun $(ENGINE)/tools/sdmusic.py build/sdopt
+	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_$* --split=$(MUS_SPLIT) > $@
+build/tmus_%.s: src/tmus.asm src/tmus_areas.inc build/title_%_tun.inc | build
+	$(CC) $(CPPFLAGS) -DTUNE_A=tune_$* -DTUNE_B=tune_$*_b '-DTINC="title_$*_tun.inc"' $< -o $@
+build/tmus_%.p: build/tmus_%.s
+	cd build && asl -q -L -U tmus_$*.s
+build/amos%.mus build/amos%.mu2 &: build/tmus_%.p build/p2decb
+	build/p2decb $< build/tmus_$*.bin 0 -o build/amos$*.mus 5800-AF7F >/dev/null
+	build/p2decb $< build/tmus_$*.bin 0 -o build/amos$*.mu2 0400-15FF >/dev/null
+TITLEFILES := build/title.bin build/amoshi.mus build/amoshi.mu2 build/amoslo.mus build/amoslo.mu2
+GAMEFILES := build/amos.bin build/amos.mus $(TITLEFILES)
 
 run: $(GAMEFILES)
 	mkdir -p $(SD)
-	cp build/amos.bin $(SD)/AMOS.BIN
+	cp build/title.bin $(SD)/AMOS.BIN
+	cp build/amos.bin $(SD)/AMOSGAME.BIN
 	cp build/amos.ovl $(SD)/AMOS.OVL
 	cp build/amos.mus $(SD)/AMOS.MUS
+	for r in hi lo; do cp build/amos$$r.mus $(SD)/AMOS`echo $$r | tr a-z A-Z`.MUS; cp build/amos$$r.mu2 $(SD)/AMOS`echo $$r | tr a-z A-Z`.MU2; done
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"AMOS"\nEXEC\n'
 
 # check: the world's proofs (only when what they prove has changed: a
