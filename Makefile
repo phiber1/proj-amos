@@ -110,7 +110,7 @@ build/title.s: src/title.asm src/tmus_areas.inc build/title_syms.inc build/title
 build/title.p: build/title.s
 	cd build && asl -q -L -U title.s
 build/title.bin: build/title.p build/p2decb
-	build/p2decb $< $@ $(shell python3 tools/syms.py build/title.lst tt_go 2>/dev/null | awk '{print substr($$3,2)}' || echo 1600) 1600-1FFF
+	build/p2decb $< $@ $(shell python3 tools/syms.py build/title.lst tt_go 2>/dev/null | awk '{print substr($$3,2)}' || echo 1540) 1540-1FFF
 MUS_SPLIT = $(shell echo $$((0xAF80-0x5800-4)))
 build/title_%_tun.inc: tunes/title_%.tun $(ENGINE)/tools/sdmusic.py build/sdopt
 	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_$* --split=$(MUS_SPLIT) > $@

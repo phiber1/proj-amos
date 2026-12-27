@@ -18,14 +18,14 @@ VAL = {"O": 2, "B": 1, "W": 3}
 SPR = os.path.join(HERE, "..", "sprites")
 KEY = "h"                                           # (the key shown: its colors)
 PICS = [("amos", "amos.spr", "amos_s"), ("haze", "haze.spr", "haze"),
-        ("thug", "robots.spr", "thug0"), ("goon", "robots.spr", "goon0"), ("dork", "robots.spr", "dork0"),
+        ("thug", "robots.spr", "thug0", 1), ("goon", "robots.spr", "goon0", 1), ("dork", "robots.spr", "dork0", 1),
         ("key", "objects.spr", "key"), ("hole", "objects.spr", "keyhole"),
         ("potion", "objects.spr", "potion"), ("qmark", "objects.spr", "qmark")]
 
 
-def plain(rows):
+def plain(rows, pad=0):
     loop, stem = maps.COLORS[KEY]
-    rows = [r.replace("c", loop).replace("d", stem) for r in rows]
+    rows = ["." * pad + r.replace("c", loop).replace("d", stem) for r in rows]
     while rows and not any(ch in VAL for ch in rows[-1]):
         rows.pop()
     w = (max(len(r) for r in rows) + 3) // 4
@@ -41,10 +41,10 @@ def plain(rows):
 def main():
     lines = ["; title_art.inc: made by tools/tart.py from the sprites (do not edit)"]
     cache = {}
-    for name, f, spr in PICS:
-        if f not in cache:
+    for name, f, spr, *pad in PICS:     # (pad: blank pixels before it: the robots
+        if f not in cache:              # ... centered under HAZE, 2 wider: Mark)
             cache[f] = art.frames(os.path.join(SPR, f))
-        w, h, b = plain(cache[f][spr])
+        w, h, b = plain(cache[f][spr], *pad)
         lines.append(f"TA_{name.upper()}_W equ {w}")
         lines.append(f"TA_{name.upper()}_R equ {h}")
         lines.append(f"ta_{name}:")

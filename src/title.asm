@@ -335,10 +335,8 @@ st_pic:         ldx     ct_t            ; each: its picture, its name by it
                 stab    lg_r
                 ldd     2,x
                 std     bl_s
-                addd    #3*32+1         ; (its name: 3 lines down, a byte past it)
-                addb    bl_w
-                adca    #0
-                std     ct_at
+                addd    #3*32+3         ; (its name: 3 lines down, 3 bytes on: a
+                std     ct_at           ; ... column's names in line, Mark)
                 inx
                 inx
                 inx
