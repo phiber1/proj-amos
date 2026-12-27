@@ -987,7 +987,7 @@ check('colorswap', not bad and near, f'{len(scenes) + 2 - len(bad)} of {len(scen
 # game (AMOSGAME.BIN) from the card, in room 000
 import array as _ar
 AUD = os.path.join(BUILD, f'title_{os.getpid()}.raw')
-SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (AN ABENE GAME: the first screen's alone)
+SCR1 = f'mem:{0x4000 + 110*32 + 9:04X},13'                  # (AN ABENE GAME: the first screen's alone)
 SCR2 = f'mem:{0x4000 + 6*32 + 12:04X},8'                    # (THE CAST: the second screen's alone)
 AUD2 = AUD + '.game'
 o = mems(run(['frames:60', SCR1, SCR2, f'audio:{AUD}', 'frames:300', 'frames:1200', SCR1, SCR2, 'hold:X,10', 'frames:200',
@@ -1005,7 +1005,7 @@ check('title', s1 and not t1 and t2 and not s2 and heard > 0.75 and room == 0 an
 # titlecheck: the title's color check (a power-on): the block orange's, C
 # swaps it, another key: the title; then a key: the game, its colors
 # swapped, not asked again (the walls' first byte swapped)
-SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
+SCR1 = f'mem:{0x4000 + 110*32 + 9:04X},13'                  # (the title's AN ABENE GAME)
 o = mems(run(['frames:60', f'mem:{0x4000 + 70*32 + 14:04X},1', 'type:C', 'frames:30', f'mem:{0x4000 + 70*32 + 14:04X},1',
               'type: ', 'frames:240', SCR1, 'hold:X,10', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("room")},1',
               f'mem:{at("cs_on")},1', f'mem:{at("wall_col")},1'], title=True, ask=True))
@@ -1015,7 +1015,7 @@ check('titlecheck', o[0][0] == 0xAA and o[1][0] == 0x55 and any(o[2]) and o[3][0
 
 # totitle: a game over (the last life lost): GAME OVER, 20 s quiet, then
 # the title (its first screen); the victory: after its music, the title
-SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
+SCR1 = f'mem:{0x4000 + 110*32 + 9:04X},13'                  # (the title's AN ABENE GAME)
 LE = f'until:{at("lr_loop")}'
 TTL = [f'mem:{0x4000 + 60*32 + 14:04X},4', f'mem:{0x4000 + 182*32 + 1:04X},8']      # (the title: AMOS tall; the bar empty)
 def is_title(o, k): return any(o[k]) and not any(o[k + 1])
