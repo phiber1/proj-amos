@@ -74,8 +74,10 @@ el_ign:         jsr     en_pass         ; ignition: the flame, growing, flickeri
                 ldx     #fx_lift
                 ldaa    #5
                 jsr     snd_play
-                ldaa    #MISSILE_Y      ; (where it stands: its fins erased
-                staa    en_oy           ; ... from there, its first move)
+                ldaa    #MISSILE_Y      ; (where it stands: its fins' rows, what's
+                staa    en_oy           ; ... under them kept)
+                staa    en_y
+                jsr     fn_init
                 ldd     #MISSILE_Y*256  ; lift-off: its top line (and a fraction),
                 std     en_y            ; ... its speed, slow at first
                 clr     en_v
@@ -218,9 +220,7 @@ ef_i:           fcb     0               ; (its row from the top)
 ; skipped), its flame under it, the lines between its new bottom (and
 ; flame) and its old cleared
 en_missile:
-                ldab    en_oy           ; (where it was: its fins' own pixels
-                clra                    ; ... erased, what's beside them kept)
-                jsr     em_fins
+                jsr     fn_move         ; (its fins: what they pass over kept)
                 ldab    en_y
                 stab    en_oy
                 ldx     #missile
@@ -245,24 +245,9 @@ em_row:         tstb                    ; (on the screen?)
                 abx
                 abx
                 ldx     0,x
-                ldd     arow+1          ; (its middle: its own cells, whole;
-                std     MISSILE_X/4+1,x ; ... its fins' bytes: only their
-                ldaa    arow            ; ... pixels, a robot or Amos beside
-                oraa    arow+3          ; ... them kept: Mark; most rows none)
-                beq     em_nofin
-                ldaa    arow
-                jsr     em_mask
-                coma
-                anda    MISSILE_X/4,x
-                oraa    arow
-                staa    MISSILE_X/4,x
-                ldaa    arow+3
-                jsr     em_mask
-                coma
-                anda    MISSILE_X/4+3,x
-                oraa    arow+3
-                staa    MISSILE_X/4+3,x
-em_nofin:       pulx
+                ldd     arow+1          ; (its middle: its own cells, where
+                std     MISSILE_X/4+1,x ; ... nothing else stands: whole; its
+                pulx                    ; ... fins' bytes: fn_move)
                 pulb
 em_skip:        incb
                 dec     cnt
@@ -293,61 +278,238 @@ em_done:        ldaa    frame_count     ; (its flame under it: its rows
                 incb
                 bra     -
 em_r:           rts
-en_clrtrail:    ldab    en_oy           ; (its last fins erased; its middle
-                clra                    ; ... column, top to the bottom of where
-                jsr     em_fins         ; ... its flame was)
-                ldab    #0
+en_clrtrail:    jsr     fn_back         ; (what its fins were over put back; its
+                ldab    #0              ; ... middle column cleared, top to the
+                                        ; ... bottom of where its flame was)
 -               jsr     en_clrline
                 incb
                 cmpb    #EN_FLAME_Y+FL_MAX+2
                 bne     -
                 rts
-; em_fins: the missile at line B: its fins' bytes (its outer two) cleared
-; of its own pixels only
-em_fins:        ldx     #missile
-emf_run:        ldaa    0,x
-                beq     emf_r
+; The fins' save-under (Mark: a guard or Amos by the fins was cut in
+; half: robots stand by a few points of their box, so a fin can be drawn
+; over part of one).  The fins' rows (the missile's lines with pixels in
+; its outer two bytes: its bottom) are kept with what's under them: each
+; move, line by line over the old rows and the new, what was under the
+; old put back, what's under the new kept, the new drawn on it: one write
+; a line, no flicker, nothing they pass over lost.
+; fn_init: the fins' rows found (from its picture), what's under them
+; where it stands kept (the fins taken out: black under them)
+fn_init:        clr     fn_n
+                clrb                    ; (the picture's line)
+                ldx     #missile
+fni_run:        ldaa    0,x
+                beq     fni_r
                 staa    cnt
-                ldaa    3,x             ; (a run with no fins: past it at once)
+fni_row:        ldaa    3,x
                 oraa    6,x
-                bne     emf_row
-                addb    cnt
-                bra     emf_next
-emf_row:        tstb                    ; (on the screen?)
-                bmi     emf_skip
-                cmpb    #PLAY
-                bcc     emf_skip
-                pshb
+                beq     fni_nx
                 pshx
-                ldaa    3,x
+                pshb
+                ldaa    fn_n
+                bne     +
+                stab    fn_r0
++               ldaa    3,x
                 staa    arow
                 ldaa    6,x
                 staa    arow+3
+                ldab    fn_n
+                aslb
+                aslb
+                ldx     #fn_t
+                abx
+                ldaa    arow            ; (its bytes, their masks)
+                staa    0,x
+                jsr     em_mask
+                staa    2,x
+                ldaa    arow+3
+                staa    1,x
+                jsr     em_mask
+                staa    3,x
+                inc     fn_n
+                pulb
+                pulx
+fni_nx:         incb
+                dec     cnt
+                bne     fni_row
+                pshb
+                ldab    #7
+                abx
+                pulb
+                bra     fni_run
+fni_r:          ldd     #fn_sa          ; (what's under them: the fins out)
+                std     fn_old
+                ldd     #fn_sb
+                std     fn_new
+                clr     fn_k
+fnk_lp:         ldaa    fn_k
+                cmpa    fn_n
+                bcc     fnk_r
+                adda    fn_r0
+                adda    #MISSILE_Y
+                tab
                 ldx     #rowtab
                 abx
                 abx
                 ldx     0,x
-                ldaa    arow
-                bsr     em_mask
-                coma
-                anda    MISSILE_X/4,x
-                staa    MISSILE_X/4,x
-                ldaa    arow+3
-                bsr     em_mask
-                coma
-                anda    MISSILE_X/4+3,x
-                staa    MISSILE_X/4+3,x
-                pulx
-                pulb
-emf_skip:       incb
-                dec     cnt
-                bne     emf_row
-emf_next:       pshb
-                ldab    #7
+                stx     fn_scr
+                ldab    fn_k
+                aslb
+                aslb
+                ldx     #fn_t
                 abx
+                ldaa    2,x
+                ldab    3,x
+                coma
+                comb
+                ldx     fn_scr
+                anda    MISSILE_X/4,x
+                andb    MISSILE_X/4+3,x
+                pshb
+                psha
+                ldab    fn_k
+                aslb
+                ldx     fn_old
+                abx
+                pula
                 pulb
-                bra     emf_run
-emf_r:          rts
+                std     0,x
+                inc     fn_k
+                bra     fnk_lp
+fnk_r:          rts
+; fn_move: the fins from line en_oy to en_y (the missile's tops: up)
+fn_move:        ldaa    en_y            ; (the new rows' first line,
+                adda    fn_r0
+                staa    fn_ln
+                ldaa    en_oy           ; ... the old rows' last, past it)
+                adda    fn_r0
+                staa    fn_ob
+                adda    fn_n
+                staa    fn_end
+                ldaa    en_y
+                adda    fn_r0
+                staa    fn_nb
+fnm_lp:         ldaa    fn_ln
+                cmpa    fn_end
+                blt     +
+                jmp     fnm_sw
++               ldaa    fn_ln
+                tsta                    ; (off the screen: nothing drawn, none
+                bmi     fnm_off         ; ... kept)
+                cmpa    #PLAY
+                bcc     fnm_off
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                stx     fn_scr
+                ldaa    MISSILE_X/4,x   ; (under: the screen's,
+                ldab    MISSILE_X/4+3,x
+                std     fn_bg
+                ldaa    fn_ln           ; ... or what the old rows kept)
+                suba    fn_ob
+                bmi     +
+                cmpa    fn_n
+                bcc     +
+                tab
+                aslb
+                ldx     fn_old
+                abx
+                ldd     0,x
+                std     fn_bg
++               ldaa    fn_ln           ; (a new row: what's under kept, the
+                suba    fn_nb           ; ... fin drawn on it)
+                bmi     fnm_bg
+                cmpa    fn_n
+                bcc     fnm_bg
+                staa    fn_k
+                tab
+                aslb
+                ldx     fn_new
+                abx
+                ldd     fn_bg
+                std     0,x
+                ldab    fn_k
+                aslb
+                aslb
+                ldx     #fn_t
+                abx
+                ldaa    2,x
+                coma
+                anda    fn_bg
+                oraa    0,x
+                staa    fn_bg
+                ldaa    3,x
+                coma
+                anda    fn_bg+1
+                oraa    1,x
+                staa    fn_bg+1
+fnm_bg:         ldx     fn_scr
+                ldd     fn_bg
+                staa    MISSILE_X/4,x
+                stab    MISSILE_X/4+3,x
+fnm_nx:         inc     fn_ln
+                jmp     fnm_lp
+fnm_off:        ldaa    fn_ln           ; (a new row off the screen: nothing
+                suba    fn_nb           ; ... under it)
+                bmi     fnm_nx
+                cmpa    fn_n
+                bcc     fnm_nx
+                tab
+                aslb
+                ldx     fn_new
+                abx
+                clr     0,x
+                clr     1,x
+                bra     fnm_nx
+fnm_sw:         ldd     fn_old          ; (the new rows' keep: the old next)
+                ldx     fn_new
+                std     fn_new
+                stx     fn_old
+                rts
+; fn_back: the missile gone: what its fins were over put back
+fn_back:        clr     fn_k
+fnb_lp:         ldaa    fn_k
+                cmpa    fn_n
+                bcc     fnb_r
+                adda    fn_r0
+                adda    en_oy
+                bmi     fnb_nx
+                cmpa    #PLAY
+                bcc     fnb_nx
+                tab
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                stx     fn_scr
+                ldab    fn_k
+                aslb
+                ldx     fn_old
+                abx
+                ldd     0,x
+                ldx     fn_scr
+                staa    MISSILE_X/4,x
+                stab    MISSILE_X/4+3,x
+fnb_nx:         inc     fn_k
+                bra     fnb_lp
+fnb_r:          rts
+FN_MAX          equ     20              ; (the fins' rows at most)
+fn_n:           fcb     0               ; (the fins: their rows,
+fn_r0:          fcb     0               ; ... the first's line in the picture,
+fn_k:           fcb     0
+fn_ln:          fcb     0               ; ... fn_move's line,
+fn_ob:          fcb     0               ; ... the old rows' first line,
+fn_nb:          fcb     0               ; ... the new's,
+fn_end:         fcb     0               ; ... past the old's last,
+fn_bg:          fdb     0               ; ... what's under, a line's,
+fn_scr:         fdb     0
+fn_old:         fdb     0               ; ... the keeps: the old rows',
+fn_new:         fdb     0               ; ... the new's)
+fn_t:           rmb     4*FN_MAX        ; (each row: its 2 bytes, their masks)
+fn_sa:          rmb     2*FN_MAX        ; (the keeps, in turn)
+fn_sb:          rmb     2*FN_MAX
 ; em_mask: A = a byte of the picture: A = its pixels' bits (not black)
 em_mask:        tab
                 lsrb
@@ -368,7 +530,7 @@ en_clrline:     cmpb    #PLAY           ; line B, the missile's middle: black
                 abx
                 abx
                 ldx     0,x
-                clr     MISSILE_X/4+1,x ; (its fins' bytes: em_fins)
+                clr     MISSILE_X/4+1,x ; (its fins' bytes: fn_back)
                 clr     MISSILE_X/4+2,x
                 pulb
 ecl_r:          rts
