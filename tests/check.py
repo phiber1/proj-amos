@@ -135,6 +135,10 @@ emulator (its tests/headless); make check runs it.
   lairsolve Mark's solution played with the guards on: round to the spot
            over the missile's tip, the booth hit three times from there,
            quick-step out by the east fighting through; the victory
+  colorcheck the power-on's color check: the block orange's, C swaps it,
+           SPACE starts the game, its colors swapped
+  colorswap the colors swapped on a machine whose colors are the other
+           way round: every scene as the game is on one that isn't
   hifile   the best score in AMOS.HI on the card: read at the start (a
            bad one ignored), a new best written when a game ends, a lower
            score leaving it as it was
@@ -183,13 +187,18 @@ def sd_card(hi=None):
         open(os.path.join(d, 'AMOS.HI'), 'wb').write(hi)
     return d
 
-def run(cmds, robots=False, sd=None):
+def run(cmds, robots=False, sd=None, swap=None, ask=False):
     """the game from its start, then cmds (robots off unless asked for: the
     room checks see the rooms alone); sd: a card from sd_card (kept, to be
-    read after), else a fresh one, thrown away"""
+    read after), else a fresh one, thrown away.  The power-on's color check
+    answered already (as after a victory's reload): swap=1 the colors the
+    other way round (swap='phase': the machine's colors the other way too);
+    ask=True: the check shown"""
     card = sd or sd_card()
+    colors = [] if ask else [f'poke:{SYM["cs_mag"]:04X},A55A{1 if swap else 0:02X}']
+    phase = ['artphase:1'] if swap == 'phase' else []
     pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'), 'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'),
-           '8k', 'sd:' + card, 'frames:200'] + segments() + [f'pc:{SYM["start"]:04X}'] + \
+           '8k', 'sd:' + card, 'frames:200'] + segments() + colors + phase + [f'pc:{SYM["start"]:04X}'] + \
           ([] if robots else [f'poke:{SYM["norobots"]:04X},A5'])
     try:
         return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout

@@ -39,6 +39,8 @@ ew_pass:        jsr     frame_wait
 ; hopping for joy under them a while, stopped; the last line, a pause;
 ; then the end (ew_out)
 en_win:
+                ldx     #cs_win         ; (the colors the other way: swapped)
+                jsr     cs_if
                 ldx     #fx_wblast      ; (the same blast as caught in it:
                 ldaa    #5              ; ... he only made it out)
                 jsr     snd_play
@@ -54,7 +56,7 @@ en_win:
                 bsr     ew_wait
                 ldaa    #FAR_T
                 bsr     ew_wait
-                ldaa    #TXT_ORANGE     ; (the final score: the top left, in
+cw_1:           ldaa    #TXT_ORANGE     ; (the final score: the top left, in
                 staa    txt_col         ; ... its orange as in play: Mark)
                 ldaa    #3
                 staa    tx_n
@@ -71,7 +73,7 @@ en_win:
                 inc     ew_on           ; (Amos: up, hopping)
                 ldaa    #LINE_T
                 bsr     ew_wait
-                ldaa    #TXT_ORANGE     ; BUT DID HAZE PERISH
+cw_2:           ldaa    #TXT_ORANGE     ; BUT DID HAZE PERISH
                 staa    txt_col
                 ldx     #TXT_AT(56,6)
                 ldd     #s_w2
@@ -543,3 +545,6 @@ wh_pb:          ldx     #ovl_pb         ; (the block: zeros, A its mode,
 s_whi:          fcc     "AMOS.HI"
 S_WHI_LEN       equ     *-s_whi
 wh_buf:         fcb     0,0,0,0,0,0
+cs_win:         fdb     cw_1+1,cw_1+2           ; (the colors swapped: the score's,
+                fdb     cw_2+1,cw_2+2           ; ... the second line's)
+                fdb     0

@@ -98,6 +98,7 @@ OV_WORLDB       equ     3               ; ... two parts each (LAIR_A: the rooms'
 OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' colors on)
 OV_LAIREND      equ     5               ; (the lair's ends' shows: in the cells)
 OV_LAIRWIN      equ     6               ; (the lair's victory: in the cells)
+CS_MAGIC        equ     $A55A           ; (cs_mag: the colors asked already)
 HI_FILE         equ     2               ; AMOS.HI, the best score: its BIOS file
 HI_SIZE         equ     6               ; ... number, its bytes ("HS", 3, a sum)
 MUS_FILE        equ     2               ; AMOS.MUS (the victory's closing music):
@@ -326,6 +327,7 @@ objs            rmb     ROOMS_N         ; each room's object (OB_*: kind, spot, 
 #include "shots_art.inc"
 #include "objects_art.inc"
 #include "haze_art.inc"
+haze_end:                               ; (the art's end: the colors' swap)
 
 ; ---------------------------------------------------------------- the
 ; robots' shots (here, in the low segment: the main one is full)
@@ -2609,7 +2611,7 @@ gate_show:
                 bne     +               ; ... till the missile's self-destruct)
                 ldaa    #4
                 staa    gate_side
-                ldaa    #$28            ; (orange bars: its walls' color)
+cp_gate:        ldaa    #$28            ; (orange bars: its walls' color)
                 staa    gate_pat
                 inc     gate_on
                 jmp     gate_draw
@@ -2737,7 +2739,7 @@ st_score:
                 ldx     #TXT_AT(4,1)    ; (Mark: the high score white on top,
                 ldd     #hiscore        ; ... this game's orange under it, as
                 jsr     txt_bcd         ; ... the bar's room and area)
-                ldaa    #TXT_ORANGE
+cp_score:       ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldaa    #3
                 staa    tx_n
@@ -4877,27 +4879,27 @@ chal_step:
                 beq     +
                 dec     fire_cool
 +               tst     chal_on
-                beq     cs_done
+                beq     sl_done
                 ldaa    slit_acc        ; (SLIT_SPD quarter-lines a frame: a
                 adda    #SLIT_SPD*UPDATE        ; ... line each whole one; a pass's)
                 staa    slit_acc
-cs_more:        ldaa    slit_acc
+sl_more:        ldaa    slit_acc
                 cmpa    #4
-                bcs     cs_done
+                bcs     sl_done
                 suba    #4
                 staa    slit_acc
-                jsr     cs_line
-                bra     cs_more
-cs_line:        ldaa    slit_y
+                jsr     sl_line
+                bra     sl_more
+sl_line:        ldaa    slit_y
                 adda    #SLIT_H
                 cmpa    #CW_BOT
-                bcc     cs_wrap
+                bcc     sl_wrap
                 jsr     cw_line_off     ; (its new bottom line open,
                 ldaa    slit_y          ; ... its top line shut)
                 jsr     cw_line_on
                 inc     slit_y
-cs_done:        rts
-cs_wrap:        ldaa    slit_y          ; (the slit at the bottom shut, a new one
+sl_done:        rts
+sl_wrap:        ldaa    slit_y          ; (the slit at the bottom shut, a new one
                 staa    tline           ; ... at the top)
 -               ldaa    tline
                 jsr     cw_line_on
@@ -5813,7 +5815,7 @@ bar_clr:        ldx     #SCREEN+PLAY*32
                 rts
 bar:
                 bsr     bar_clr
-                ldaa    #TXT_ORANGE
+cp_bar:         ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldx     #TXT_AT(BAR_Y,1)
                 ldd     #s_room
@@ -6099,8 +6101,46 @@ lair_end:
                 bsr     lair_rda
                 ldaa    #OV_WORLDB
                 bsr     lair_rdb
+                ldx     #cs_world       ; (their colors swapped again, if the
+                bsr     cs_if           ; ... machine's are the other way)
                 lds     #STACK_TOP
                 jmp     loop
+
+; The colors' swap (the power-on's check: this machine's artifact colors
+; the other way round): every byte in a list's stretches with each
+; pixel's two bits swapped (10 orange <-> 01 blue; 11 white, 00 black,
+; and masks, as they are).  cs_if: only if they're swapped (cs_on).
+; cs_run: X = the list (from, past it), 0 its end.  Uses A, B, X.
+cs_if:          tst     cs_on
+                beq     csr_r
+cs_run:         stx     cs_p
+csr_s:          ldx     cs_p
+                ldd     2,x
+                std     cs_e
+                ldx     0,x
+                beq     csr_r
+-               ldaa    0,x
+                tab
+                anda    #$AA
+                lsra
+                andb    #$55
+                aslb
+                aba
+                staa    0,x
+                inx
+                cpx     cs_e
+                bne     -
+                ldx     cs_p
+                inx
+                inx
+                inx
+                inx
+                stx     cs_p
+                bra     csr_s
+csr_r:          rts
+cs_world:       fdb     wall_col,mod3x12        ; (the walls' colors, the rock's:
+                fdb     rock_a,kh_room          ; ... the tables the lair lends)
+                fdb     0
 
 ; haze_hit: A, B = Amos's shot's tip: carry set if on HAZE (stunned)
 haze_hit:
@@ -6447,8 +6487,9 @@ LAIR_B_LEN      equ     kh_room-wall_col
                 OVL_BEGIN OV_NEWGAME
 ov_newgame:
                 tst     ng_cold         ; power-on: the game's state made, once
-                beq     ng_warm         ; ... (here, not in the program: it
-                clr     ng_cold         ; ... runs once)
+                bne     +               ; ... (here, not in the program: it
+                jmp     ng_warm         ; ... runs once)
++               clr     ng_cold
                 clr     deaths
                 clr     dead
                 clr     respawn
@@ -6485,6 +6526,21 @@ ov_newgame:
                 clr     gate_on         ; ... gate, walls to erase)
                 clr     chal_on
                 clr     hz_on
+                ldd     cs_mag          ; the colors: asked already (AMOS.BIN
+                subd    #CS_MAGIC       ; ... loaded again after a victory: as
+                beq     ng_cs           ; ... chosen then)
+                clr     cs_on
+                jsr     cc_ask          ; (else asked: this machine's artifact
+                ldd     #CS_MAGIC       ; ... colors either way round)
+                std     cs_mag
+ng_cs:          tst     cs_on           ; (the other way: the game's colors
+                beq     ng_warm         ; ... swapped, all of it in memory now;
+                ldx     #cs_main        ; ... the overlays swap their own)
+                jsr     cs_run
+                ldx     #cs_world
+                jsr     cs_run
+                ldx     #cs_sprs
+                jsr     col_swap
 ng_warm:
                 jsr     hn_new          ; (the last game's best: saved; the
                 jsr     hn_load         ; ... card's: read, kept if higher)
@@ -6718,6 +6774,92 @@ hn_pb:          ldx     #ovl_pb         ; (the block: zeros, A its mode,
 s_hn:           fcc     "AMOS.HI"
 S_HN_LEN        equ     *-s_hn
 hn_buf:         fcb     0,0,0,0,0,0
+; The power-on's color check (an NTSC machine can start with its artifact
+; colors either way round): a block that should be orange; C swaps it,
+; SPACE goes on.  cs_on: swapped.
+cc_ask:         clr     cc_prev
+                bsr     cc_draw
+cc_lp:          bsr     cc_keyc
+                cmpa    cc_prev
+                beq     +
+                staa    cc_prev
+                tsta
+                beq     +
+                ldaa    cs_on
+                eora    #1
+                staa    cs_on
+                bsr     cc_draw
++               jsr     kbd_read
+                ldaa    joy
+                bita    #J_FIRE
+                beq     cc_lp
+-               jsr     kbd_read        ; (SPACE let go: no shot at the start)
+                ldaa    joy
+                bita    #J_FIRE
+                bne     -
+                rts
+cc_keyc:        ldaa    #$FF-$08        ; (A = 1 while C is held: column 3,
+                staa    P1DAT           ; ... row 0)
+                ldaa    KBD
+                ldab    #$FF
+                stab    P1DAT
+                anda    #1
+                eora    #1
+                rts
+cc_draw:        ldx     #SCREEN         ; (the screen black,
+-               clr     0,x
+                inx
+                cpx     #SCREEN_END
+                bne     -
+                ldaa    #TXT_ORANGE     ; ... the block: orange's bits, or
+                tst     cs_on           ; ... blue's when swapped: orange then
+                beq     +               ; ... on this machine)
+                ldaa    #TXT_BLUE
++               staa    cc_c
+                ldx     #TXT_AT(70,14)
+                ldab    #24
+-               ldaa    cc_c
+                staa    0,x
+                staa    1,x
+                staa    2,x
+                staa    3,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldx     #TXT_AT(104,2)
+                ldd     #s_cc1
+                jsr     txt_str
+                ldx     #TXT_AT(114,1)
+                ldd     #s_cc2
+                jsr     txt_str
+                ldaa    cc_c            ; (the other color)
+                eora    #$FF
+                staa    txt_col
+                ldx     #TXT_AT(142,8)
+                ldd     #s_cc3
+                jmp     txt_str
+s_cc1:          fcc     "THIS BLOCK SHOULD BE ORANGE"
+                fcb     0
+s_cc2:          fcc     "IF IT IS BLUE, PRESS C TO SWAP"
+                fcb     0
+s_cc3:          fcc     "SPACE CONTINUES"
+                fcb     0
+cc_prev:        fcb     0
+cc_c:           fcb     0
+cs_main:        fdb     amos_pre,shot_half      ; (the swap: Amos's art; the shots',
+                fdb     shot_pre,haze_end       ; ... the objects', HAZE's;
+                fdb     specks,specks+32        ; ... a robot's end's specks;
+                fdb     cp_gate+1,cp_gate+2     ; ... the colors in the code)
+                fdb     cp_score+1,cp_score+2
+                fdb     cp_bar+1,cp_bar+2
+                fdb     0
+cs_sprs:        fdb     thug0_dsc,thug1_dsc,goon0_dsc,dork0_dsc,0       ; (the robots: compiled)
+#include "colswap.asm"
 #include "variants.inc"
                 OVL_END
 
@@ -7021,4 +7163,8 @@ sx_y            rmb     1
 sp_x            rmb     1               ; (a new shot's way out: a step,
 sp_y            rmb     1               ; ... its line)
 wbuf            rmb     5               ; (drawing a wall: its lines)
+cs_mag          rmb     2               ; (the colors asked: CS_MAGIC, kept over
+cs_on           rmb     1               ; ... AMOS.BIN's reload; swapped: not 0;
+cs_p            rmb     2               ; ... cs_run's list,
+cs_e            rmb     2               ; ... a stretch's end)
                 BSS_CHECK

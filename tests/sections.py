@@ -929,6 +929,58 @@ check('lairsolve', won and aimed == 3 and deaths <= 6,
       f'{"out" if won else "NOT OUT"} after {step} moves, the booth hit {aimed} of 3 times from over the missile\'s tip, '
       f'{deaths} deaths, the victory\'s words {"shown" if any(words) else "MISSING"}')
 
+# colorcheck: the power-on's color check: a block that should be orange
+# (its bits orange's), C swaps it (blue's), SPACE goes on: the game
+# started, its colors swapped (the walls' first byte as swapped)
+o = mems(run(['frames:60', f'mem:{0x4000 + 70*32 + 14:04X},1', 'type:C', 'frames:30', f'mem:{0x4000 + 70*32 + 14:04X},1',
+              f'mem:{at("cs_on")},1', 'type: ', 'frames:120', f'until:{at("lp_end")}', f'mem:{at("room")},1',
+              f'mem:{at("wall_col")},1', f'mem:{at("cs_mag")},2'], ask=True))
+b0, b1, on, room, wc, mag = o[0][0], o[1][0], o[2][0], o[3][0], o[4][0], o[5]
+check('colorcheck', b0 == 0xAA and b1 == 0x55 and on == 1 and room == 0 and wc == 0x9E and mag == bytes([0xA5, 0x5A]),
+      f'the block {b0:02X} (orange), after C {b1:02X} (blue), swapped {on}; SPACE: room {room:03d}, the walls\' '
+      f'first byte {wc:02X} (swapped $6D: $9E), asked: {mag.hex()}')
+
+# colorswap: the colors swapped (the check's C) on a machine whose artifact
+# colors are the other way round look as the game does on one that isn't:
+# each scene (rooms of each area, robots, a gate, keys held, robots shot,
+# HAZE; the lair: dark, lit, hurt, the self-destruct; the launch, the
+# victory, room 000 after the lair) the same pixel for pixel, the
+# detonation (its debris at random) the same colors
+import tempfile as _tf
+def ppm(cmds, swap, robots):
+    f = _tf.NamedTemporaryFile(suffix='.ppm', dir=BUILD, delete=False).name
+    run(cmds + [f'ppm:{f}'], robots=robots, swap=swap)
+    b = open(f, 'rb').read()
+    os.unlink(f)
+    return b[b.index(b'255\n') + 4:]
+G = lambda r, ex: ['frames:30', f'until:{at("lp_end")}', f'poke:{at("seed")},1235', f'poke:{at("room")},{r:02X}',
+                   f'poke:{at("ex")},{ex}', f'poke:{at("goto")},01', 'frames:3', f'until:{at("lp_end")}']
+LE = f'until:{at("lr_loop")}'
+L0 = G(0x7E, '7651')[:3] + [f'poke:{at("opened")},FFFF'] + G(0x7E, '7651')[3:] + ['mpjoy:0,08', 'frames:20', 'mpjoy:0,00']
+HIT = ['mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8', 'mpjoy:0,10', 'frames:30', 'mpjoy:0,00', 'frames:10', LE]
+LIT = L0 + ['frames:480', LE]
+SD = LIT + [f'poke:{at("lr_hits")},02', f'poke:{at("ax")},4C88', 'frames:2', LE] + HIT
+OUT = [f'poke:{at("lr_secs")},01', f'poke:{at("lr_sub")},00']
+scenes = {'room 001': (G(1, '3C4E') + ['frames:120'], True), 'room 070': (G(70, '0251') + ['frames:120'], True),
+          'room 100': (G(100, '0251') + ['frames:120'], True), 'a gate': (G(6, '0251') + ['frames:60'], True),
+          'keys held': ([f'poke:{at("held")},FFFF'] + G(0, '3C4E') + ['frames:60'], True),
+          'robots shot': (G(1, '3C4E') + [f'poke:{at("nodie")},A5'] + sum([['mpjoy:0,10', 'frames:2', f'mpjoy:0,{d}', 'frames:6',
+                          'mpjoy:0,10', 'frames:4'] for d in ('18', '1A', '12', '19', '11', '14', '16', '15') * 3], []) +
+                          ['mpjoy:0,00', 'frames:6', f'until:{at("lp_end")}'], True),
+          'HAZE': (G(1, '3C4E') + [f'poke:{at("nodie")},A5', f'poke:{at("hz_st")},010001', 'frames:90', f'until:{at("lp_end")}'], True),
+          'the lair dark': (L0 + ['frames:60'], False), 'the lair hurt': (LIT + [f'poke:{at("ax")},4C88', 'frames:2', LE] + HIT + HIT, False),
+          'the self-destruct': (SD + ['frames:20', LE], False), 'the launch': (LIT + OUT + ['frames:175'], False),
+          'HAZE laughing': (LIT + OUT + ['frames:232'], False),
+          'the victory': (SD + [f'poke:{at("ax")},7051', 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00', 'frames:900'], False),
+          'room 000 after': (SD + OUT + ['frames:900', f'until:{at("lp_end")}', 'frames:30'], False)}
+bad = [n for n, (c, r) in scenes.items() if ppm(c, None, r) != ppm(c, 'phase', r)]
+def counts(b): return {k: sum(1 for i in range(0, len(b), 3) if b[i:i+3] == k) for k in (bytes([216, 136, 80]), bytes([48, 120, 216]))}
+bn, bp = counts(ppm(SD + OUT + ['frames:300'], None, False)), counts(ppm(SD + OUT + ['frames:300'], 'phase', False))
+near = all(abs(bn[k] - bp[k]) <= max(200, bn[k] // 20) for k in bn)
+check('colorswap', not bad and near, f'{len(scenes) - len(bad)} of {len(scenes)} scenes the same' +
+      (f' (NOT: {", ".join(bad)})' if bad else '') + f'; the detonation\'s orange {list(bn.values())[0]}/{list(bp.values())[0]}, '
+      f'blue {list(bn.values())[1]}/{list(bp.values())[1]}{"" if near else " (NOT ALIKE)"}')
+
 # hifile: the best score in AMOS.HI on the card: read at the start (a bad
 # checksum: none); a game ended with a new best (the score is it): written;
 # a lower score: the card's kept

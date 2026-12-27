@@ -56,19 +56,19 @@ bd_row:         ldab    cnt             ; (top and bottom 2 lines: whole)
                 bcc     bd_side
                 cmpb    #BOOTH_H-27
                 bcs     bd_side
-                ldaa    #$F5            ; (WW then blue)
+cl_b1:          ldaa    #$F5            ; (WW then blue)
                 anda    lr_mask
                 staa    0,x
-                ldaa    #$55
+cl_b2:          ldaa    #$55
                 cmpb    #BOOTH_H-24     ; (its lights' line)
                 bne     +
-                ldaa    #$65
+cl_b3:          ldaa    #$65
 +               anda    lr_mask
                 staa    1,x
                 staa    2,x
                 staa    3,x
                 staa    4,x
-                ldaa    #$5F
+cl_b4:          ldaa    #$5F
                 anda    lr_mask
                 staa    5,x
                 bra     bd_nx

@@ -53,6 +53,7 @@ en_over:        jsr     snd_stop
 ; ceiling and away (its roar); then HAZE laughs, his eyes flashing; quiet;
 ; GAME OVER
 en_launch:
+                jsr     en_cs           ; (the colors the other way: swapped)
                 jsr     pl_save         ; (what's under it kept: its flame's)
                 ldx     #fx_ignite
                 ldaa    #5
@@ -173,11 +174,11 @@ ef_row:         cmpb    #PLAY
                 abx
                 abx
                 ldx     0,x
-                ldaa    #$AA            ; (orange: and blue every other row,
+ce_f1:          ldaa    #$AA            ; (orange: and blue every other row,
                 eorb    frame_count     ; ... the rows swapping each frame)
                 bitb    #1
                 beq     +
-                ldaa    #$55
+ce_f2:          ldaa    #$55
 +               staa    tmp
                 pshx
                 ldab    ef_i            ; (its width from the top,
@@ -508,9 +509,10 @@ fn_bg:          fdb     0               ; ... what's under, a line's,
 fn_scr:         fdb     0
 fn_old:         fdb     0               ; ... the keeps: the old rows',
 fn_new:         fdb     0               ; ... the new's)
-fn_t:           rmb     4*FN_MAX        ; (each row: its 2 bytes, their masks)
-fn_sa:          rmb     2*FN_MAX        ; (the keeps, in turn)
-fn_sb:          rmb     2*FN_MAX
+fn_t            equ     LAIR_A          ; (each row: its 2 bytes, their masks;
+fn_sa           equ     fn_t+4*FN_MAX   ; ... the keeps, in turn: over lair A,
+fn_sb           equ     fn_sa+2*FN_MAX  ; ... unused through the launch, put
+                                        ; ... back after by lair_end)
 ; em_mask: A = a byte of the picture: A = its pixels' bits (not black)
 em_mask:        tab
                 lsrb
@@ -575,24 +577,26 @@ pl_save:        ldab    #EN_FLAME_Y
 PL_N            equ     FL_MAX+2        ; (its flame's reach under it: lines)
 pl_scr:         fdb     0
 pl_p:           fdb     0
-pl_sv:          rmb     2*PL_N          ; (what was there: 2 bytes a line)
+pl_sv           equ     fn_sb+2*FN_MAX  ; (what was there: 2 bytes a line; over
+                                        ; ... lair A, as fn_t)
 
 ; en_eyes: HAZE's eyes flashed (in his booth: their orange pixels made
 ; white, or back)
 en_eyes:        ldx     #SCREEN+(BOOTH_Y+5+4)*32+26
                 ldd     0,x
-                eora    #$50
-                eorb    #$05
+ce_e1:          eora    #$50
+ce_e2:          eorb    #$05
                 std     0,x
                 ldd     32,x
-                eora    #$14
-                eorb    #$14
+ce_e3:          eora    #$14
+ce_e4:          eorb    #$14
                 std     32,x
                 rts
 
 ; en_boom: Amos caught in the blast: flashes, the roar, the room torn to
 ; debris (bytes of it scrambled, more and more); GAME OVER
 en_boom:
+                jsr     en_cs
                 ldx     #fx_blast
                 ldaa    #5
                 jsr     snd_play
@@ -670,7 +674,7 @@ eb_at:          tab
                 anda    0,x
                 staa    tmp
                 jsr     en_rnd
-                anda    #$AA            ; (orange specks, white where they meet)
+ce_d1:          anda    #$AA            ; (orange specks, white where they meet)
                 oraa    tmp
                 staa    0,x
                 dec     cnt
@@ -771,7 +775,8 @@ fl_blob:        ldx     #fl_dx
                 stab    fl_x2
                 ldaa    #FL_BLOBS
                 staa    fl_y2
-fb_one:         ldab    #$AA            ; (orange, or white: hot)
+fb_one:
+ce_b1:          ldab    #$AA            ; (orange, or white: hot)
                 jsr     en_rnd
                 anda    #7
                 cmpa    fl_x2
@@ -921,3 +926,17 @@ fx_blast:       fcb     24,SND_NOISE    ; the self-destruct: explosions, all low
                 fcb     20,SND_NOISE    ; ... the rumble dying
                 fdb     760,4
                 fcb     0
+
+; en_cs: the colors the other way round (the power-on's check): this
+; overlay's swapped, once (read afresh for each end)
+en_cs:          ldx     #cs_end
+                jmp     cs_if
+cs_end:         fdb     ce_f1+1,ce_f1+2         ; (the flame,
+                fdb     ce_f2+1,ce_f2+2
+                fdb     ce_e1+1,ce_e1+2         ; ... HAZE's eyes,
+                fdb     ce_e2+1,ce_e2+2
+                fdb     ce_e3+1,ce_e3+2
+                fdb     ce_e4+1,ce_e4+2
+                fdb     ce_d1+1,ce_d1+2         ; ... the debris, the bursts)
+                fdb     ce_b1+1,ce_b1+2
+                fdb     0

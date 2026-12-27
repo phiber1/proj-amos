@@ -37,7 +37,26 @@ END_T           equ     150/UPDATE      ; the end's show: passes before GAME OVE
 LAIR_LIVES      equ     7               ; lives in it at least (Mark: lucky seven)
 
 lair:
-                ldaa    lives           ; (Mark: an escape room, hard: seven
+                tst     cs_on           ; (the colors the other way round: the
+                beq     +               ; ... lair's swapped, both its parts,
+                ldx     #cs_lair        ; ... read afresh from the card)
+                jsr     cs_run
+                ldx     #missile        ; (its picture: each run's 4 bytes,
+-               ldaa    0,x             ; ... not its count and ends)
+                beq     +
+                stx     cs_p
+                ldd     cs_p
+                addd    #3
+                std     cs_lr
+                addd    #4
+                std     cs_lr+2
+                clr     cs_lr+4
+                clr     cs_lr+5
+                ldx     #cs_lr
+                jsr     cs_run
+                ldx     cs_lr+2
+                bra     -
++               ldaa    lives           ; (Mark: an escape room, hard: seven
                 cmpa    #LAIR_LIVES     ; ... lives, six in reserve, if he's
                 bcc     +               ; ... fewer: enough to work it out)
                 ldaa    #LAIR_LIVES
@@ -259,7 +278,7 @@ lr_sd:          ldaa    #3
                 jsr     gate_draw
                 ldaa    #1
                 staa    gate_side
-                ldaa    #$28
+cl_seal:        ldaa    #$28
                 staa    gate_pat
                 jmp     lr_flip
 ; lr_win: Amos out before it blew: the room dark, won (its show: the
@@ -345,6 +364,15 @@ lr_show:        pshb
                 jmp     0,x
 +               rts
 lr_masks:       fcb     $C0,$CC,$FF     ; (the lights: a pixel of 4, 2, all)
+cs_lair:        fdb     cl_seal+1,cl_seal+2     ; (the colors swapped: the seal,
+                fdb     cl_bar+1,cl_bar+2       ; ... the countdown's, the booth's
+                fdb     lr_dmg,lr_dmg+6         ; ... hurt, the booth's own)
+                fdb     cl_b1+1,cl_b1+2
+                fdb     cl_b2+1,cl_b2+2
+                fdb     cl_b3+1,cl_b3+2
+                fdb     cl_b4+1,cl_b4+2
+                fdb     0
+cs_lr:          fdb     0,0,0           ; (a missile run's bytes: a list of one)
 
 ; lr_flip: the shots off (or on) round a redraw, HAZE not: the lair's
 ; redraws (the lights, the booth's damage, the seal) never cross him in his
@@ -359,7 +387,7 @@ lr_flip:        ldaa    hz_on
 
 ; lr_bar: the bar: the countdown, COUNTDOWN TO LAUNCH: nn, centered
 lr_bar:
-                ldaa    #TXT_ORANGE
+cl_bar:         ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldaa    lr_bw           ; (written already: its digits only;
                 cmpa    #1              ; ... clearing the bar is half a frame)

@@ -26,6 +26,10 @@ from the third), then `RUNM"AMOS"`. The game keeps its best score on the
 card in `AMOS.HI` (made the first time). `make run` plays it in the
 VMC10 emulator.
 
+At power-on a color check shows a block that should be orange: an NTSC
+MC-10 can start with its artifact colors either way round. If the block
+is blue, press C (it turns orange), then SPACE to play.
+
 ## License
 
 Public domain (the Unlicense): see `LICENSE`.
