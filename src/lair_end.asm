@@ -53,6 +53,7 @@ en_over:        jsr     snd_stop
 ; ceiling and away (its roar); then HAZE laughs, his eyes flashing; quiet;
 ; GAME OVER
 en_launch:
+                jsr     pl_save         ; (what's under it kept: its flame's)
                 ldx     #fx_ignite
                 ldaa    #5
                 jsr     snd_play
@@ -523,17 +524,58 @@ em_mask:        tab
                 oraa    em_mt
                 rts
 em_mt:          fcb     0
-en_clrline:     cmpb    #PLAY           ; line B, the missile's middle: black
-                bcc     ecl_r
-                pshb
-                ldx     #rowtab
-                abx
+en_clrline:     cmpb    #PLAY           ; line B, the missile's middle: black;
+                bcc     ecl_r           ; ... under it, where its flame reached:
+                pshb                    ; ... what was there before put back
+                ldx     #rowtab         ; ... (Mark: anyone under it engulfed,
+                abx                     ; ... then whole again)
                 abx
                 ldx     0,x
+                stx     pl_scr
+                clra
+                subb    #EN_FLAME_Y
+                bcs     +
+                cmpb    #PL_N
+                bcc     +
+                aslb
+                ldx     #pl_sv
+                abx
+                ldd     0,x
+                ldx     pl_scr
+                staa    MISSILE_X/4+1,x
+                stab    MISSILE_X/4+2,x
+                pulb
+                rts
++               ldx     pl_scr
                 clr     MISSILE_X/4+1,x ; (its fins' bytes: fn_back)
                 clr     MISSILE_X/4+2,x
                 pulb
 ecl_r:          rts
+; pl_save: what's under the missile, where its flame will reach, kept
+pl_save:        ldab    #EN_FLAME_Y
+                ldx     #pl_sv
+                stx     pl_p
+-               pshb
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldaa    MISSILE_X/4+1,x
+                ldab    MISSILE_X/4+2,x
+                ldx     pl_p
+                std     0,x
+                inx
+                inx
+                stx     pl_p
+                pulb
+                incb
+                cmpb    #EN_FLAME_Y+PL_N
+                bne     -
+                rts
+PL_N            equ     FL_MAX+2        ; (its flame's reach under it: lines)
+pl_scr:         fdb     0
+pl_p:           fdb     0
+pl_sv:          rmb     2*PL_N          ; (what was there: 2 bytes a line)
 
 ; en_eyes: HAZE's eyes flashed (in his booth: their orange pixels made
 ; white, or back)
