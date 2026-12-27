@@ -415,13 +415,13 @@ fx_wblast:      fcb     24,SND_NOISE    ; the blast (as lair_end.asm's fx_blast:
 ew_out:         jsr     wh_new
                 sei                     ; (the tick's code: about to go)
                 ldaa    #MUS_FILE       ; (closed first, as BASIC does)
-                bsr     wl_pb
+                jsr     wl_pb
                 ldab    #BIOS_CLOSE
-                bsr     wl_bios
+                jsr     wl_bios
                 ldaa    #PB_IN|MUS_FILE
-                bsr     wl_pb
+                jsr     wl_pb
                 ldab    #BIOS_OPEN
-                bsr     wl_bios
+                jsr     wl_bios
                 bcc     +
                 cli                     ; (none: the game's on, a new game)
                 clr     lives
@@ -433,30 +433,43 @@ ew_out:         jsr     wh_new
                 ldd     #MUS_MAX
                 std     wl_blk+PB_LEN
                 ldab    #BIOS_READ      ; (the file's end: a short read, fine)
-                bsr     wl_bios
+                jsr     wl_bios
                 ldd     wl_blk+PB_LEN
                 beq     wo_cold
                 ldaa    #MUS_FILE
                 staa    wl_blk+PB_MODE
                 ldab    #BIOS_CLOSE
-                bsr     wl_bios
+                jsr     wl_bios
                 jsr     start           ; (AMOS.MUS: the music, the quiet)
-                ldx     #wl_blk         ; AMOS.BIN afresh (LOADM)
+                ldx     #wl_blk         ; the title (or the game) afresh (LOADM)
                 ldab    #PB_SIZE
 -               clr     0,x
                 inx
                 decb
                 bne     -
-                ldd     #s_wbin
+                ldd     #s_wbin         ; (the title, AMOS.BIN: its own program;
+                std     wl_blk+PB_NAME  ; ... the tests' (notitle): the game,
+                ldaa    #S_WBIN_LEN     ; ... afresh)
+                ldx     #TT_BASE
+                if      DEBUG
+                ldab    notitle
+                cmpb    #$A5
+                bne     +
+                ldd     #s_wgame
                 std     wl_blk+PB_NAME
-                ldaa    #S_WBIN_LEN
+                ldaa    #8
+                ldx     #start
++
+                endif
                 staa    wl_blk+PB_NLEN
+                stx     wl_go
                 ldaa    #PB_LOADM
                 staa    wl_blk+PB_MODE
                 ldab    #BIOS_LOAD
-                bsr     wl_bios
+                jsr     wl_bios
                 bcs     wo_cold
-                jmp     start
+                ldx     wl_go
+                jmp     0,x
 wo_cold:        ldx     $FFFE           ; (the machine restarted)
                 jmp     0,x
 wl_bios:        clra                    ; (B = the BIOS's function)
@@ -478,6 +491,8 @@ s_wmus:         fcc     "AMOS.MUS"
 S_WMUS_LEN      equ     *-s_wmus
 s_wbin:         fcc     "AMOS"
 S_WBIN_LEN      equ     *-s_wbin
+s_wgame:        fcc     "AMOSGAME"
+wl_go:          fdb     0               ; (where the program read starts)
 wl_blk:         rmb     PB_SIZE         ; (the BIOS's block: here, not the
                                         ; ... game's: its code is read over)
 

@@ -221,9 +221,26 @@ col:            tst     tt_sw
                 eora    #$FF            ; (orange 10 <-> blue 01; white, black as they are)
 +               staa    txt_col
                 rts
-cls:            ldx     #SCREEN
--               clr     0,x
-                inx
+cls:            ldx     #SCREEN         ; (the screen black: a line at a time,
+-               ldd     #0              ; ... quick, the flip inside its rest)
+                std     0,x
+                std     2,x
+                std     4,x
+                std     6,x
+                std     8,x
+                std     10,x
+                std     12,x
+                std     14,x
+                std     16,x
+                std     18,x
+                std     20,x
+                std     22,x
+                std     24,x
+                std     26,x
+                std     28,x
+                std     30,x
+                ldab    #32
+                abx
                 cpx     #SCREEN_END
                 bne     -
                 rts
@@ -245,12 +262,13 @@ cc_lp:          bsr     cc_keyc
                 staa    tt_sw
                 bsr     cc_draw
                 bra     cc_lp
-+               clr     P1DAT           ; (another key, C up: on)
-                ldaa    KBD
++               clr     P1DAT           ; (another key, C up: on; C itself,
+                ldaa    KBD             ; ... down since it was looked at: C)
                 coma
                 anda    #$3F
                 beq     cc_lp
-                tst     cc_prev
+                bsr     cc_keyc
+                tsta
                 bne     cc_lp
 -               clr     P1DAT           ; (let go first)
                 ldaa    KBD

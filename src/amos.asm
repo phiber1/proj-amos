@@ -99,6 +99,8 @@ OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' color
 OV_LAIREND      equ     5               ; (the lair's ends' shows: in the cells)
 OV_LAIRWIN      equ     6               ; (the lair's victory: in the cells)
 CS_MAGIC        equ     $A55A           ; (cs_mag: the colors asked already)
+OVER_QUIET      equ     20              ; GAME OVER: the seconds of quiet before the title
+#include "tmus_areas.inc"               /* (the title's: its entry, TT_BASE) */
 HI_FILE         equ     2               ; AMOS.HI, the best score: its BIOS file
 HI_SIZE         equ     6               ; ... number, its bytes ("HS", 3, a sum)
 MUS_FILE        equ     2               ; AMOS.MUS (the victory's closing music):
@@ -6488,7 +6490,7 @@ LAIR_B_LEN      equ     kh_room-wall_col
 ov_newgame:
                 tst     ng_cold         ; power-on: the game's state made, once
                 bne     +               ; ... (here, not in the program: it
-                jmp     ng_warm         ; ... runs once)
+                jmp     ng_over         ; ... runs once; else a game's over)
 +               clr     ng_cold
                 clr     deaths
                 clr     dead
@@ -6543,7 +6545,7 @@ ng_cs:          tst     cs_on           ; (the other way: the game's colors
                 jsr     col_swap
 ng_warm:
                 jsr     hn_new          ; (the last game's best: saved; the
-                jsr     hn_load         ; ... card's: read, kept if higher)
+ng_back:        jsr     hn_load         ; ... card's: read, kept if higher)
                 clr     klatch          ; (no key pressed in the last game's end
                 clr     kheld           ; ... kept: Mark, a shot at the start)
                 clr     krel
@@ -6671,6 +6673,49 @@ ng_next:        inc     cx
                 endif
 #endif
                 rts
+; ng_over: a game over (GAME OVER shown its while): its best saved; 20 s
+; in silence (Mark), GAME OVER still there; then the title (AMOS.BIN, its
+; own program) loaded and run.  Not on the card, or the tests' (notitle):
+; a new game, as before
+ng_over:        jsr     hn_new
+                if      DEBUG
+                ldaa    notitle         ; (the tests: straight on)
+                cmpa    #$A5
+                beq     ng_ob
+                endif
+                ldaa    #OVER_QUIET
+                staa    tmp
+-               ldaa    #60
+                staa    t2
+-               jsr     frame_wait
+                dec     t2
+                bne     -
+                dec     tmp
+                bne     --
+                sei                     ; (the title read over the game's low
+                ldx     #ng_tpb         ; ... code: no tick from here on)
+                ldab    #PB_SIZE
+-               clr     0,x
+                inx
+                decb
+                bne     -
+                ldd     #s_ttl
+                std     ng_tpb+PB_NAME
+                ldaa    #4
+                staa    ng_tpb+PB_NLEN
+                ldaa    #PB_LOADM
+                staa    ng_tpb+PB_MODE
+                clra
+                ldab    #BIOS_LOAD
+                ldx     #ng_tpb
+                jsr     MCX_BIOS
+                bcs     +
+                jmp     TT_BASE
++               cli                     ; (no title: a new game)
+ng_ob:          jmp     ng_back
+s_ttl:          fcc     "AMOS"
+ng_tpb:         fcb     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
 ; The best score, in AMOS.HI on the SD card: "HS", the score (3 BCD
 ; bytes), a checksum (the five summed), as the other games keep theirs.
 ; hn_new: the game just ended made the best (the score is it, not 0):
@@ -7167,4 +7212,7 @@ cs_mag          rmb     2               ; (the colors asked: CS_MAGIC, kept over
 cs_on           rmb     1               ; ... AMOS.BIN's reload; swapped: not 0;
 cs_p            rmb     2               ; ... cs_run's list,
 cs_e            rmb     2               ; ... a stretch's end)
+                if      DEBUG
+notitle         rmb     1               ; (the tests: $A5, no title: a game over,
+                endif                   ; ... the victory, straight to a new game)
                 BSS_CHECK

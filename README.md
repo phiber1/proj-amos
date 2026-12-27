@@ -19,16 +19,24 @@ make map        # build/world.png: the four areas drawn
 ## Running it
 
 For an MC-10 with the 8K internal mod and the MCX32-SD. `make` builds
-`build/amos.bin`, `build/amos.ovl` and `build/amos.mus`: copy them to
-the SD card as `AMOS.BIN`, `AMOS.OVL` and `AMOS.MUS` (the game reads
-parts of itself from the second as it needs them, and the closing music
-from the third), then `RUNM"AMOS"`. The game keeps its best score on the
-card in `AMOS.HI` (made the first time). `make run` plays it in the
-VMC10 emulator.
+everything in `build/`; copy these to the SD card under these names:
+
+| Build | On the card | What it is |
+|---|---|---|
+| `title.bin` | `AMOS.BIN` | the title (run it: `RUNM"AMOS"`) |
+| `amos.bin` | `AMOSGAME.BIN` | the game, loaded from the title |
+| `amos.ovl` | `AMOS.OVL` | parts of the game it reads as it needs them |
+| `amos.mus` | `AMOS.MUS` | the victory's closing music |
+| `amoshi.mus`, `amoshi.mu2` | `AMOSHI.MUS`, `AMOSHI.MU2` | the title's music, high |
+| `amoslo.mus`, `amoslo.mu2` | `AMOSLO.MUS`, `AMOSLO.MU2` | the title's music, low |
+
+The game keeps its best score on the card in `AMOS.HI` (made the first
+time). `make run` plays it all in the VMC10 emulator.
 
 At power-on a color check shows a block that should be orange: an NTSC
 MC-10 can start with its artifact colors either way round. If the block
-is blue, press C (it turns orange), then SPACE to play.
+is blue, press C (it turns orange), then any other key. Any key on the
+title starts the game.
 
 ## License
 

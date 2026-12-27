@@ -981,6 +981,54 @@ check('colorswap', not bad and near, f'{len(scenes) - len(bad)} of {len(scenes)}
       (f' (NOT: {", ".join(bad)})' if bad else '') + f'; the detonation\'s orange {list(bn.values())[0]}/{list(bp.values())[0]}, '
       f'blue {list(bn.values())[1]}/{list(bp.values())[1]}{"" if near else " (NOT ALIKE)"}')
 
+# title: the title program (AMOS.BIN): the music on (heard), its first
+# screen (AMOS, tall), its second after bar 16's rest (24 s), a key: the
+# game (AMOSGAME.BIN) from the card, in room 000
+import array as _ar
+AUD = os.path.join(BUILD, f'title_{os.getpid()}.raw')
+SCR1 = f'mem:{0x4000 + 150*32 + 9:04X},13'                  # (PRESS ANY KEY: the first screen's alone)
+SCR2 = f'mem:{0x4000 + 30*32 + 6:04X},20'                   # (the second screen's first line)
+o = mems(run(['frames:60', SCR1, SCR2, f'audio:{AUD}', 'frames:300', 'frames:1200', SCR1, SCR2, 'type:X', 'frames:200',
+              f'until:{at("lp_end")}', f'mem:{at("room")},1'], title=True))
+au = _ar.array('h', open(AUD, 'rb').read()); os.unlink(AUD)
+heard = sum(1 for k in range(0, len(au) - 735, 735) if max(abs(v) for v in au[k:k+735]) > 2000) / max(1, len(au) // 735)
+s1, t1, s2, t2, room = any(o[0]), any(o[1]), any(o[2]), any(o[3]), o[4][0]
+check('title', s1 and not t1 and t2 and not s2 and heard > 0.75 and room == 0,
+      f'the first screen {"up" if s1 and not t1 else "NOT"}, the music heard {heard*100:.0f}% of the frames; at 25 s the '
+      f'second {"up" if t2 and not s2 else "NOT"}; a key: the game, room {room:03d}')
+
+# titlecheck: the title's color check (a power-on): the block orange's, C
+# swaps it, another key: the title; then a key: the game, its colors
+# swapped, not asked again (the walls' first byte swapped)
+SCR1 = f'mem:{0x4000 + 150*32 + 9:04X},13'                  # (the title's PRESS ANY KEY)
+o = mems(run(['frames:60', f'mem:{0x4000 + 70*32 + 14:04X},1', 'type:C', 'frames:30', f'mem:{0x4000 + 70*32 + 14:04X},1',
+              'type: ', 'frames:240', SCR1, 'type:X', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("room")},1',
+              f'mem:{at("cs_on")},1', f'mem:{at("wall_col")},1'], title=True, ask=True))
+check('titlecheck', o[0][0] == 0xAA and o[1][0] == 0x55 and any(o[2]) and o[3][0] == 0 and o[4][0] == 1 and o[5][0] == 0x9E,
+      f'the block {o[0][0]:02X}, after C {o[1][0]:02X}; the title {"up" if any(o[2]) else "NOT UP"}; the game: room '
+      f'{o[3][0]:03d}, swapped {o[4][0]}, the walls\' first byte {o[5][0]:02X} (swapped: 9E)')
+
+# totitle: a game over (the last life lost): GAME OVER, 20 s quiet, then
+# the title (its first screen); the victory: after its music, the title
+SCR1 = f'mem:{0x4000 + 150*32 + 9:04X},13'                  # (the title's PRESS ANY KEY)
+LE = f'until:{at("lr_loop")}'
+TTL = [f'mem:{0x4000 + 60*32 + 14:04X},4', f'mem:{0x4000 + 182*32 + 1:04X},8']      # (the title: AMOS tall; the bar empty)
+def is_title(o, k): return any(o[k]) and not any(o[k + 1])
+o = mems(run(['frames:30', f'until:{at("lp_end")}', f'poke:{at("lives")},01', f'poke:{at("dead")},01', 'frames:400',
+              f'mem:{0x4000 + 182*32 + 11:04X},10'] + TTL + ['frames:1400'] + TTL, robots=True, notitle=False))
+over, before, after = any(o[0]), is_title(o, 1), is_title(o, 3)
+GL = ['frames:30', f'poke:{at("opened")},FFFF', f'poke:{at("room")},7E', f'poke:{at("ex")},7651', f'poke:{at("goto")},01',
+      'frames:3', f'until:{at("lp_end")}', 'mpjoy:0,08', 'frames:20', 'mpjoy:0,00', 'frames:480', LE,
+      f'poke:{at("lr_hits")},02', f'poke:{at("ax")},4C88', 'frames:2', LE, 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:8',
+      'mpjoy:0,10', 'frames:30', 'mpjoy:0,00', 'frames:70', LE, f'poke:{at("ax")},7051', 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00']
+v = mems(run(GL + ['frames:2300'] + TTL))
+v2 = mems(run(GL + ['frames:2300'] + TTL, notitle=False))
+vt, vt2 = is_title(v, 0), is_title(v2, 0)
+check('totitle', over and not before and after and not vt and vt2,
+      f'a game over: GAME OVER {"shown" if over else "MISSING"}, the title {"not yet" if not before else "TOO SOON"}, after 20 s '
+      f'{"up" if after else "NOT UP"}; the victory: then the title {"up" if vt2 else "NOT UP"} (the tests\' notitle: '
+      f'{"the game" if not vt else "THE TITLE"})')
+
 # hifile: the best score in AMOS.HI on the card: read at the start (a bad
 # checksum: none); a game ended with a new best (the score is it): written;
 # a lower score: the card's kept

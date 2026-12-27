@@ -139,6 +139,11 @@ emulator (its tests/headless); make check runs it.
            SPACE starts the game, its colors swapped
   colorswap the colors swapped on a machine whose colors are the other
            way round: every scene as the game is on one that isn't
+  title    the title program: the music, its screens flipped at bar 16's
+           rest, a key: the game from the card
+  titlecheck the title's color check: C swaps, the game swapped, not asked
+           again
+  totitle  a game over: 20 s quiet, then the title; the victory: the title
   hifile   the best score in AMOS.HI on the card: read at the start (a
            bad one ignored), a new best written when a game ends, a lower
            score leaving it as it was
@@ -175,7 +180,8 @@ def segments():
     _segs.extend(out)
     return out
 segments()
-CARD = {'AMOS.OVL': 'amos.ovl', 'AMOS.MUS': 'amos.mus', 'AMOS.BIN': 'amos.bin'}
+CARD = {'AMOS.OVL': 'amos.ovl', 'AMOS.MUS': 'amos.mus', 'AMOS.BIN': 'title.bin', 'AMOSGAME.BIN': 'amos.bin',
+        'AMOSHI.MUS': 'amoshi.mus', 'AMOSHI.MU2': 'amoshi.mu2', 'AMOSLO.MUS': 'amoslo.mus', 'AMOSLO.MU2': 'amoslo.mu2'}
 
 def sd_card(hi=None):
     """a fresh SD card (a folder of its own: the game writes AMOS.HI, and
@@ -187,7 +193,21 @@ def sd_card(hi=None):
         open(os.path.join(d, 'AMOS.HI'), 'wb').write(hi)
     return d
 
-def run(cmds, robots=False, sd=None, swap=None, ask=False):
+_tsegs = []
+def title_segments():
+    """the title's segments (build/title.bin), to load"""
+    if not _tsegs:
+        b = open(os.path.join(BUILD, 'title.bin'), 'rb').read()
+        i = 0
+        while b[i] == 0:
+            n, a = b[i+1]*256 + b[i+2], b[i+3]*256 + b[i+4]
+            f = os.path.join(BUILD, f'tseg_{a:04X}.raw')
+            open(f, 'wb').write(b[i+5:i+5+n])
+            _tsegs.append(f'load:{f},{a:04X}')
+            i += 5 + n
+    return _tsegs
+
+def run(cmds, robots=False, sd=None, swap=None, ask=False, title=False, notitle=True):
     """the game from its start, then cmds (robots off unless asked for: the
     room checks see the rooms alone); sd: a card from sd_card (kept, to be
     read after), else a fresh one, thrown away.  The power-on's color check
@@ -196,9 +216,12 @@ def run(cmds, robots=False, sd=None, swap=None, ask=False):
     ask=True: the check shown"""
     card = sd or sd_card()
     colors = [] if ask else [f'poke:{SYM["cs_mag"]:04X},A55A{1 if swap else 0:02X}']
+    if notitle:                                     # (no title: a game over, the victory, a new game at once)
+        colors.append(f'poke:{SYM["notitle"]:04X},A5')
     phase = ['artphase:1'] if swap == 'phase' else []
     pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'), 'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'),
-           '8k', 'sd:' + card, 'frames:200'] + segments() + colors + phase + [f'pc:{SYM["start"]:04X}'] + \
+           '8k', 'sd:' + card, 'frames:200'] + (title_segments() + colors + phase + [f'pc:{SYM["TT_BASE"]:04X}'] if title else
+          segments() + colors + phase + [f'pc:{SYM["start"]:04X}']) + \
           ([] if robots else [f'poke:{SYM["norobots"]:04X},A5'])
     try:
         return subprocess.run(pre + cmds, capture_output=True, text=True, timeout=3000).stdout
