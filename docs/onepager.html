@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AMOS</title>
+<!-- The one-pager: "make docs" renders it to docs/amos.pdf (US Letter)
+     with headless Chromium; the pictures come from tools/shots.py. -->
+<style>
+  @page { size: 8.5in 11in; margin: 0; }
+  :root {
+    --night: #0a0a0a; --sky: #2c5fd0; --dusk: #e0864a; --gold: #f2a46a; --red: #c8642a;
+    --ink: #1c2030; --soft: #5a6078; --paper: #fbfaf6; --tint: #eef0fb; --warm: #fbf1e6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 8.5in; height: 11in; overflow: hidden; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font: 9pt/1.34 "Noto Sans", "DejaVu Sans", sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    display: flex; flex-direction: column;
+  }
+  /* the header: the night sky, the dusk's orange edge below */
+  header {
+    background: var(--night); color: #fff; flex-shrink: 0;
+    padding: 0.24in 0.5in 0.16in; border-bottom: 0.1in solid var(--dusk);
+  }
+  .tag .kicker { color: var(--gold); font-weight: 700; letter-spacing: 0.16em; font-size: 8pt; text-transform: uppercase; }
+  .tag h1 { font: 800 16pt/1.15 "Noto Sans Display", "Noto Sans", sans-serif; margin: 3px 0 4px; }
+  .tag p { color: #d8d8d8; font-size: 9.2pt; }
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.14in; margin-top: 0.14in; }
+  figure img { width: 100%; display: block; image-rendering: pixelated; border: 2px solid #3a3a3a; }
+  figcaption { font-size: 7.6pt; color: #bbbbbb; margin-top: 3px; text-align: center; }
+
+  main { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 0.28in; padding: 0.14in 0.5in 0.04in; }
+  section { margin-bottom: 0.1in; }
+  h2 {
+    font: 800 11pt/1.2 "Noto Sans Display", "Noto Sans", sans-serif; letter-spacing: 0.04em;
+    color: var(--red); text-transform: uppercase; margin: 0 0 5px;
+  }
+  p + p { margin-top: 5px; }
+  ul { list-style: none; }
+  li { padding-left: 13px; position: relative; margin-bottom: 3px; }
+  li::before { content: ""; position: absolute; left: 1px; top: 0.52em; width: 6px; height: 6px; background: var(--dusk); border: 1px solid #a8602e; transform: rotate(45deg); }
+  .keys { width: 100%; border-collapse: collapse; margin-top: 2px; }
+  .keys td { padding: 3px 6px 3px 0; vertical-align: top; }
+  .keys td:first-child { white-space: nowrap; font-weight: 700; width: 0.8in; }
+  kbd {
+    display: inline-block; min-width: 1.6em; padding: 0 4px; text-align: center;
+    font: 700 8.4pt/1.5 "DejaVu Sans Mono", monospace; background: #fff;
+    border: 1px solid #b8bcc8; border-bottom-width: 2px; border-radius: 3px;
+  }
+  .box { background: var(--tint); border-left: 4px solid var(--sky); padding: 7px 10px; }
+  .warm { background: var(--warm); border-left-color: var(--dusk); }
+  .warm p { font-style: italic; }
+  .score { width: 100%; border-collapse: collapse; }
+  .score td { padding: 3px 0; border-bottom: 1px solid #e2e3ea; }
+  .score td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; padding-left: 8px; }
+  code { font: 8.6pt "DejaVu Sans Mono", monospace; background: #fff; border: 1px solid #dcdee6; padding: 0 3px; border-radius: 2px; }
+  .cast { background: #000; padding: 4px 0; margin-bottom: 6px; text-align: center; }
+  .cast img { width: 62%; image-rendering: pixelated; }
+  footer { flex-shrink: 0; padding: 0.08in 0 0.22in; color: var(--soft); font-size: 7.8pt; display: flex; justify-content: space-between; border-top: 1px solid #e2e3ea; margin: 0 0.5in; }
+</style>
+</head>
+<body>
+<header>
+  <div class="tag">
+    <div class="kicker">An Abene game for the TRS-80 MC-10</div>
+    <h1>AMOS: Fight through HAZE's guard robots, find the keys,<br>and stop the missile before it's too late.</h1>
+    <p>A room-by-room action game across 128 rooms in four areas, with one mad scientist at the end of it.</p>
+  </div>
+  <div class="strip">
+    <figure><img src="img/title.png" alt="The title screen"><figcaption>The title screen</figcaption></figure>
+    <figure><img src="img/fight.png" alt="A fight"><figcaption>Thug, Goon and Dork</figcaption></figure>
+    <figure><img src="img/challenge.png" alt="A challenge room"><figcaption>A challenge room</figcaption></figure>
+    <figure><img src="img/haze.png" alt="HAZE"><figcaption>Too long in one room...</figcaption></figure>
+  </div>
+</header>
+
+<main>
+  <div>
+    <section class="box warm">
+      <h2>The mission</h2>
+      <p>Dr. Eggbert Hayes was a brilliant scientist, until he turned to crime. Now, as HAZE, he has stolen a hypersonic missile, and he means to aim it at Silicon Valley. He's holed up in his lair, deep inside a maze of 128 electrified rooms, guarded by an army of his own robots: Thugs, Goons and Dorks.</p>
+      <p>Only Amos can stop him. Find the keys, open the way through all four areas, and reach the lair before the missile flies!</p>
+    </section>
+    <section>
+      <h2>Getting started</h2>
+      <p>Requires a TRS-80 MC-10 with the 8K internal RAM mod and the MCX32-SD expansion pack. Copy the eight files (<code>AMOS.BIN</code>, <code>AMOSGAME.BIN</code>, <code>AMOS.OVL</code>, <code>AMOS.MUS</code>, <code>AMOSHI.MUS</code>, <code>AMOSHI.MU2</code>, <code>AMOSLO.MUS</code>, <code>AMOSLO.MU2</code>) to the SD card, then type <code>RUNM"AMOS"</code>. Or use a decent emulator.</p>
+      <p>First, a color check: the block should be orange. If it's blue, press <kbd>C</kbd>. Then press any key, and any key again at the title to play.</p>
+    </section>
+    <section>
+      <h2>Controls</h2>
+      <table class="keys">
+        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>Z</kbd></td><td>Walk up, left, right and down. Two at once walk a diagonal.</td></tr>
+        <tr><td><kbd>SPACE</kbd></td><td>Hold it, and Amos stands his ground: each press of a direction (or two, for a diagonal) fires a shot that way. Let go of <kbd>SPACE</kbd> to walk again.</td></tr>
+      </table>
+      <p style="margin-top:5px">A joystick works too, through a PiKey-10 or an Alice Multiport.</p>
+    </section>
+    <section>
+      <div class="box">
+        <h2 style="color:var(--sky)">Hints</h2>
+        <ul>
+          <li>Never touch a wall. They're electrified.</li>
+          <li>Robots' shots hit other robots. Let them do your work for you (but you get no points for it).</li>
+          <li>Shoot every robot in a room, and Amos breaks into a quick-step until he leaves it.</li>
+          <li>A shot stops HAZE only for a moment. Don't stay to fight him: get out!</li>
+          <li>The keys are hidden in different places every game.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>The cast</h2>
+      <div class="cast"><img src="img/cast.png" alt="The cast"></div>
+      <ul>
+        <li><b>Thugs</b> come straight for you, and fire in any of eight directions. <b>Goons</b> wander on the diagonals, and fire on them. <b>Dorks</b> don't shoot: they squat, then hop at you.</li>
+        <li>Each <b>key</b> opens the <b>keyhole</b> with its two colors, and the way past it. Without the right key, a keyhole is as solid as a wall.</li>
+        <li>A <b>potion</b> is an extra life. A <b>mystery</b> is points, maybe an extra life... and maybe trouble.</li>
+        <li>Each little Amos at the top right is a life in reserve.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>The world</h2>
+      <ul>
+        <li><b>Challenge rooms</b> are walled off, with slits sliding down the walls. Time a shot through a slit onto the object inside, and the walls come down... and its guards come out. Beat them all, and the room stays open for good.</li>
+        <li>Linger too long in any room, and you'll hear HAZE coming. He floats through walls, he's faster than you, and his touch is deadly. Leaving the room is the only escape.</li>
+        <li>Find HAZE's lair, and stop the launch. How you do that is up to you.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Scoring</h2>
+      <table class="score">
+        <tr><td>A Thug, a Goon, a Dork</td><td>10, 20, 30</td></tr>
+        <tr><td>A challenge room's object shot</td><td>100</td></tr>
+        <tr><td>A mystery</td><td>400 to 1,500</td></tr>
+      </table>
+      <p style="margin-top:5px">Amos starts with three lives in reserve. The high score is kept on the SD card in <code>AMOS.HI</code>, and shown on the title screen.</p>
+    </section>
+  </div>
+</main>
+<footer><span>AMOS &middot; An Abene game &middot; Public domain (Unlicense)</span><span>github.com/phiber1/proj-amos</span></footer>
+</body>
+</html>

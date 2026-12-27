@@ -165,8 +165,38 @@ build/world.ok: $(WORLD_IN) | build
 map:
 	python3 tools/maps.py png build/world.png
 
+# docs: the one-pager (docs/onepager.html) to docs/amos.pdf with headless
+# Chromium (the pictures in docs/img come from tools/shots.py: make shots)
+CHROME  ?= chromium
+docs: docs/amos.pdf
+docs/amos.pdf: docs/onepager.html $(wildcard docs/img/*.png) | build
+	$(CHROME) --headless --disable-gpu --no-pdf-header-footer \
+	    --user-data-dir=$(abspath build/chrome) --print-to-pdf=$@ $<
+shots: $(GAMEFILES)
+	VMC10=$(VMC10) $(NICE) python3 tools/shots.py
+
+# release: a DEBUG=0 build of every file the card needs, under its card
+# name, and the one-pager, in release/ (kept in the repository); then the
+# debug build back in build/
+release: docs/amos.pdf
+	$(MAKE) --no-print-directory DEBUG=0 all
+	rm -rf release
+	mkdir -p release
+	cp build/title.bin release/AMOS.BIN
+	cp build/amos.bin release/AMOSGAME.BIN
+	cp build/amos.ovl release/AMOS.OVL
+	cp build/amos.mus release/AMOS.MUS
+	for r in hi lo; do cp build/amos$$r.mus release/AMOS`echo $$r | tr a-z A-Z`.MUS; cp build/amos$$r.mu2 release/AMOS`echo $$r | tr a-z A-Z`.MU2; done
+	cp docs/amos.pdf release/amos.pdf
+	$(MAKE) --no-print-directory all
+run-release:
+	rm -rf build/sd-release
+	mkdir -p build/sd-release
+	cp release/*.BIN release/*.OVL release/*.MUS release/*.MU2 build/sd-release/
+	$(EMU) --mcx32sd --8k --sd build/sd-release --type 'RUNM"AMOS"\n'
+
 clean:
 	rm -rf build
 
-.PHONY: play soak all run check map clean
+.PHONY: play soak all run check map clean docs shots release run-release
 .PRECIOUS: build/amos.s build/amos.p
