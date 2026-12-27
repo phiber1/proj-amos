@@ -176,7 +176,7 @@ shots: $(GAMEFILES)
 	VMC10=$(VMC10) $(NICE) python3 tools/shots.py
 
 # release: a DEBUG=0 build of every file the card needs, under its card
-# name, and the one-pager, in release/ (kept in the repository); then the
+# name, the one-pager and the world's map (map.png), in release/ (kept in the repository); then the
 # debug build back in build/
 release: docs/amos.pdf
 	$(MAKE) --no-print-directory DEBUG=0 all
@@ -188,6 +188,7 @@ release: docs/amos.pdf
 	cp build/amos.mus release/AMOS.MUS
 	for r in hi lo; do cp build/amos$$r.mus release/AMOS`echo $$r | tr a-z A-Z`.MUS; cp build/amos$$r.mu2 release/AMOS`echo $$r | tr a-z A-Z`.MU2; done
 	cp docs/amos.pdf release/amos.pdf
+	python3 tools/maps.py png release/map.png
 	$(MAKE) --no-print-directory all
 run-release:
 	rm -rf build/sd-release
