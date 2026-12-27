@@ -192,12 +192,7 @@ scr_one:        jsr     cls
                 staa    txt_col
                 ldx     #TXT_AT(84,9)
                 ldd     #s_abene
-                jsr     txt_str
-                ldaa    #TXT_BLUE
-                bsr     col
-                ldx     #TXT_AT(150,9)
-                ldd     #s_key
-                jmp     txt_str
+                jmp     txt_str         ; (no "press a key": everyone does, Mark)
 scr_two:        jsr     cls
                 ldaa    #TXT_WHITE
                 staa    txt_col
@@ -372,8 +367,6 @@ f_hiscore:      fcb     7
 s_amos:         fcc     "AMOS"
                 fcb     0
 s_abene:        fcc     "AN ABENE GAME"
-                fcb     0
-s_key:          fcc     "PRESS ANY KEY"
                 fcb     0
 s_two1:         fcc     "HAZE AND HIS GUARD ROBOTS"
                 fcb     0
