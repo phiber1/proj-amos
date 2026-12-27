@@ -10,7 +10,7 @@
 
 EN_FLAME_Y      equ     MISSILE_Y+MISSILE_H     ; (its flame: under it)
 IGNITE_T        equ     60/UPDATE       ; the launch: its ignition's passes,
-LIFT_ACC1       equ     6               ; ... its climb: first slow (gain a pass:
+LIFT_ACC1       equ     7               ; ... its climb: first slow (gain a pass:
 LIFT_D1         equ     32              ; ... 1/128 line) for its first lines,
 LIFT_ACC        equ     20              ; ... then shooting off (1/16 line),
 FL_FLY          equ     20              ; ... its flame's rows climbing (2 more
@@ -74,6 +74,8 @@ el_ign:         jsr     en_pass         ; ignition: the flame, growing, flickeri
                 ldx     #fx_lift
                 ldaa    #5
                 jsr     snd_play
+                ldaa    #MISSILE_Y      ; (where it stands: its fins erased
+                staa    en_oy           ; ... from there, its first move)
                 ldd     #MISSILE_Y*256  ; lift-off: its top line (and a fraction),
                 std     en_y            ; ... its speed, slow at first
                 clr     en_v
@@ -201,8 +203,6 @@ ef_row:         cmpb    #PLAY
                 pulx
                 staa    MISSILE_X/4+1,x
                 stab    MISSILE_X/4+2,x
-                clr     MISSILE_X/4,x   ; (beside it: black, the fins it
-                clr     MISSILE_X/4+3,x ; ... climbed from not left behind)
                 pulb
                 incb
                 inc     ef_i
@@ -218,7 +218,11 @@ ef_i:           fcb     0               ; (its row from the top)
 ; skipped), its flame under it, the lines between its new bottom (and
 ; flame) and its old cleared
 en_missile:
+                ldab    en_oy           ; (where it was: its fins' own pixels
+                clra                    ; ... erased, what's beside them kept)
+                jsr     em_fins
                 ldab    en_y
+                stab    en_oy
                 ldx     #missile
 em_run:         ldaa    0,x
                 beq     em_done
@@ -241,11 +245,24 @@ em_row:         tstb                    ; (on the screen?)
                 abx
                 abx
                 ldx     0,x
-                ldd     arow
-                std     MISSILE_X/4,x
-                ldd     arow+2
-                std     MISSILE_X/4+2,x
-                pulx
+                ldd     arow+1          ; (its middle: its own cells, whole;
+                std     MISSILE_X/4+1,x ; ... its fins' bytes: only their
+                ldaa    arow            ; ... pixels, a robot or Amos beside
+                oraa    arow+3          ; ... them kept: Mark; most rows none)
+                beq     em_nofin
+                ldaa    arow
+                jsr     em_mask
+                coma
+                anda    MISSILE_X/4,x
+                oraa    arow
+                staa    MISSILE_X/4,x
+                ldaa    arow+3
+                jsr     em_mask
+                coma
+                anda    MISSILE_X/4+3,x
+                oraa    arow+3
+                staa    MISSILE_X/4+3,x
+em_nofin:       pulx
                 pulb
 em_skip:        incb
                 dec     cnt
@@ -276,23 +293,83 @@ em_done:        ldaa    frame_count     ; (its flame under it: its rows
                 incb
                 bra     -
 em_r:           rts
-en_clrtrail:    ldab    #0              ; (all of its column, top to the bottom
--               jsr     en_clrline      ; ... of where its flame was)
+en_clrtrail:    ldab    en_oy           ; (its last fins erased; its middle
+                clra                    ; ... column, top to the bottom of where
+                jsr     em_fins         ; ... its flame was)
+                ldab    #0
+-               jsr     en_clrline
                 incb
                 cmpb    #EN_FLAME_Y+FL_MAX+2
                 bne     -
                 rts
-en_clrline:     cmpb    #PLAY           ; line B, the missile's 4 bytes: black
+; em_fins: the missile at line B: its fins' bytes (its outer two) cleared
+; of its own pixels only
+em_fins:        ldx     #missile
+emf_run:        ldaa    0,x
+                beq     emf_r
+                staa    cnt
+                ldaa    3,x             ; (a run with no fins: past it at once)
+                oraa    6,x
+                bne     emf_row
+                addb    cnt
+                bra     emf_next
+emf_row:        tstb                    ; (on the screen?)
+                bmi     emf_skip
+                cmpb    #PLAY
+                bcc     emf_skip
+                pshb
+                pshx
+                ldaa    3,x
+                staa    arow
+                ldaa    6,x
+                staa    arow+3
+                ldx     #rowtab
+                abx
+                abx
+                ldx     0,x
+                ldaa    arow
+                bsr     em_mask
+                coma
+                anda    MISSILE_X/4,x
+                staa    MISSILE_X/4,x
+                ldaa    arow+3
+                bsr     em_mask
+                coma
+                anda    MISSILE_X/4+3,x
+                staa    MISSILE_X/4+3,x
+                pulx
+                pulb
+emf_skip:       incb
+                dec     cnt
+                bne     emf_row
+emf_next:       pshb
+                ldab    #7
+                abx
+                pulb
+                bra     emf_run
+emf_r:          rts
+; em_mask: A = a byte of the picture: A = its pixels' bits (not black)
+em_mask:        tab
+                lsrb
+                andb    #$55
+                stab    em_mt
+                tab
+                aslb
+                andb    #$AA
+                orab    em_mt
+                stab    em_mt
+                oraa    em_mt
+                rts
+em_mt:          fcb     0
+en_clrline:     cmpb    #PLAY           ; line B, the missile's middle: black
                 bcc     ecl_r
                 pshb
                 ldx     #rowtab
                 abx
                 abx
                 ldx     0,x
-                clr     MISSILE_X/4,x
-                clr     MISSILE_X/4+1,x
+                clr     MISSILE_X/4+1,x ; (its fins' bytes: em_fins)
                 clr     MISSILE_X/4+2,x
-                clr     MISSILE_X/4+3,x
                 pulb
 ecl_r:          rts
 
@@ -585,6 +662,7 @@ en_el:          fdb     0               ; ... its frames so far,
 en_css:         fcb     0               ; ... the colors' set as it began,
 en_y:           fdb     0               ; ... the missile's top line, fraction,
 en_v:           fcb     0               ; ... its climb's speed,
+en_oy:          fcb     0               ; ... its top line drawn last,
 en_ph:          fcb     0               ; ... its climb shooting off,
 en_fl:          fcb     0               ; ... its flame's rows)
 fx_ignite:      fcb     60,SND_NOISE    ; the ignition: a rumble swelling up
