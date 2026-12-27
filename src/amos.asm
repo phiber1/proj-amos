@@ -99,7 +99,7 @@ OV_LAIRB        equ     4               ; ... table on; LAIR_B: the walls' color
 OV_LAIREND      equ     5               ; (the lair's ends' shows: in the cells)
 OV_LAIRWIN      equ     6               ; (the lair's victory: in the cells)
 CS_MAGIC        equ     $A55A           ; (cs_mag: the colors asked already)
-OVER_QUIET      equ     20              ; GAME OVER: the seconds of quiet before the title
+OVER_QUIET      equ     10              ; GAME OVER: the seconds of quiet before the title
 #include "tmus_areas.inc"               /* (the title's: its entry, TT_BASE) */
 HI_FILE         equ     2               ; AMOS.HI, the best score: its BIOS file
 HI_SIZE         equ     6               ; ... number, its bytes ("HS", 3, a sum)
