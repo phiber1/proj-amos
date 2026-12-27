@@ -446,7 +446,7 @@ box = mems(run(GO1X + [f'poke:{a0},4F004D0000000000{SYM["thug0_dsc"]:04X}0100', 
                       f'until:{at("lp_end")}', f'mem:{row + 0x4D*32 + 0x4F//4:04X},3'] +
                [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(1, 14)], robots=True))
 px = [(b >> s_) & 3 for r in box for b in r for s_ in (6, 4, 2, 0)]
-messy = any(px) and all(p in (0, 2) for p in px)
+messy = 2 in px and 1 not in px                  # (orange specks; white: Amos's shot, passing)
 gone = mems(run(GO1X + [f'poke:{a0},4F004D0000000000{SYM["thug0_dsc"]:04X}0100', 'mpjoy:0,10', 'frames:2', 'mpjoy:0,18', 'frames:30',
                        f'until:{at("lp_end")}', RB] +
                 [f'mem:{row + (0x4D + y)*32 + 0x4F//4:04X},3' for y in range(14)], robots=True))
@@ -989,21 +989,25 @@ import array as _ar
 AUD = os.path.join(BUILD, f'title_{os.getpid()}.raw')
 SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (AN ABENE GAME: the first screen's alone)
 SCR2 = f'mem:{0x4000 + 6*32 + 12:04X},8'                    # (THE CAST: the second screen's alone)
-o = mems(run(['frames:60', SCR1, SCR2, f'audio:{AUD}', 'frames:300', 'frames:1200', SCR1, SCR2, 'type:X', 'frames:200',
-              f'until:{at("lp_end")}', f'mem:{at("room")},1'], title=True))
+AUD2 = AUD + '.game'
+o = mems(run(['frames:60', SCR1, SCR2, f'audio:{AUD}', 'frames:300', 'frames:1200', SCR1, SCR2, 'hold:X,10', 'frames:200',
+              f'until:{at("lp_end")}', f'mem:{at("room")},1', f'audio:{AUD2}', 'frames:600'], title=True))
 au = _ar.array('h', open(AUD, 'rb').read()); os.unlink(AUD)
 heard = sum(1 for k in range(0, len(au) - 735, 735) if max(abs(v) for v in au[k:k+735]) > 2000) / max(1, len(au) // 735)
+ga = _ar.array('h', open(AUD2, 'rb').read()); os.unlink(AUD2)
+quiet = not any(abs(v) > 1500 for v in ga)          # (the game, Amos standing: silent; Mark heard a rumble)
 s1, t1, s2, t2, room = any(o[0]), any(o[1]), any(o[2]), any(o[3]), o[4][0]
-check('title', s1 and not t1 and t2 and not s2 and heard > 0.75 and room == 0,
+check('title', s1 and not t1 and t2 and not s2 and heard > 0.75 and room == 0 and quiet,
       f'the first screen {"up" if s1 and not t1 else "NOT"}, the music heard {heard*100:.0f}% of the frames; at 25 s the '
-      f'second {"up" if t2 and not s2 else "NOT"}; a key: the game, room {room:03d}')
+      f'second {"up" if t2 and not s2 else "NOT"}; a key: the game, room {room:03d}, '
+      f'{"quiet" if quiet else "A RUMBLE"} standing')
 
 # titlecheck: the title's color check (a power-on): the block orange's, C
 # swaps it, another key: the title; then a key: the game, its colors
 # swapped, not asked again (the walls' first byte swapped)
 SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
 o = mems(run(['frames:60', f'mem:{0x4000 + 70*32 + 14:04X},1', 'type:C', 'frames:30', f'mem:{0x4000 + 70*32 + 14:04X},1',
-              'type: ', 'frames:240', SCR1, 'type:X', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("room")},1',
+              'type: ', 'frames:240', SCR1, 'hold:X,10', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("room")},1',
               f'mem:{at("cs_on")},1', f'mem:{at("wall_col")},1'], title=True, ask=True))
 check('titlecheck', o[0][0] == 0xAA and o[1][0] == 0x55 and any(o[2]) and o[3][0] == 0 and o[4][0] == 1 and o[5][0] == 0x9E,
       f'the block {o[0][0]:02X}, after C {o[1][0]:02X}; the title {"up" if any(o[2]) else "NOT UP"}; the game: room '

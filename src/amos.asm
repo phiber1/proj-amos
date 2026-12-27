@@ -563,9 +563,20 @@ rd_lend         rmb     2               ; ... y, picture; the list's end: here,
                 org     CODE
 start:          sei
                 lds     #STACK_TOP
+                ldx     #$0080          ; (the variables all 0, whatever was left
+-               clr     0,x             ; ... there (the title's, a real power-on's
+                inx                     ; ... random memory: a rumble, Mark): the
+                cpx     #$00F8          ; ... direct page's (from the engine's),
+                bne     -               ; ... then the rest, all but the colors'
+                ldx     #BSS            ; ... answer and the tests' flags)
+-               clr     0,x
+                inx
+                cpx     #cs_mag
+                bne     -
                 ldaa    #$FF
                 staa    P1DDR           ; keyboard column strobes are outputs
                 jsr     gfx_init
+                jsr     snd_stop        ; (the sound's state: none)
                 ldaa    #1              ; (the power-on's settings: the new
                 staa    ng_cold         ; ... game's overlay makes them, once)
                 jsr     new_game
@@ -6998,9 +7009,6 @@ robs_end:
 sr_room         rmb     1               ; (spot_roll: the room)
 cur_spot        rmb     1               ; the room's object's box this time ($FF: its own spot)
 rnd_n           rmb     1               ; (rnd: bits to go)
-norobots        rmb     1               ; (the tests: $A5, rooms without robots,
-rfreeze         rmb     1               ; ... robots standing still,
-nodie           rmb     1               ; ... Amos never dying)
 rp_             rmb     2               ; (robots: one,
 rx              rmb     1               ; ... its box's place,
 ry              rmb     1
@@ -7218,6 +7226,10 @@ cs_mag          rmb     2               ; (the colors asked: CS_MAGIC, kept over
 cs_on           rmb     1               ; ... AMOS.BIN's reload; swapped: not 0;
 cs_p            rmb     2               ; ... cs_run's list,
 cs_e            rmb     2               ; ... a stretch's end)
+norobots        rmb     1               ; (the tests: $A5, rooms without robots,
+rfreeze         rmb     1               ; ... robots standing still,
+nodie           rmb     1               ; ... Amos never dying: kept over the
+                                        ; ... start's clearing, as cs_mag)
                 if      DEBUG
 notitle         rmb     1               ; (the tests: $A5, no title: a game over,
                 endif                   ; ... the victory, straight to a new game)

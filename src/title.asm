@@ -20,6 +20,7 @@
 #include "title_syms.inc"               /* the game's: start, cs_mag, cs_on, CS_MAGIC */
 
 TT_STACK        equ     $AFFF
+GAME_STACK      equ     STACK_TOP       ; (the game's, below its variables)
 TT_FILE         equ     1               ; (the card's data file number)
 MUS_BIG_LEN     equ     MUS_BIG_END-MUS_BIG
 MUS_LOW_LEN     equ     MUS_LOW_END-MUS_LOW
@@ -494,7 +495,8 @@ cc_draw:        bsr     cls
 ; (LOADM), started; not there: the title again (nothing read over it)
 st_src:
                 phase   MUS_LOW
-st_go:          ldd     #CS_MAGIC
+st_go:          lds     #GAME_STACK     ; (the game's own stack: LOADM works
+                ldd     #CS_MAGIC       ; ... near the title's, $AF00 up)
                 std     cs_mag
                 ldaa    st_sw
                 staa    cs_on
