@@ -508,7 +508,19 @@ def draw(w, out):
     pos = lambda n: (M + w.at[n][1] * CW + CW // 2, tops[w.at[n][0]] + w.at[n][2] * CH + CH // 2)
     for a in AREAS:
         i = AREAS.index(a) * 32
-        d.text((M, tops[a] - 20), f"Area {a} ({NAMES[a]}): rooms {i:03d}-{i + 31:03d}", fill=col[a])
+        head = f"Area {a} ({NAMES[a]}): rooms {i:03d}-{i + 31:03d}"
+        d.text((M, tops[a] - 20), head, fill=col[a])
+        moving = sorted(k for k, b in RANDOM_AREA.items() if b == a)
+        if moving:              # (the keys placed anew each game: drawn by the heading, a "?" each)
+            x = M + int(d.textlength(head)) + 24
+            for k in moving:
+                top, bot = COLORS[k]
+                d.rectangle([x, tops[a] - 22, x + 10, tops[a] - 16], fill=rgb[top])
+                d.rectangle([x + 3, tops[a] - 16, x + 7, tops[a] - 10], fill=rgb[bot])
+                d.text((x + 13, tops[a] - 20), "?", fill=(255, 200, 0))
+                x += 28
+            d.text((x + 4, tops[a] - 20), "these keys move: somewhere in this area, a different place each game",
+                   fill=(255, 200, 0))
     for n, ex in w.exits.items():
         for side, (m, key) in ex.items():
             x0, y0 = pos(n)
