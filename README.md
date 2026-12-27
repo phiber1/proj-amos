@@ -18,8 +18,11 @@ make map        # build/world.png: the four areas drawn
 
 ## Running it
 
-For an MC-10 with the 8K internal mod and the MCX32-SD. `make` builds
-everything in `build/`; copy these to the SD card under these names:
+For an MC-10 with the 8K internal mod and the MCX32-SD. The ready-made
+files are in `release/`, with the one-pager (`amos.pdf`): copy the `.BIN`,
+`.OVL`, `.MUS` and `.MU2` files to the SD card and type `RUNM"AMOS"`.
+
+To build them yourself: `make` builds everything in `build/`; copy these to the SD card under these names:
 
 | Build | On the card | What it is |
 |---|---|---|
