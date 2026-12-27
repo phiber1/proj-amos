@@ -319,7 +319,7 @@ bg_k:           ldaa    lg_p
 scr_two:        jsr     cls
                 ldaa    #TXT_WHITE
                 staa    txt_col
-                ldx     #TXT_AT(6,12)
+                ldx     #TXT_AT(6+CAST_DOWN,12)
                 ldd     #s_cast
                 jsr     txt_str
                 ldx     #cast
@@ -335,8 +335,10 @@ st_pic:         ldx     ct_t            ; each: its picture, its name by it
                 stab    lg_r
                 ldd     2,x
                 std     bl_s
-                addd    #3*32+3         ; (its name: 3 lines down, 3 bytes on: a
-                std     ct_at           ; ... column's names in line, Mark)
+                addd    #3*32+1         ; (its name: 3 lines down, a byte past
+                addb    bl_w            ; ... it: the pictures in a column all
+                adca    #0              ; ... as wide, its names in line, Mark)
+                std     ct_at
                 inx
                 inx
                 inx
@@ -566,7 +568,8 @@ s_names:        fcc     "HAZE"          ; (as cast lists them, in order)
                 fcb     0
                 fcc     "EXTRA LIFE"
                 fcb     0
-CAST            function c,r,SCREEN+(r)*32+(c)
+CAST_DOWN       equ     16              ; (the cast lowered: Mark)
+CAST            function c,r,SCREEN+(r+CAST_DOWN)*32+(c)
 cast:           fdb     ta_haze,CAST(4,26)      ; (each: its picture, where, its
                 fcb     TA_HAZE_W,TA_HAZE_R     ; ... bytes across, its rows)
                 fdb     ta_thug,CAST(4,58)
