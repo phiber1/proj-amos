@@ -103,7 +103,9 @@ build/amos.mus: build/mus.p build/p2decb
 # two files (most of it for $5800, the rest for $0400: src/tmus.asm)
 build/title_syms.inc: build/amos.p tools/syms.py
 	python3 tools/syms.py build/amos.lst start cs_mag cs_on CS_MAGIC > $@
-build/title.s: src/title.asm src/tmus_areas.inc build/title_syms.inc $(ENGSRC) | build
+build/title_art.inc: tools/tart.py tools/art.py tools/maps.py $(wildcard sprites/*.spr) | build
+	python3 tools/tart.py $@
+build/title.s: src/title.asm src/tmus_areas.inc build/title_syms.inc build/title_art.inc $(ENGSRC) | build
 	$(CC) $(CPPFLAGS) $< -o $@
 build/title.p: build/title.s
 	cd build && asl -q -L -U title.s

@@ -14,6 +14,7 @@
 ; (the game's overlays, in the cells at $0400-$0BFF, do the reading).
 ; Its stack above the music.  Public domain (Unlicense).
 
+#define TXT_NO_TALL 1                   /* (no tall words: the logo's blocks) */
 #include "layout.inc"
 #include "tmus_areas.inc"
 #include "title_syms.inc"               /* the game's: start, cs_mag, cs_on, CS_MAGIC */
@@ -173,42 +174,217 @@ hr_none:        clr     hs_buf+2
                 clr     hs_buf+4
 hr_r:           rts
 
-; the screens (for now: the words; the pictures to come)
+; The screens.  The first: the best score (top left), AMOS in blocks,
+; AN ABENE GAME, Amos three times his size; the second: the cast, each
+; as in the game, its name by it
+LOGO_X          equ     4               ; (the logo: its first byte across,
+LOGO_Y          equ     20              ; ... its top line)
+BIG_X           equ     13              ; (Amos, big: his first byte, top line)
+BIG_Y           equ     94
 scr_one:        jsr     cls
                 ldaa    #TXT_WHITE
                 staa    txt_col
-                ldx     #TXT_AT(1,1)    ; (the best score, top left)
-                ldd     #hs_buf+2
-                ldab    #3
+                ldab    #3              ; (the best score, top left)
                 stab    tx_n
+                ldx     #TXT_AT(1,1)
                 ldd     #hs_buf+2
                 jsr     txt_bcd
-                ldaa    #TXT_ORANGE
-                bsr     col
-                ldx     #TXT_AT(60,14)
-                ldd     #s_amos
-                jsr     txt_str2
-                ldaa    #TXT_WHITE
-                staa    txt_col
-                ldx     #TXT_AT(84,9)
+                ldx     #TXT_AT(70,9)
                 ldd     #s_abene
-                jmp     txt_str         ; (no "press a key": everyone does, Mark)
+                jsr     txt_str
+                ldaa    #TXT_ORANGE     ; AMOS, in blocks
+                jsr     col
+                clr     lg_l
+lg_let:         ldaa    lg_l            ; (a letter: its 7 rows of 5 blocks,
+                ldab    #6              ; ... each a byte, 5 lines)
+                mul
+                addb    #LOGO_X
+                stab    lg_c
+                ldaa    lg_l
+                ldab    #7
+                mul
+                addd    #lt_amos
+                std     lg_p
+                ldd     #SCREEN+LOGO_Y*32
+                std     lg_s
+                ldaa    #7
+                staa    lg_r
+lg_row:         ldx     lg_p
+                ldaa    0,x
+                inx
+                stx     lg_p
+                asla
+                asla
+                asla
+                staa    lg_b
+                ldx     lg_s
+                ldab    lg_c
+                abx
+                ldab    #5
+lg_bit:         asl     lg_b
+                bcc     +
+                ldaa    txt_col
+                staa    0,x
+                staa    32,x
+                staa    64,x
+                staa    96,x
+                staa    128,x
++               inx
+                decb
+                bne     lg_bit
+                ldd     lg_s
+                addd    #6*32
+                std     lg_s
+                dec     lg_r
+                bne     lg_row
+                inc     lg_l
+                ldaa    lg_l
+                cmpa    #4
+                bne     lg_let
+                ldx     #ta_amos        ; Amos, big: each pixel 3 across, 3
+                stx     bl_p            ; ... down
+                ldd     #SCREEN+BIG_Y*32+BIG_X
+                std     bl_s
+                ldaa    #TA_AMOS_R
+                staa    lg_r
+bg_row:         ldx     bl_p
+                ldaa    0,x
+                jsr     sw
+                staa    lg_b
+                ldaa    1,x
+                jsr     sw
+                staa    lg_c
+                inx
+                inx
+                stx     bl_p
+                ldaa    #8              ; (its 8 pixels, each 3 times, into
+                staa    lg_l            ; ... bg_t: 6 bytes)
+bg_px:          ldaa    lg_b
+                anda    #$C0
+                staa    lg_p
+                asl     lg_c
+                rol     lg_b
+                asl     lg_c
+                rol     lg_b
+                ldab    #3
+bg_k:           ldaa    lg_p
+                asla
+                rol     bg_t+5
+                rol     bg_t+4
+                rol     bg_t+3
+                rol     bg_t+2
+                rol     bg_t+1
+                rol     bg_t
+                asla
+                rol     bg_t+5
+                rol     bg_t+4
+                rol     bg_t+3
+                rol     bg_t+2
+                rol     bg_t+1
+                rol     bg_t
+                decb
+                bne     bg_k
+                dec     lg_l
+                bne     bg_px
+                ldx     bl_s            ; (the line, 3 times)
+                ldab    #3
+-               ldaa    bg_t
+                staa    0,x
+                ldaa    bg_t+1
+                staa    1,x
+                ldaa    bg_t+2
+                staa    2,x
+                ldaa    bg_t+3
+                staa    3,x
+                ldaa    bg_t+4
+                staa    4,x
+                ldaa    bg_t+5
+                staa    5,x
+                pshb
+                ldab    #32
+                abx
+                pulb
+                decb
+                bne     -
+                stx     bl_s
+                dec     lg_r
+                beq     +
+                jmp     bg_row
++               rts
 scr_two:        jsr     cls
                 ldaa    #TXT_WHITE
                 staa    txt_col
-                ldx     #TXT_AT(30,6)
-                ldd     #s_two1
+                ldx     #TXT_AT(6,12)
+                ldd     #s_cast
                 jsr     txt_str
-                ldaa    #TXT_ORANGE
-                bsr     col
-                ldx     #TXT_AT(60,6)
-                ldd     #s_two2
+                ldx     #cast
+                stx     ct_t
+                ldd     #s_names        ; (the names, one after another)
+                std     ct_nm
+st_pic:         ldx     ct_t            ; each: its picture, its name by it
+                ldd     0,x
+                beq     st_r
+                std     bl_p
+                ldd     4,x
+                staa    bl_w
+                stab    lg_r
+                ldd     2,x
+                std     bl_s
+                addd    #3*32+1         ; (its name: 3 lines down, a byte past it)
+                addb    bl_w
+                adca    #0
+                std     ct_at
+                inx
+                inx
+                inx
+                inx
+                inx
+                inx
+                stx     ct_t
+                bsr     blit
+                ldx     ct_at
+                ldd     ct_nm
                 jsr     txt_str
-                ldaa    #TXT_BLUE
-                bsr     col
-                ldx     #TXT_AT(90,6)
-                ldd     #s_two3
-                jmp     txt_str
+                ldx     tx_s            ; (the next name: past this one's 0)
+                inx
+                stx     ct_nm
+                bra     st_pic
+st_r:           rts
+; blit: a picture (bl_p, bl_w bytes across, lg_r rows) at bl_s, its colors
+; swapped if this machine's are the other way round
+blit:           ldx     bl_s
+                stx     bl_d
+                ldab    bl_w
+-               ldx     bl_p
+                ldaa    0,x
+                inx
+                stx     bl_p
+                bsr     sw
+                ldx     bl_d
+                staa    0,x
+                inx
+                stx     bl_d
+                decb
+                bne     -
+                ldd     bl_s
+                addd    #32
+                std     bl_s
+                dec     lg_r
+                bne     blit
+                rts
+; sw: A = a picture's byte: its pixels' colors swapped if this machine's
+; are the other way round (orange 10 <-> blue 01)
+sw:             tst     tt_sw
+                beq     +
+                pshb
+                tab
+                anda    #$AA
+                lsra
+                andb    #$55
+                aslb
+                aba
+                pulb
++               rts
 ; col: A = orange's or blue's bits: the text color, swapped if this
 ; machine's colors are the other way round
 col:            tst     tt_sw
@@ -364,16 +540,53 @@ f_lo2:          fcb     10
                 fcc     "AMOSLO.MU2"
 f_hiscore:      fcb     7
                 fcc     "AMOS.HI"
-s_amos:         fcc     "AMOS"
-                fcb     0
 s_abene:        fcc     "AN ABENE GAME"
                 fcb     0
-s_two1:         fcc     "HAZE AND HIS GUARD ROBOTS"
+s_cast:         fcc     "THE CAST"
                 fcb     0
-s_two2:         fcc     "THUGS, GOONS AND DORKS"
+s_names:        fcc     "HAZE"          ; (as cast lists them, in order)
                 fcb     0
-s_two3:         fcc     "KEYS OPEN KEYHOLES"
+                fcc     "THUG"
                 fcb     0
+                fcc     "GOON"
+                fcb     0
+                fcc     "DORK"
+                fcb     0
+                fcc     "KEY"
+                fcb     0
+                fcc     "KEYHOLE"
+                fcb     0
+                fcc     "POTION"
+                fcb     0
+                fcc     "MYSTERY"
+                fcb     0
+                fcc     "EXTRA LIFE"
+                fcb     0
+CAST            function c,r,SCREEN+(r)*32+(c)
+cast:           fdb     ta_haze,CAST(4,26)      ; (each: its picture, where, its
+                fcb     TA_HAZE_W,TA_HAZE_R     ; ... bytes across, its rows)
+                fdb     ta_thug,CAST(4,58)
+                fcb     TA_THUG_W,TA_THUG_R
+                fdb     ta_goon,CAST(4,90)
+                fcb     TA_GOON_W,TA_GOON_R
+                fdb     ta_dork,CAST(4,122)
+                fcb     TA_DORK_W,TA_DORK_R
+                fdb     ta_key,CAST(18,26)
+                fcb     TA_KEY_W,TA_KEY_R
+                fdb     ta_hole,CAST(18,52)
+                fcb     TA_HOLE_W,TA_HOLE_R
+                fdb     ta_potion,CAST(18,78)
+                fcb     TA_POTION_W,TA_POTION_R
+                fdb     ta_qmark,CAST(18,102)
+                fcb     TA_QMARK_W,TA_QMARK_R
+                fdb     ta_amos,CAST(18,128)
+                fcb     TA_AMOS_W,TA_AMOS_R
+                fdb     0
+lt_amos:        fcb     %01110,%10001,%10001,%11111,%10001,%10001,%10001       ; (the logo's letters: A,
+                fcb     %10001,%11011,%10101,%10101,%10001,%10001,%10001       ; ... M,
+                fcb     %01110,%10001,%10001,%10001,%10001,%10001,%01110       ; ... O,
+                fcb     %01111,%10000,%10000,%01110,%00001,%00001,%11110       ; ... S)
+#include "title_art.inc"
 s_cc1:          fcc     "THIS BLOCK SHOULD BE ORANGE"
                 fcb     0
 s_cc2:          fcc     "IF IT IS BLUE, PRESS C TO SWAP"
@@ -388,6 +601,20 @@ tt_to:          fdb     0               ; ... where to,
 tt_len:         fdb     0               ; ... how much,
 tt_nm:          fdb     0               ; ... its name)
 hs_buf:         fcb     0,0,0,0,0,0     ; (AMOS.HI as read)
+lg_l:           fcb     0               ; (the screens: a letter, a row, a
+lg_r:           fcb     0               ; ... count; bits; across; where,
+lg_b:           fcb     0
+lg_c:           fcb     0
+lg_p:           fdb     0
+lg_s:           fdb     0
+bg_t:           fcb     0,0,0,0,0,0     ; ... big Amos's line,
+bl_p:           fdb     0               ; ... a picture: from, to (a line's
+bl_s:           fdb     0               ; ... first, a byte), bytes across)
+bl_d:           fdb     0
+bl_w:           fcb     0
+ct_t:           fdb     0               ; (the cast: its list, a name's place,
+ct_at:          fdb     0               ; ... the next name)
+ct_nm:          fdb     0
 tt_blk:         rmb     PB_SIZE         ; (the BIOS's block)
                 if      * > TT_END
                 error   "the title's past its room (TT_END)"

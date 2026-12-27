@@ -947,9 +947,9 @@ check('colorcheck', b0 == 0xAA and b1 == 0x55 and on == 1 and room == 0 and wc =
 # victory, room 000 after the lair) the same pixel for pixel, the
 # detonation (its debris at random) the same colors
 import tempfile as _tf
-def ppm(cmds, swap, robots):
+def ppm(cmds, swap, robots, title=False):
     f = _tf.NamedTemporaryFile(suffix='.ppm', dir=BUILD, delete=False).name
-    run(cmds + [f'ppm:{f}'], robots=robots, swap=swap)
+    run(cmds + [f'ppm:{f}'], robots=robots, swap=swap, title=title)
     b = open(f, 'rb').read()
     os.unlink(f)
     return b[b.index(b'255\n') + 4:]
@@ -974,10 +974,11 @@ scenes = {'room 001': (G(1, '3C4E') + ['frames:120'], True), 'room 070': (G(70, 
           'the victory': (SD + [f'poke:{at("ax")},7051', 'mpjoy:0,08', 'frames:40', 'mpjoy:0,00', 'frames:900'], False),
           'room 000 after': (SD + OUT + ['frames:900', f'until:{at("lp_end")}', 'frames:30'], False)}
 bad = [n for n, (c, r) in scenes.items() if ppm(c, None, r) != ppm(c, 'phase', r)]
+bad += [n for n, f in (('the title', 240), ('the cast', 1700)) if ppm([f'frames:{f}'], None, False, True) != ppm([f'frames:{f}'], 'phase', False, True)]
 def counts(b): return {k: sum(1 for i in range(0, len(b), 3) if b[i:i+3] == k) for k in (bytes([216, 136, 80]), bytes([48, 120, 216]))}
 bn, bp = counts(ppm(SD + OUT + ['frames:300'], None, False)), counts(ppm(SD + OUT + ['frames:300'], 'phase', False))
 near = all(abs(bn[k] - bp[k]) <= max(200, bn[k] // 20) for k in bn)
-check('colorswap', not bad and near, f'{len(scenes) - len(bad)} of {len(scenes)} scenes the same' +
+check('colorswap', not bad and near, f'{len(scenes) + 2 - len(bad)} of {len(scenes) + 2} scenes the same' +
       (f' (NOT: {", ".join(bad)})' if bad else '') + f'; the detonation\'s orange {list(bn.values())[0]}/{list(bp.values())[0]}, '
       f'blue {list(bn.values())[1]}/{list(bp.values())[1]}{"" if near else " (NOT ALIKE)"}')
 
@@ -986,8 +987,8 @@ check('colorswap', not bad and near, f'{len(scenes) - len(bad)} of {len(scenes)}
 # game (AMOSGAME.BIN) from the card, in room 000
 import array as _ar
 AUD = os.path.join(BUILD, f'title_{os.getpid()}.raw')
-SCR1 = f'mem:{0x4000 + 84*32 + 9:04X},13'                   # (AN ABENE GAME: the first screen's alone)
-SCR2 = f'mem:{0x4000 + 30*32 + 6:04X},20'                   # (the second screen's first line)
+SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (AN ABENE GAME: the first screen's alone)
+SCR2 = f'mem:{0x4000 + 6*32 + 12:04X},8'                    # (THE CAST: the second screen's alone)
 o = mems(run(['frames:60', SCR1, SCR2, f'audio:{AUD}', 'frames:300', 'frames:1200', SCR1, SCR2, 'type:X', 'frames:200',
               f'until:{at("lp_end")}', f'mem:{at("room")},1'], title=True))
 au = _ar.array('h', open(AUD, 'rb').read()); os.unlink(AUD)
@@ -1000,7 +1001,7 @@ check('title', s1 and not t1 and t2 and not s2 and heard > 0.75 and room == 0,
 # titlecheck: the title's color check (a power-on): the block orange's, C
 # swaps it, another key: the title; then a key: the game, its colors
 # swapped, not asked again (the walls' first byte swapped)
-SCR1 = f'mem:{0x4000 + 84*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
+SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
 o = mems(run(['frames:60', f'mem:{0x4000 + 70*32 + 14:04X},1', 'type:C', 'frames:30', f'mem:{0x4000 + 70*32 + 14:04X},1',
               'type: ', 'frames:240', SCR1, 'type:X', 'frames:200', f'until:{at("lp_end")}', f'mem:{at("room")},1',
               f'mem:{at("cs_on")},1', f'mem:{at("wall_col")},1'], title=True, ask=True))
@@ -1010,7 +1011,7 @@ check('titlecheck', o[0][0] == 0xAA and o[1][0] == 0x55 and any(o[2]) and o[3][0
 
 # totitle: a game over (the last life lost): GAME OVER, 20 s quiet, then
 # the title (its first screen); the victory: after its music, the title
-SCR1 = f'mem:{0x4000 + 84*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
+SCR1 = f'mem:{0x4000 + 70*32 + 9:04X},13'                   # (the title's AN ABENE GAME)
 LE = f'until:{at("lr_loop")}'
 TTL = [f'mem:{0x4000 + 60*32 + 14:04X},4', f'mem:{0x4000 + 182*32 + 1:04X},8']      # (the title: AMOS tall; the bar empty)
 def is_title(o, k): return any(o[k]) and not any(o[k + 1])
