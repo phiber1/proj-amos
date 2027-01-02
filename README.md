@@ -1,8 +1,12 @@
-# AMOS
+# AMOS: The Case of Dr. Hayes
 
-A room-by-room action game for the TRS-80 MC-10, in progress. Amos works
-his way through 128 rooms in four areas, past the baddies of Dr. Eggbert
-Hayes (HAZE), finding the keys that open the way to the end.
+A room-by-room action game for the TRS-80 MC-10. Amos works his way
+through 128 rooms in four areas, past the baddies of Dr. Eggbert Hayes
+(HAZE), finding the keys that open the way to the end.
+
+Version 1.0, released December 27, 2026. Built on the
+[MC-10 game engine](https://github.com/phiber1/mc10-game-engine)
+(its `engine/` submodule).
 
 ## The world
 
@@ -19,8 +23,9 @@ make map        # build/world.png: the four areas drawn
 ## Running it
 
 For an MC-10 with the 8K internal mod and the MCX32-SD. The ready-made
-files are in `release/`, with the one-pager (`amos.pdf`): copy the `.BIN`,
-`.OVL`, `.MUS` and `.MU2` files to the SD card and type `RUNM"AMOS"`.
+files are in `release/`, with the one-pager (`amos.pdf`) and the world's
+map (`map.png`, for a player who is truly stuck): copy the `.BIN`, `.OVL`,
+`.MUS` and `.MU2` files to the SD card and type `RUNM"AMOS"`.
 
 To build them yourself: `make` builds everything in `build/`; copy these to the SD card under these names:
 
